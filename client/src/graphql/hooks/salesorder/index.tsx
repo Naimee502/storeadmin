@@ -145,10 +145,10 @@ export const useDeletedSalesOrdersQuery = () => {
 
 // Sales Order by ID Query
 export const useSalesOrderByIDQuery = (id?: string) => {
-  const { data, loading, error } = useQuery(GET_SALES_ORDER_BY_ID, {
+  const { data, loading, error, refetch } = useQuery(GET_SALES_ORDER_BY_ID, {
     variables: { id },
     skip: !id,
   });
 
-  return { data, loading, error };
+  return { data, loading, error, refetch };
 };

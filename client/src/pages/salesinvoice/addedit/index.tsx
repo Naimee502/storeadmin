@@ -162,7 +162,7 @@ const AddEditSalesInvoice = () => {
   // Fetch invoice if editing
   const { data } = useSalesInvoiceByIDQuery(id || "");
   // Fetch order if converting
-  const { data: orderData } = useSalesOrderByIDQuery(orderId || "");
+  const { data: orderData, refetch: refetchOrder } = useSalesOrderByIDQuery(orderId || "");
   const { data: challanData } = useDeliveryChallanByIdQuery(challanId);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
@@ -689,6 +689,8 @@ const AddEditSalesInvoice = () => {
           ).catch(() => undefined);
         }
         if (orderId && !savedOffline) {
+          // The invoice save already updated the order; fetch its new version before editing it.
+          await refetchOrder().catch(() => undefined);
           const orderInput = {
             paymenttype: paymentType,
             partyacc: partyAccount?.id || partyAccount,
