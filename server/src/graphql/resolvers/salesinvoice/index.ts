@@ -14,7 +14,7 @@ import {
   getPartyTotalDue,
 } from "../../../utils/allocation";
 import { partyStockEnabled, sellerPartyOf, assertPartyStockAvailable } from "../../../utils/partystock";
-import { assertSalesStockAvailable } from "../../../utils/stockguard";
+import { assertKnownVariants, assertSalesStockAvailable } from "../../../utils/stockguard";
 import { challanForInvoice } from "../deliverychallan";
 import { DeliveryChallan } from "../../../models/deliverychallan";
 import { Admin } from "../../../models/admin";
@@ -686,6 +686,7 @@ async function addSalesInvoiceNow(_: any, { input, autoPayment }: any, context: 
       if (psSeller && settings?.allowNegativeStock !== true) {
         await assertPartyStockAvailable({ sellerId: psSeller, productservice: input.productservice || [] });
       }
+      if (!input.isservice) await assertKnownVariants(input.productservice || []);
       await assertSalesStockAvailable({
         adminid: input.adminid,
         branchid: input.branchid,
@@ -1248,6 +1249,9 @@ export const salesInvoiceResolvers = {
           oldProductservice: oldInv.partystockapplied && String(oldInv.partystockseller || "") === editSeller
             && String(oldInv.cancelStatus || "") !== "cancelled" ? oldInv.productservice : [],
         });
+      }
+      if (Array.isArray(input.productservice) && !(input.isservice ?? oldInv.isservice)) {
+        await assertKnownVariants(input.productservice, oldInv.productservice);
       }
       await assertSalesStockAvailable({
         adminid: oldInv.adminid,

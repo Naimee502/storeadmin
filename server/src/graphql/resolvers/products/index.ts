@@ -206,6 +206,17 @@ export const withProductListRefs = (query: any) => query
 const buildProductsQuery = (q: any) => withProductListRefs(ProductService.find(q))
     .sort({ createdAt: -1, _id: -1 });
 
+/** One variant's stock in this scope; the product total only when the variant has no row (old data). */
+async function variantStockOf(productId: any, adminId: any, branchId: any, variantId: any) {
+  const oid = (v: any) => (v ? new Types.ObjectId(String(v)) : undefined);
+  const own = await getStockDetails(oid(productId) as any, oid(adminId), oid(branchId), oid(variantId));
+  if (own.currentstock !== 0) return own;
+  const q: any = { productid: oid(productId), variantid: oid(variantId) };
+  if (adminId) q.adminid = oid(adminId);
+  if (branchId) q.branchid = oid(branchId);
+  return (await ProductBranchStock.exists(q)) ? own : getStockDetails(oid(productId) as any, oid(adminId), oid(branchId));
+}
+
 /** Per-variant stock lookup for a set of products, in one aggregate. */
 async function stockLookup(products: any[], adminId: any, branchId: any) {
   // Stock for every variant on this page in ONE aggregate, instead of one
@@ -258,8 +269,8 @@ async function stockLookup(products: any[], adminId: any, branchId: any) {
     const productTotal = productStock.get(String(productId)) ?? toStock(null);
     // getStockDetails without a variant id summed the whole product.
     if (!variantId) return productTotal;
-    const own = variantStock.get(`${productId}:${variantId}`) ?? toStock(null);
-    return own.currentstock === 0 ? productTotal : own;
+    // Product total only for old rows saved without this variant; a real 0 stays 0.
+    return variantStock.get(`${productId}:${variantId}`) ?? productTotal;
   };
   return stockFor;
 }
@@ -584,10 +595,7 @@ export const productServiceResolvers = {
       if (response.productvariants?.length) {
         response.productvariants = await Promise.all(
           response.productvariants.map(async (v: any) => {
-            let stock = await getStockDetails(response.id, adminObjId, branchObjId, v._id);
-            if (stock.currentstock === 0) {
-              stock = await getStockDetails(response._id, adminObjId, branchObjId);
-            }
+            let stock = await variantStockOf(response._id, adminObjId, branchObjId, v._id);
             stock = lessExpired(stock, expired, response._id, v._id);
 
             // ✅ Use unified mapping
@@ -728,10 +736,7 @@ export const productServiceResolvers = {
           responseObj.productvariants = await Promise.all(
             responseObj.productvariants.map(async (v: any) => {
               const variantMapped = mapVariantForResponse(v);
-              let stock = await getStockDetails(responseObj._id, adminIdForStock, branchIdForStock, v._id);
-              if (!stock || stock.currentstock === 0) {
-                stock = await getStockDetails(responseObj._id, adminIdForStock, branchIdForStock);
-              }
+              const stock = await variantStockOf(responseObj._id, adminIdForStock, branchIdForStock, v._id);
 
               return { ...variantMapped, ...stock };
             })
@@ -759,10 +764,8 @@ export const productServiceResolvers = {
         const existing = await ProductService.findOne({ _id: id, adminid: tenant.adminid });
         if (!existing) throw new Error("Product not found");
 
-        // -----------------------------------------
-        // ✅ FIX: Capture OLD SKUs (stable identifier)
-        // -----------------------------------------
-        const oldVariantSkus = existing?.productvariants?.map((v: any) => v.sku);
+        // Variants are matched by _id: SKU is often blank, so it cannot tell a new variant from an old one.
+        const oldVariantIds = new Set((existing?.productvariants || []).map((v: any) => String(v._id)));
 
         // Return null for missing refs — the parent fields (subcategoryid,
         // groupid, etc.) are nullable in the schema, but their object types
@@ -831,6 +834,11 @@ export const productServiceResolvers = {
         // ---------------------------
         // Update Product
         // ---------------------------
+        // Stock is set only for variants whose stock the client sent (new ones, or a changed value).
+        const stockSent = new Set(normalizedVariants
+          .filter((v: any) => v.currentstock !== undefined && v.currentstock !== null)
+          .map((v: any) => String(v._id)));
+
         existing.set({
           ...input,
           productvariants: normalizedVariants,
@@ -849,12 +857,13 @@ export const productServiceResolvers = {
         // Stock Handling (FIXED)
         // ---------------------------
         for (const v of fresh?.productvariants || []) {
-          const isExisting = oldVariantSkus?.includes(v?.sku);
+          const isExisting = oldVariantIds.has(String(v?._id));
 
           if (isExisting) {
             // --------------------------------
             // Existing Variant → Only update main branch
             // --------------------------------
+            if (!stockSent.has(String(v._id))) continue;
             await manageStock({
               adminId,
               productId: saved._id,
@@ -863,7 +872,7 @@ export const productServiceResolvers = {
               qty: v.currentstock ?? 0,
               unitId: v.baseunitid,
               action: "SET",
-              allowCreate: false,
+              allowCreate: true,
               move: moveOf({ _id: saved._id, billnumber: saved.name }, "Product", "Stock set on product form"),
             });
 
@@ -928,11 +937,7 @@ export const productServiceResolvers = {
         res.productvariants = await Promise.all(
           (res.productvariants || []).map(async (v: any) => {
             const mapped = mapVariantForResponse(v);
-            let stock = await getStockDetails(saved._id, adminId, mainBranchId, v._id);
-
-            if (!stock || stock?.currentstock === 0) {
-              stock = await getStockDetails(saved._id, adminId, mainBranchId);
-            }
+            const stock = await variantStockOf(saved._id, adminId, mainBranchId, v._id);
 
             return { ...mapped, ...stock };
           })

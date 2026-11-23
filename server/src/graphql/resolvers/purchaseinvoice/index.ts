@@ -7,6 +7,7 @@ import { PurchaseOrder } from "../../../models/purchaseorder";
 import { refId } from "../../../utils/ordermode";
 import { PurchaseReturn } from "../../../models/purchasereturn";
 import { assertInvoiceCancellable, assertInvoiceReopenable } from "../../../utils/invoicecancel";
+import { assertKnownVariants } from "../../../utils/stockguard";
 import { Account } from "../../../models/accounts";
 import { asText, dmyFromText, escapeRegex, notCleared, pageWindow, textMatch } from "../../../utils/listquery";
 import { assertFresh, conflictError, createOnce, deleteGuarded, dropDeviceNumber, isoOf, parseExpectedUpdatedAt, raiseDeviceSeq, takeDeviceNumber, updateByIdGuarded } from "../../../utils/offlinesync";
@@ -363,6 +364,7 @@ async function addPurchaseInvoiceNow(_: any, { input, autoPayment }: any, contex
         // `autoPayment: false` means the money was already handled elsewhere,
         // so this bill must not raise a second payment -- i.e. nothing paid here.
         if (autoPayment === false) input.paid = 0;
+        if (!input.isservice) await assertKnownVariants(input.productservice || []);
 
         // ✅ Step 4: Create Purchase Invoice in Database
         console.log("\n📌 Step 4: Create Purchase Invoice in Database");
@@ -715,6 +717,7 @@ export const purchaseInvoiceResolvers = {
           autocreate: { stock: settings?.autoCreateStockOnPurchaseInvoice ?? true },
         };
 
+        if (Array.isArray(input.productservice)) await assertKnownVariants(input.productservice, oldInv.productservice);
         const updated = await updateByIdGuarded(PurchaseInvoice, id, guardAt, { ...input, ...autoCreateData }, { new: true });
         if (guardAt && !updated) throw await conflictError(() => loadInvoice(id));
         if (!updated) {

@@ -327,6 +327,8 @@ const AddEditProductService = () => {
             openingstock: safeNumber(variant.openingstock),
             openingstockamount: safeNumber(variant.openingstockamount),
             currentstock: safeNumber(variant.currentstock),
+            // Stock as loaded; an unchanged value is not sent, so Save never overwrites live stock.
+            loadedstock: safeNumber(variant.currentstock),
             currentstockamount: safeNumber(variant.currentstockamount),
             closingstock: safeNumber(variant.closingstock),
             closingstockamount: safeNumber(variant.closingstockamount),
@@ -736,12 +738,19 @@ const AddEditProductService = () => {
         : { name: "", sku: "", productcode: "", baseunitid: "", unitconversions: [], unitprices: [], serials: [] };
       delete newVariant.id;
       delete newVariant._id;
+      delete newVariant.loadedstock;
+      // A copied variant starts with no stock and no serials of its own.
+      Object.assign(newVariant, { openingstock: 0, openingstockamount: 0, currentstock: 0, currentstockamount: 0, closingstock: 0, closingstockamount: 0, serials: [] });
       newVariant.tempid = uuidv4();
       return { ...prev, productvariants: [...prev.productvariants, newVariant] };
     });
   };
 
   const removeProductVariant = (indexToRemove: number) => {
+    const v: any = formData.productvariants[indexToRemove];
+    // A saved variant's stock stays on it; a new variant does not take it over.
+    if (v?.id && Number(v.currentstock) > 0
+      && !window.confirm(`This variant has ${v.currentstock} in stock. Removing it leaves that stock out of every bill. Remove anyway?`)) return;
     setFormData(prev => ({
       ...prev,
       productvariants: prev.productvariants.filter((_, index) => index !== indexToRemove),
@@ -1040,7 +1049,7 @@ const AddEditProductService = () => {
         hsncode: v.hsncode?.trim() || "",
         openingstock: roundNum(v.openingstock),
         openingstockamount: roundNum(v.openingstockamount),
-        currentstock: roundNum(v.currentstock),
+        currentstock: v.id && roundNum(v.currentstock) === roundNum((v as any).loadedstock) ? undefined : roundNum(v.currentstock),
         currentstockamount: roundNum(v.currentstockamount),
         closingstock: roundNum(v.closingstock),
         closingstockamount: roundNum(v.closingstockamount),

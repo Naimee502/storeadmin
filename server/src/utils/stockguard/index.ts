@@ -148,3 +148,26 @@ export async function assertSalesStockAvailable(opts: {
 
   if (shortfalls.length) throw new InsufficientStockError(shortfalls);
 }
+
+/**
+ * Refuses lines whose variant is no longer on the item (removed or re-created),
+ * so stock never lands on a row no bill can see. Lines the document already had stay allowed.
+ */
+export async function assertKnownVariants(productservice: any[], oldLines: any[] = []): Promise<void> {
+  const had = new Set((oldLines || []).map((l: any) => key(l?.productserviceid, l?.variantid)));
+  const products = new Map<string, any>();
+  const names: string[] = [];
+  for (const item of productservice || []) {
+    if (!item?.productserviceid || !item?.variantid) continue;
+    if (had.has(key(item.productserviceid, item.variantid))) continue;
+    const id = String(item.productserviceid);
+    if (!products.has(id)) products.set(id, await ProductService.findById(id).select("name isservice productvariants._id").lean());
+    const product: any = products.get(id);
+    if (!product || product.isservice) continue;
+    const known = (product.productvariants || []).some((v: any) => String(v._id) === String(item.variantid));
+    if (!known && !names.includes(product.name)) names.push(product.name);
+  }
+  if (names.length) {
+    throw new Error(`${names.join(", ")}: this item was changed after the line was added. Remove the line and add the item again.`);
+  }
+}

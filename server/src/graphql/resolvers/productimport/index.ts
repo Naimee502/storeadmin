@@ -12,6 +12,7 @@ import { AccountLedger } from "../../../models/accountledgers";
 import { Admin } from "../../../models/admin";
 import { effectiveFormPermissions } from "../../../utils/formpermissions";
 import { manageStock } from "../../../utils/stockmanager";
+import { ProductBranchStock } from "../../../models/productbranchstock";
 import { requireBackofficeTenant, TenantError } from "../../../utils/tenant";
 import { validateProductInput } from "../../../utils/productvalidation";
 import { ImportMasterPlanner, type ImageOffer } from "../../../utils/importmasters";
@@ -420,6 +421,8 @@ export const productImportResolvers = {
 
       const branches = await Branch.find({ admin: adminid }).select("_id").lean();
       const savedIds: Types.ObjectId[] = [];
+      // Variants an update kept; their stock rows are left as they are.
+      const keptVariantIds = new Set<string>();
       let created = 0;
       let updated = 0;
 
@@ -431,6 +434,16 @@ export const productImportResolvers = {
               errors.push({ ref: item.ref, sheet: null, row: null, field: null, message: "Product disappeared during import." });
               continue;
             }
+            // Keep each variant's _id (matched on product code) so its stock stays attached.
+            const oldVariants: any[] = doc.productvariants || [];
+            const newVariants: any[] = item.product.productvariants || [];
+            for (const v of newVariants) {
+              const code = String(v.productcode || "").toLowerCase();
+              const old = code && oldVariants.find((o) => String(o.productcode || "").toLowerCase() === code);
+              if (old) v._id = old._id;
+            }
+            if (oldVariants.length === 1 && newVariants.length === 1 && !newVariants[0]._id) newVariants[0]._id = oldVariants[0]._id;
+            newVariants.forEach((v) => v._id && keptVariantIds.add(String(v._id)));
             Object.assign(doc, item.product);
             doc.adminid = adminid;
             doc.branchid = branchid;
@@ -460,8 +473,11 @@ export const productImportResolvers = {
         const doc: any = await ProductService.findById(productId);
         if (!doc) continue;
         for (const variant of doc.productvariants || []) {
+          const kept = keptVariantIds.has(String(variant._id));
           for (const branch of branches) {
-            const qty = String(branch._id) === String(branchid) ? variant.openingstock ?? 0 : 0;
+            // A kept variant's live stock is never overwritten; only a missing row is added, at 0.
+            if (kept && (await ProductBranchStock.exists({ adminid, productid: doc._id, variantid: variant._id, branchid: branch._id }))) continue;
+            const qty = !kept && String(branch._id) === String(branchid) ? variant.openingstock ?? 0 : 0;
             await manageStock({
               adminId: adminid,
               productId: doc._id,
