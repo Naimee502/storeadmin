@@ -59,6 +59,8 @@ export interface PdfOptions {
   title?: string;
   docNoLabel?: string;
   memoLabel?: string;
+  /** Real prices even when "Encrypt invoice prices" is on (sales orders). */
+  plainPrices?: boolean;
 }
 
 // Same fallback as AdminSettings.printTermsAndConditions on the server.
@@ -126,7 +128,7 @@ export const buildInvoicePdfModel = (
     productsTotal - totalDiscount + totalGST - computedInvDisc + otherChargesTotal + roundOff - loyaltyDisc;
 
   // "Encrypt prices" divides every money figure by ten on the printed copy.
-  const encrypt = !!settings?.encryptInvoicePrices;
+  const encrypt = !!settings?.encryptInvoicePrices && !opts.plainPrices;
   const mask = (val: number) => (encrypt ? val / 10 : val);
   const money = (val: number) => mask(val).toFixed(2);
   // "+" = party has to pay (baki), "−" = advance / excess we hold.

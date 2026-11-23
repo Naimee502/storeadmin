@@ -220,6 +220,7 @@ const SalesOrders = () => {
         const blob = await makeInvoicePdf(waOrder, {
           title: "SALES ORDER",
           docNoLabel: "Order No.",
+          plainPrices: true,
         });
         const result = await shareBlobOnWhatsApp({
           blob,
@@ -399,6 +400,7 @@ const SalesOrders = () => {
               invoice={printOrder}
               title="SALES ORDER"
               docNoLabel="Order No."
+              plainPrices
             />
           </div>
         )}

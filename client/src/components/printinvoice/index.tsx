@@ -65,6 +65,8 @@ interface PrintableInvoiceProps {
   docNoLabel?: string;
   /** Title-bar caption; defaults to "Online Memo". */
   memoLabel?: string;
+  /** Real prices even when "Encrypt invoice prices" is on (sales orders). */
+  plainPrices?: boolean;
 }
 
 // Default Terms & Conditions (matches the server default).
@@ -95,7 +97,7 @@ function QrSvg({ text, size = 96 }: { text: string; size?: number }) {
 
 /* COMPONENT */
 const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
-  ({ invoice, title = "TAX INVOICE", docNoLabel = "Invoice No.", memoLabel = "Online Memo" }, ref) => {
+  ({ invoice, title = "TAX INVOICE", docNoLabel = "Invoice No.", memoLabel = "Online Memo", plainPrices = false }, ref) => {
     const localRef = useRef<HTMLDivElement>(null);
     useImperativeHandle(ref, () => localRef.current!);
 
@@ -145,7 +147,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
     const loyaltyDisc = Number(invoice.loyaltydiscount) || 0;
     const grandTotal = (productsTotal - totalDiscount) + totalGST - computedInvDisc + otherChargesTotal + roundOff - loyaltyDisc;
 
-    const encrypt = !!settings?.encryptInvoicePrices;
+    const encrypt = !!settings?.encryptInvoicePrices && !plainPrices;
     const mask = (val: number) => encrypt ? val / 10 : val;
     // "+" = party owes us, "−" = advance we hold.
     const signedBal = (val: number) => {
