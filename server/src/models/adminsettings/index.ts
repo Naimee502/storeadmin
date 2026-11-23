@@ -95,6 +95,8 @@ const adminSettingsSchema = new mongoose.Schema(
     // above, gating the visible text only. The underlying stock number
     // still blocks ordering past what's on hand regardless of this flag.
     displayStockOnWebsite: { type: Boolean, default: true },
+    // App / website shoppers do not see items with no stock; admin and POS still do.
+    hideOutOfStockOnWebsite: { type: Boolean, default: false },
     encryptInvoicePrices: { type: Boolean, default: false },
     // Show every catalogue price on the app/website at twice the stored
     // rate. Display-only vanity markup for admins who quote a padded

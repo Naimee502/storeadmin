@@ -106,6 +106,7 @@ export const adminSettingsTypeDefs = gql`
     enableGst: Boolean!
     displayProductPriceOnWebsite: Boolean!
     displayStockOnWebsite: Boolean!
+    hideOutOfStockOnWebsite: Boolean
     encryptInvoicePrices: Boolean!
     doubleDisplayPrice: Boolean!
     deliveryMode: String
@@ -403,6 +404,7 @@ export const adminSettingsTypeDefs = gql`
     enableGst: Boolean
     displayProductPriceOnWebsite: Boolean
     displayStockOnWebsite: Boolean
+    hideOutOfStockOnWebsite: Boolean
     encryptInvoicePrices: Boolean
     doubleDisplayPrice: Boolean
     deliveryMode: String

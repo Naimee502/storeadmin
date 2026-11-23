@@ -24,6 +24,7 @@ const SETTINGS_FIELDS = `
   enableGst
   displayProductPriceOnWebsite
   displayStockOnWebsite
+  hideOutOfStockOnWebsite
   encryptInvoicePrices
   doubleDisplayPrice
   deliveryMode

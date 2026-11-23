@@ -349,6 +349,7 @@ const GeneralTab: React.FC<{ adminId?: string; dispatch: any; allowedModules?: s
           <Toggle label="Allow negative stock" hint="On: a bill can be saved even when the quantity is more than the stock on hand. Off (recommended): such a Sales Invoice is refused." checked={!!draft.allowNegativeStock} onChange={(v) => set("allowNegativeStock", v)} />
           <Toggle label="Restrict customer order qty by stock" hint="A customer (app / website) cannot put more in the cart than the branch has on hand." checked={draft.restrictQuantityByStock !== false} onChange={(v) => set("restrictQuantityByStock", v)} />
           <Toggle label="Show stock on App / Website" checked={draft.displayStockOnWebsite} onChange={(v) => set("displayStockOnWebsite", v)} />
+          <Toggle label="Hide out-of-stock on App / Website" hint="On: items with no stock are left out of the app and website catalogue. Admin and POS still list them; services always show." checked={!!draft.hideOutOfStockOnWebsite} onChange={(v) => set("hideOutOfStockOnWebsite", v)} />
         </Grid>
       </Section>
 

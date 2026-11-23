@@ -28,6 +28,7 @@ import {
   type ColumnFilter,
 } from "../../../utils/listquery";
 import { moveOf } from "../../../models/stockmove";
+import { AdminSettings } from "../../../models/adminsettings";
 
 function normalizeId(value: any) {
   if (!value) return null;
@@ -110,6 +111,20 @@ function mapVariantForResponse(v: any) {
 }
 
 /** Tenant, status and branch scoping shared by the product lists. */
+/** App / website shoppers: drop items with no stock when the business hides them. Services always show. */
+async function hideOutOfStock(query: any, tenant: any) {
+  const st: any = await AdminSettings.findOne({ adminid: tenant.adminid }).select("hideOutOfStockOnWebsite").lean();
+  if (st?.hideOutOfStockOnWebsite !== true) return;
+  const match: any = { adminid: new Types.ObjectId(String(tenant.adminid)) };
+  if (tenant.branchid) match.branchid = new Types.ObjectId(String(tenant.branchid));
+  const inStock = (await ProductBranchStock.aggregate([
+    { $match: match },
+    { $group: { _id: "$productid", total: { $sum: "$currentstock" } } },
+    { $match: { total: { $gt: 0 } } },
+  ])).map((r: any) => r._id);
+  query.$and = [...(query.$and || []), { $or: [{ _id: { $in: inStock } }, { isservice: true }] }];
+}
+
 export async function buildProductListQuery(filter: any, context: any) {
   // Tenant comes from the verified token for a back-office caller; the
   // adminid the client sent is discarded. A public storefront caller
@@ -181,6 +196,7 @@ export async function buildProductListQuery(filter: any, context: any) {
   }
   // Entries hidden with Clear never show in the deleted list again.
   if (query.status === false) Object.assign(query, notCleared);
+  if (isPublic) await hideOutOfStock(query, tenant);
   return { query, tenant, isPublic };
 }
 
