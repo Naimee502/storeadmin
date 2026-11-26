@@ -21,7 +21,7 @@ const SalesmanScorecard: React.FC = () => {
   if (!allowed) return null;
 
   return (
-    <div className="flex h-80 flex-col rounded-md border border-slate-200 bg-white p-3 font-sans">
+    <div className="flex max-h-80 flex-col rounded-md border border-slate-200 bg-white p-3 font-sans">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-[13px] font-semibold text-slate-900">Salesman Performance</h3>
@@ -42,7 +42,7 @@ const SalesmanScorecard: React.FC = () => {
         </div>
       </div>
 
-      <div className="relative mt-2 min-h-0 flex-1 overflow-auto">
+      <div className="relative mt-2 min-h-[120px] flex-auto overflow-auto">
         {loading && !rows.length ? (
           <p className="absolute inset-0 flex items-center justify-center text-[12px] text-slate-400">Loading…</p>
         ) : !rows.length ? (

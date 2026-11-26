@@ -106,7 +106,7 @@ const BusinessPulse: React.FC = () => {
   };
 
   return (
-    <div className="flex h-80 flex-col rounded-lg border border-slate-200 bg-white p-2.5 font-sans">
+    <div className="flex max-h-80 flex-col rounded-lg border border-slate-200 bg-white p-2.5 font-sans">
       <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
         <div className="min-w-0 shrink-0">
           <h2 className="text-[13px] font-semibold text-slate-900 leading-tight">Business Pulse</h2>
@@ -148,7 +148,7 @@ const BusinessPulse: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 gap-2 pt-2">
+        <div className="flex min-h-0 flex-auto gap-2 pt-2">
           <div className="flex w-[150px] shrink-0 flex-col items-center gap-1.5">
             <div className="relative h-[120px] w-[120px]">
               <Doughnut data={chartData} options={chartOptions} />
@@ -200,22 +200,22 @@ const BusinessPulse: React.FC = () => {
                       </div>
                     </div>
                     {(i.reason || i.evidence?.length > 0) && (
-                      <div className="mb-1.5 ml-7 mt-1 rounded border border-slate-100 bg-slate-50 px-2 py-1">
+                      <div className="mb-2 ml-[30px] mt-1 space-y-1">
                         {(i.mobile || i.city) && <p className="text-[10px] text-slate-400">{[i.mobile, i.city].filter(Boolean).join(" · ")}</p>}
-                        <p className="text-[10.5px] leading-snug text-slate-600">{i.reason}</p>
-                        {(i.evidence || []).map((e: any, n: number) => (
-                          <div key={n} className="flex items-center justify-between gap-2 text-[10px] leading-tight">
-                            <span className="truncate text-slate-500">
-                              {e.label}
-                              {e.detail ? <span className="text-slate-400"> · {e.detail}</span> : null}
-                            </span>
-                            {e.amount != null && (
-                              <span className="shrink-0 font-medium text-slate-700">
-                                {QTY_LABELS.includes(e.label) ? Number(e.amount).toLocaleString("en-IN") : money(e.amount)}
-                              </span>
-                            )}
+                        {i.reason && <p className="text-[11px] leading-snug text-slate-600">{i.reason}</p>}
+                        {i.evidence?.length > 0 && (
+                          <div className="grid grid-cols-3 gap-1">
+                            {i.evidence.map((e: any, n: number) => (
+                              <div key={n} className="min-w-0 rounded border border-slate-100 bg-slate-50 px-1.5 py-1">
+                                <p className="truncate text-[10px] text-slate-500">{e.label}</p>
+                                <p className="truncate text-[11.5px] font-semibold text-slate-800">
+                                  {e.amount != null ? (QTY_LABELS.includes(e.label) ? Number(e.amount).toLocaleString("en-IN") : money(e.amount)) : e.detail || "-"}
+                                </p>
+                                {e.amount != null && e.detail && <p className="truncate text-[9.5px] text-slate-400">{e.detail}</p>}
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
                     )}
                   </div>
