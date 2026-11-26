@@ -180,8 +180,8 @@ export const aiTypeDefs = gql`
     refreshOpportunities: OpportunityScan!
     setOpportunityState(id: ID!, state: String!): Opportunity
     convertOpportunityToLead(id: ID!): Lead
-    "The CRM dashboard agent. Reads this tenant's data only; changes nothing. language: en, hi or gu (blank = as asked)."
-    askAi(question: String!, language: String): AiAnswer!
+    "The assistant. Reads this tenant's data only; changes nothing. language: en, hi or gu (blank = as asked). scope business: main dashboard, no leads or follow ups."
+    askAi(question: String!, language: String, scope: String): AiAnswer!
     aiReadInquiry(text: String!): AiInquiry!
     "channel: whatsapp, email or call."
     aiDraftMessage(leadid: ID!, channel: String, instruction: String): AiText!

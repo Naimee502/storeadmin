@@ -24,7 +24,6 @@ import { ProductionEntry, WorkOrder } from "../../../models/manufacturing";
 import { Appointment, JobCard } from "../../../models/service";
 import { StockMove } from "../../../models/stockmove";
 import { leadQuery, followupQuery, stagesOf, nextLeadNumber, formatLead, LEAD_POPULATE } from "../lead";
-import { istDayEnd } from "../../../utils/ist";
 
 const DAY = 86400000;
 const oid = (v: any) => (v instanceof Types.ObjectId ? v : new Types.ObjectId(String(v)));
@@ -186,7 +185,7 @@ const LANG_NOTE: Record<string, string> = {
 };
 
 /** Read-only tools, already scoped to this login's tenant and branch. */
-async function agentTools(scope: any): Promise<AiTool[]> {
+async function agentTools(scope: any, business = false): Promise<AiTool[]> {
   const leadBase = async () => ({ ...(await leadQuery(scope)), status: true });
   const where = {
     adminid: scope.adminid,
@@ -519,7 +518,8 @@ async function agentTools(scope: any): Promise<AiTool[]> {
 
   return [
     ...moreTools,
-    ...(canLeads ? crmTools : []),
+    // Leads and follow ups belong to the CRM; the main dashboard assistant leaves them out.
+    ...(canLeads && !business ? crmTools : []),
     ...(canSales ? [...salesTools, ...pulseTools] : []),
     ...(canPayments ? paymentTools : []),
     ...(canStock ? stockTools : []),
@@ -589,12 +589,22 @@ async function crmBriefingItems(scope: any) {
   return items;
 }
 
+// Follow ups, leads and quotations show on the CRM dashboard only.
+const CRM_KINDS = ["followups", "nofollowup", "coldquote", "quotes"];
+
 /** Today's 5-7 most important things, from the finders (no AI); a spoken script when AI is on. Built once a day. */
 async function briefingFor(scope: any, language: string, user: any, focus = "") {
   const lang = LANG_NAME[language] ? language : "en";
   const date = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const key = { adminid: scope.adminid, branchid: scope.branchid || null, date, language: lang, focus: focus || null };
   const saved: any = await Briefing.findOne(key).lean();
+  if (saved && !focus && saved.items?.some((i: any) => CRM_KINDS.includes(i.kind))) {
+    // Saved before follow ups were kept off the main dashboard: drop them and redo the script.
+    const items = saved.items.filter((i: any) => !CRM_KINDS.includes(i.kind));
+    const { script, reason } = await briefingScript(scope, lang, items, user);
+    await Briefing.updateOne({ _id: saved._id }, { $set: { items, script } });
+    return { ...saved, items, script, aiReason: reason };
+  }
   if (saved && (saved.script || !saved.items?.length)) return saved;
   // Saved without a script (AI was off or failed): try the script again, keep the list.
   if (saved) {
@@ -616,16 +626,11 @@ async function briefingFor(scope: any, language: string, user: any, focus = "") 
     try { await findInsights(scope.adminid); } catch { /* use what is there */ }
   }
   const items: any[] = [];
-  const endOfDay = istDayEnd();
-  try {
-    const due = await Followup.countDocuments({ ...(await followupQuery(scope)), status: true, doneAt: null, dueAt: { $lte: endOfDay } });
-    if (due) items.push({ kind: "followups", title: `${due} follow-up${due === 1 ? "" : "s"} due today`, detail: "Open Follow Ups to call them.", value: due });
-  } catch { /* no CRM */ }
   const insightQ: any = { adminid: scope.adminid, status: true, state: "open" };
   if (scope.branchid) insightQ.$or = [{ branchid: scope.branchid }, { branchid: null }];
   const found: any[] = await Insight.find(insightQ).sort({ score: -1, value: -1 }).limit(6).select("kind name title reason value").lean();
   found.forEach((f) => items.push({ kind: f.kind, title: `${f.name}: ${f.title}`, detail: f.reason, value: f.value }));
-  const opps: any[] = await Opportunity.find({ ...oppScope(scope), state: "open" }).sort({ value: -1 }).limit(2).select("kind name title value").lean();
+  const opps: any[] = await Opportunity.find({ ...oppScope(scope), state: "open", kind: { $nin: CRM_KINDS } }).sort({ value: -1 }).limit(2).select("kind name title value").lean();
   opps.forEach((o) => items.push({ kind: o.kind, title: `${o.name}: ${o.title}`, detail: "", value: o.value }));
   const top = items.slice(0, 7);
 
@@ -747,7 +752,7 @@ export const aiResolvers = {
     },
 
     /** The dashboard agent: answers from this tenant's data only. */
-    askAi: async (_: any, { question, language }: any, context: any) => {
+    askAi: async (_: any, { question, language, scope: screen }: any, context: any) => {
       const scope = await requireBackofficeTenant(context);
       const where = {
         adminid: scope.adminid,
@@ -768,7 +773,7 @@ export const aiResolvers = {
         system: `${SYSTEM}\nToday is ${today}.${LANG_NOTE[String(language || "")] || ""}`,
         prompt: q,
         question: q,
-        tools: await agentTools(scope),
+        tools: await agentTools(scope, screen === "business"),
         user: context?.user,
         branchid: scope.branchid,
         maxSteps: 5,

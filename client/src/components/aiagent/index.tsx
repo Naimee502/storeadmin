@@ -73,7 +73,7 @@ const AiAgent = ({ compact = false, scope = "crm" }: { compact?: boolean; scope?
     setQ("");
     setBusy(true);
     try {
-      const r = await askAi({ variables: { question, language: lang } });
+      const r = await askAi({ variables: { question, language: lang, scope } });
       const a = r?.data?.askAi;
       setTurns((t) => [...t, { me: false, text: a?.ok ? a.answer : a?.reason || "The assistant could not answer that.", steps: a?.steps || [] }]);
     } catch (e: any) {
