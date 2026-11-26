@@ -6,7 +6,7 @@ import { GET_TRANSFER_STOCKS, GET_DELETED_TRANSFER_STOCKS } from "../../../graph
 import { GET_BRANCHES } from "../../../graphql/queries/branches";
 import HomeLayout from "../../../layouts/home";
 import ReportTable, { type ReportFilterField } from "../../../components/reporttable";
-import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD } from "../../../utils/helper";
+import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, reportLink } from "../../../utils/helper";
 import { FaBoxes, FaExclamationTriangle, FaChartLine, FaExchangeAlt, FaListOl } from "react-icons/fa";
 
 const reportTabsObj = [
@@ -25,7 +25,8 @@ const DOC_LABEL: Record<string, string> = {
 };
 
 const StockReports: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<string>(reportTabsObj[0].id);
+  const [link] = useState(() => reportLink(reportTabsObj.map((t) => t.id)));
+  const [activeTab, setActiveTab] = useState<string>(link.tab || reportTabsObj[0].id);
 
   // Same adminid/branchid scoping as the product, transfer and branch hooks.
   const { type, admin, branch, staff } = useAppSelector((state) => state.auth);
@@ -72,10 +73,10 @@ const StockReports: React.FC = () => {
   // Initialize date filter
 
   useEffect(() => {
-    const to = todayYMD();
-    const from = shiftDaysYMD(-30);
-    setFilters({ fromDate: from, toDate: to });
-    setAppliedFilters({ fromDate: from, toDate: to });
+    const range = link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() };
+    setFilters(range);
+    setAppliedFilters(range);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const productOptions = [...products, ...deletedProducts]
