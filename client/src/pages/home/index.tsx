@@ -9,6 +9,7 @@ import FormField from "../../components/formfiled";
 import { Bot } from "lucide-react";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 import AiAgent from "../../components/aiagent";
+import { BriefingCard } from "../../components/aiagent/briefing";
 
 // Components
 import StatsCards from "../../components/statuscards";
@@ -127,11 +128,13 @@ const Home: React.FC = () => {
         {/* Section 2: Comprehensive Analytics */}
         <DashboardCharts summary={summary} loading={loading} />
 
-        {/* Section 3: What needs attention today */}
-        <BusinessPulse />
+        {canAsk && <BriefingCard compact />}
 
-        {/* Section 4: Salesman performance */}
-        <SalesmanScorecard />
+        {/* What needs attention and how salesmen did, side by side */}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <BusinessPulse />
+          <SalesmanScorecard />
+        </div>
 
         {/* Section 5: Multi-Module Recent Activity Tables */}
         <RecentOrders />

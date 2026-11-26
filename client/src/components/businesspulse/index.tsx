@@ -1,17 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery } from "@apollo/client";
-import { Bar } from "react-chartjs-2";
-import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from "chart.js";
-import { AlertTriangle, Check, MessageCircle, Package, Phone, RefreshCw, TrendingDown, Wallet, X } from "lucide-react";
+import { Doughnut } from "react-chartjs-2";
+import { Chart as ChartJS, ArcElement, Legend, Tooltip } from "chart.js";
+import { AlertTriangle, Check, ClipboardList, MessageCircle, Package, Phone, RefreshCw, ShoppingCart, TrendingDown, Wallet, X } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { showMessage } from "../../redux/slices/message";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 import { waLink } from "../../graphql/hooks/crm";
 import { GET_BUSINESS_PULSE, SCAN_BUSINESS_PULSE, SET_INSIGHT_STATE } from "../../graphql/queries/insight";
-import { BriefingCard } from "../aiagent/briefing";
 
-ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
+ChartJS.register(ArcElement, Legend, Tooltip);
 
 // needs: the module whose records the card is read from, so a login that cannot
 // see payments does not get payment cards.
@@ -20,11 +19,11 @@ const KINDS: Record<string, { label: string; icon: React.ReactNode; color: strin
   paymentrisk: { label: "Payment Risk", icon: <Wallet size={11} />, color: "text-rose-600", bg: "bg-rose-50", hex: "#f43f5e", needs: "payments" },
   stoppeditem: { label: "Stopped Item", icon: <Package size={11} />, color: "text-violet-600", bg: "bg-violet-50", hex: "#8b5cf6", needs: "salesinvoice" },
   stockout: { label: "Running Out", icon: <AlertTriangle size={11} />, color: "text-sky-600", bg: "bg-sky-50", hex: "#0ea5e9", needs: "products" },
-  deadstock: { label: "Not Selling", icon: <Package size={11} />, color: "text-slate-600", bg: "bg-slate-100", hex: "#64748b", needs: "products" },
+  deadstock: { label: "Not Selling", icon: <Package size={11} />, color: "text-indigo-600", bg: "bg-indigo-50", hex: "#6366f1", needs: "products" },
   latework: { label: "Late Work Order", icon: <AlertTriangle size={11} />, color: "text-orange-600", bg: "bg-orange-50", hex: "#f97316", needs: "workorders" },
 };
 const money = (n: any) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
-const chip = "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded border border-slate-200 bg-white px-1.5 text-[10.5px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50";
+const iconBtn = "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800";
 
 const BusinessPulse: React.FC = () => {
   const navigate = useNavigate();
@@ -33,10 +32,11 @@ const BusinessPulse: React.FC = () => {
   const allowed = selectIsModuleAllowed(fullState, "reports.pulse");
   const canSee = (kind: string) => selectIsModuleAllowed(fullState, KINDS[kind]?.needs || "");
   const [kind, setKind] = useState("all");
+  const [open, setOpen] = useState("");
 
-  // A kind tab loads that kind's own cards, not just the ones among the first 12.
+  // A kind tab loads that kind's own cards, not just the first ones of all kinds.
   const { data, loading } = useQuery(GET_BUSINESS_PULSE, {
-    variables: { limit: 12, kind: kind === "all" ? undefined : kind },
+    variables: { limit: 30, kind: kind === "all" ? undefined : kind },
     skip: !allowed,
     fetchPolicy: "cache-and-network",
   });
@@ -71,18 +71,17 @@ const BusinessPulse: React.FC = () => {
 
   const chartData = {
     labels: shown.map((k) => `${KINDS[k].label} (${counts[k]})`),
-    datasets: [{ data: shown.map((k) => values[k]), backgroundColor: shown.map((k) => KINDS[k].hex), borderRadius: 3, barThickness: 14 }],
+    datasets: [{ data: shown.map((k) => values[k]), backgroundColor: shown.map((k) => KINDS[k].hex), borderColor: "#fff", borderWidth: 2 }],
   };
   const chartOptions: any = {
-    indexAxis: "y",
     responsive: true,
     maintainAspectRatio: false,
+    cutout: "65%",
     onClick: (_: any, els: any[]) => { if (els?.length) setKind(shown[els[0].index]); },
     onHover: (e: any, els: any[]) => { if (e?.native?.target) e.native.target.style.cursor = els?.length ? "pointer" : "default"; },
-    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c: any) => money(c.parsed.x) } } },
-    scales: {
-      x: { beginAtZero: true, ticks: { font: { size: 10 }, callback: (v: any) => money(v) } },
-      y: { ticks: { font: { size: 11 } }, grid: { display: false } },
+    plugins: {
+      legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } },
+      tooltip: { callbacks: { label: (c: any) => ` ${money(c.parsed)}` } },
     },
   };
 
@@ -104,22 +103,18 @@ const BusinessPulse: React.FC = () => {
       dispatch(showMessage({ message: e?.message || "Scan failed.", type: "error" }));
     }
   };
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
-    <div className="space-y-2">
-    <BriefingCard compact />
-    <div className="rounded-lg border border-slate-200 bg-white p-2.5 font-sans">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-2">
-        <div className="min-w-0 lg:flex-1">
-          <h2 className="text-[13px] font-semibold text-slate-900">
-            Business Pulse
-            {atStake > 0 && <span className="ml-1.5 font-medium text-slate-500">{money(atStake)} at stake</span>}
-          </h2>
-          <p className="truncate text-[11px] text-slate-500">
-            Found daily from your own bills, payments and stock (no AI). Each card shows the money involved.
+    <div className="flex h-80 flex-col rounded-lg border border-slate-200 bg-white p-2.5 font-sans">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <div className="min-w-0 shrink-0">
+          <h2 className="text-[13px] font-semibold text-slate-900 leading-tight">Business Pulse</h2>
+          <p className="text-[11px] text-slate-500 leading-tight" title="Found daily from your own bills, payments and stock (no AI).">
+            {atStake > 0 ? `${money(atStake)} at stake` : "From your own bills and stock"}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1 lg:flex-nowrap">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-none">
           {tabs.map((t) => {
             const k = KINDS[t];
             const isActive = kind === t;
@@ -127,109 +122,96 @@ const BusinessPulse: React.FC = () => {
               <button
                 key={t}
                 onClick={() => setKind(t)}
-                className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-[12px] font-medium transition-colors ${
-                  isActive
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                className={`inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-[11px] font-medium transition-colors ${
+                  isActive ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
                 {k ? k.icon : null}
                 {k ? k.label : "All"}
-                <span className={isActive ? "text-slate-300" : "text-slate-400"}>
-                  {t === "all" ? total : counts[t]}
-                </span>
+                <span className={isActive ? "text-slate-300" : "text-slate-400"}>{t === "all" ? total : counts[t]}</span>
               </button>
             );
           })}
-          <button
-            onClick={runScan}
-            disabled={scanning}
-            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 text-[12px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
+        </div>
+        <button onClick={runScan} disabled={scanning} title="Scan" className={`${iconBtn} h-7 w-7 disabled:opacity-50`}>
+          <RefreshCw size={13} className={scanning ? "animate-spin" : ""} />
+        </button>
+      </div>
+
+      {loading && !pulse ? (
+        <p className="m-auto text-[11px] text-slate-400">Loading…</p>
+      ) : !total ? (
+        <div className="m-auto flex flex-col items-center gap-2">
+          <p className="text-[12px] text-slate-400">Nothing needs attention right now.</p>
+          <button onClick={runScan} disabled={scanning} className="inline-flex h-8 items-center gap-1 rounded-md bg-indigo-600 px-3 text-[12px] font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
             <RefreshCw size={12} className={scanning ? "animate-spin" : ""} /> Scan
           </button>
         </div>
-      </div>
-
-      {shown.length > 0 && (
-        <div className="mb-2" style={{ height: Math.min(Math.max(shown.length * 26 + 30, 110), 180) }}>
-          <Bar data={chartData} options={chartOptions} />
-        </div>
-      )}
-
-      {loading && !pulse ? (
-        <p className="py-4 text-center text-[11px] text-slate-400">Loading…</p>
-      ) : !insights.length ? (
-        <p className="py-4 text-center text-[11px] text-slate-400">
-          Nothing needs attention right now. Tap Scan to look again.
-        </p>
       ) : (
-        <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 xl:grid-cols-3">
-          {insights.map((i: any) => {
-            const k = KINDS[i.kind];
-            return (
-              <div key={i.id} className="rounded-md border border-slate-200 bg-white p-2">
-                <div className="flex items-start justify-between gap-1.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-[12px] font-semibold text-slate-900">{i.name}</p>
-                    <p className="truncate text-[10px] text-slate-400">
-                      {[i.mobile, i.city].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                  <span className={`inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${k?.bg} ${k?.color}`}>
-                    {k?.icon} {money(i.value)}
-                  </span>
-                </div>
-
-                <p className="mt-1 truncate text-[11px] font-medium text-slate-700">{i.title}</p>
-                <p className="mt-0.5 text-[10.5px] leading-snug text-slate-500">{i.reason}</p>
-
-                {!!i.evidence?.length && (
-                  <div className="mt-1.5 rounded border border-slate-100 bg-slate-50 px-1.5 py-1">
-                    {i.evidence.map((e: any, n: number) => (
-                      <div key={n} className="flex items-center justify-between gap-2 text-[10px] leading-tight">
-                        <span className="truncate text-slate-500">
-                          {e.label}
-                          {e.detail ? <span className="text-slate-400"> · {e.detail}</span> : null}
-                        </span>
-                        {e.amount != null && <span className="shrink-0 font-medium text-slate-700">{money(e.amount)}</span>}
+        <div className="flex min-h-0 flex-1 gap-2 pt-2">
+          <div className="relative w-2/5 shrink-0">
+            <Doughnut data={chartData} options={chartOptions} />
+            {/* Centre label sits above the legend, so it is nudged up. */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 bottom-10 flex flex-col items-center justify-center">
+              <span className="text-[13px] font-semibold text-slate-900">{money(atStake)}</span>
+              <span className="text-[10px] text-slate-500">at stake</span>
+            </div>
+          </div>
+          <div className="min-w-0 flex-1 overflow-y-auto pr-0.5">
+            {!insights.length ? (
+              <p className="py-4 text-center text-[11px] text-slate-400">Nothing in this group.</p>
+            ) : (
+              insights.map((i: any) => {
+                const k = KINDS[i.kind];
+                const isOpen = open === i.id;
+                return (
+                  <div key={i.id} className="border-b border-slate-100 last:border-0">
+                    <div className="flex cursor-pointer items-center gap-1.5 py-1.5 hover:bg-slate-50" onClick={() => setOpen(isOpen ? "" : i.id)}>
+                      <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded ${k?.bg} ${k?.color}`}>{k?.icon}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12px] font-semibold text-slate-900">{i.name}</p>
+                        <p className="truncate text-[10.5px] text-slate-500">{i.title}</p>
                       </div>
-                    ))}
+                      <span className="shrink-0 text-[11.5px] font-semibold text-slate-700">{money(i.value)}</span>
+                      <div className="flex shrink-0 items-center gap-0.5" onClick={stop}>
+                        {i.mobile && <a href={`tel:${i.mobile}`} title="Call" className={iconBtn}><Phone size={11} /></a>}
+                        {i.mobile && (
+                          <a href={waLink(i.mobile, i.draftmessage)} target="_blank" rel="noreferrer" title="WhatsApp" className={iconBtn}>
+                            <MessageCircle size={11} />
+                          </a>
+                        )}
+                        {i.kind === "latework" && (
+                          <button type="button" title="Work Orders" className={iconBtn} onClick={() => navigate("/workorders")}><ClipboardList size={11} /></button>
+                        )}
+                        {i.kind === "stockout" && (
+                          <button type="button" title="Purchase Order" className={iconBtn} onClick={() => navigate("/purchaseorder/addedit")}><ShoppingCart size={11} /></button>
+                        )}
+                        <button type="button" title="Done" className={iconBtn} onClick={() => act(i.id, "done")}><Check size={11} /></button>
+                        <button type="button" title="Not relevant" className={iconBtn} onClick={() => act(i.id, "dismissed")}><X size={11} /></button>
+                      </div>
+                    </div>
+                    {isOpen && (
+                      <div className="mb-1.5 ml-7 rounded border border-slate-100 bg-slate-50 px-2 py-1">
+                        {(i.mobile || i.city) && <p className="text-[10px] text-slate-400">{[i.mobile, i.city].filter(Boolean).join(" · ")}</p>}
+                        <p className="text-[10.5px] leading-snug text-slate-600">{i.reason}</p>
+                        {(i.evidence || []).map((e: any, n: number) => (
+                          <div key={n} className="flex items-center justify-between gap-2 text-[10px] leading-tight">
+                            <span className="truncate text-slate-500">
+                              {e.label}
+                              {e.detail ? <span className="text-slate-400"> · {e.detail}</span> : null}
+                            </span>
+                            {e.amount != null && <span className="shrink-0 font-medium text-slate-700">{money(e.amount)}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-
-                <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                  {i.mobile && (
-                    <a href={`tel:${i.mobile}`} className={chip}><Phone size={11} /> Call</a>
-                  )}
-                  {i.mobile && (
-                    <a href={waLink(i.mobile, i.draftmessage)} target="_blank" rel="noreferrer" className={chip}>
-                      <MessageCircle size={11} /> WhatsApp
-                    </a>
-                  )}
-                  {i.kind === "latework" && (
-                    <button type="button" className={chip} onClick={() => navigate("/workorders")}>
-                      <Package size={11} /> Work Orders
-                    </button>
-                  )}
-                  {i.kind === "stockout" && (
-                    <button type="button" className={chip} onClick={() => navigate("/purchaseorder/addedit")}>
-                      <Package size={11} /> Purchase Order
-                    </button>
-                  )}
-                  <button type="button" className={`${chip} ml-auto`} onClick={() => act(i.id, "done")}>
-                    <Check size={11} /> Done
-                  </button>
-                  <button type="button" className={chip} title="Not relevant" onClick={() => act(i.id, "dismissed")}>
-                    <X size={11} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                );
+              })
+            )}
+          </div>
         </div>
       )}
-    </div>
     </div>
   );
 };
