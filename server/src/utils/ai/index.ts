@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import { AdminSettings } from "../../models/adminsettings";
 import { AiLog } from "../../models/ai";
 import { decryptSecret } from "../secret";
@@ -105,7 +106,7 @@ function parseJson(text: string): any {
   }
 }
 
-// Shared daily cap on the platform key across every business; 0 or unset = none.
+// Daily caps on the platform key: all businesses together, and each business's own share.
 // Counted per Pacific day, the day Google's free quota resets on.
 const platformDayStart = () => {
   const now = new Date();
@@ -114,14 +115,28 @@ const platformDayStart = () => {
   return new Date(new Date(pt.getFullYear(), pt.getMonth(), pt.getDate()).getTime() + offset);
 };
 
-async function platformLimitReached(): Promise<boolean> {
-  const limit = Number(process.env.AI_PLATFORM_DAILY_LIMIT) || 0;
-  if (limit <= 0) return false;
+/** Calls made today on the platform key, by everyone or by one business. */
+async function platformCallsToday(adminid?: any): Promise<number> {
+  const match: any = { keysource: "platform", createdAt: { $gte: platformDayStart() } };
+  if (adminid) match.adminid = new Types.ObjectId(String(adminid));
   const [row] = await AiLog.aggregate([
-    { $match: { keysource: "platform", createdAt: { $gte: platformDayStart() } } },
+    { $match: match },
     { $group: { _id: null, n: { $sum: { $ifNull: ["$requests", 1] } } } },
   ]);
-  return (Number(row?.n) || 0) >= limit;
+  return Number(row?.n) || 0;
+}
+
+/** Shared cap (AI_PLATFORM_DAILY_LIMIT) and each business's share (AI_PER_BUSINESS_DAILY_LIMIT); 0 or unset = none. */
+async function platformLimitReason(adminid: any): Promise<string> {
+  const each = Number(process.env.AI_PER_BUSINESS_DAILY_LIMIT) || 0;
+  if (each > 0 && (await platformCallsToday(adminid)) >= each) {
+    return "This business's AI limit for today is used up. It resets every day around 1 pm (India time), or add your own Gemini key in Business Settings.";
+  }
+  const all = Number(process.env.AI_PLATFORM_DAILY_LIMIT) || 0;
+  if (all > 0 && (await platformCallsToday()) >= all) {
+    return "Today's shared AI limit is used up. It resets every day around 1 pm (India time), or add your own Gemini key in Business Settings.";
+  }
+  return "";
 }
 
 /**
@@ -132,9 +147,8 @@ async function platformLimitReached(): Promise<boolean> {
 export async function aiAsk(adminid: any, opts: AskOpts): Promise<AiResult> {
   const cfg = await aiConfig(adminid);
   if (cfg.reason) return { ok: false, text: "", steps: [], reason: cfg.reason };
-  if (cfg.keysource === "platform" && (await platformLimitReached())) {
-    return { ok: false, text: "", steps: [], reason: "Today's shared AI limit is used up. It resets every day around 1 pm (India time), or add your own Gemini key in Business Settings." };
-  }
+  const limitReason = cfg.keysource === "platform" ? await platformLimitReason(adminid) : "";
+  if (limitReason) return { ok: false, text: "", steps: [], reason: limitReason };
 
   const started = Date.now();
   const steps: { tool: string; args: any }[] = [];
