@@ -148,16 +148,16 @@ const BusinessPulse: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-auto gap-2 pt-2">
-          <div className="flex w-[150px] shrink-0 flex-col items-center gap-1.5">
-            <div className="relative h-[120px] w-[120px]">
+        <div className="flex min-h-0 flex-auto flex-col gap-2 overflow-y-auto pt-2 pr-0.5">
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="relative h-[104px] w-[104px] shrink-0">
               <Doughnut data={chartData} options={chartOptions} />
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-[12px] font-semibold text-slate-900">{money(atStake)}</span>
                 <span className="text-[9.5px] text-slate-500">at stake</span>
               </div>
             </div>
-            <div className="w-full space-y-0.5 overflow-y-auto">
+            <div className="min-w-0 flex-1 space-y-0.5">
               {shown.map((k) => (
                 <button key={k} type="button" onClick={() => setKind(k)} className="flex w-full items-center gap-1 rounded px-1 text-left text-[10.5px] hover:bg-slate-50">
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: KINDS[k].hex }} />
@@ -167,7 +167,7 @@ const BusinessPulse: React.FC = () => {
               ))}
             </div>
           </div>
-          <div className="min-w-0 flex-1 overflow-y-auto pr-0.5">
+          <div className="min-w-0 border-t border-slate-100">
             {!insights.length ? (
               <p className="py-4 text-center text-[11px] text-slate-400">Nothing in this group.</p>
             ) : (
