@@ -7,6 +7,7 @@ export const STOCK_REPORT_PRODUCTS = gql`
       id
       name
       isservice
+      categoryid { id categoryname }
       productvariants {
         id
         name

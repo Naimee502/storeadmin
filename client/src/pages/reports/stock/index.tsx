@@ -7,7 +7,7 @@ import { GET_BRANCHES } from "../../../graphql/queries/branches";
 import HomeLayout from "../../../layouts/home";
 import ReportTable, { type ReportFilterField } from "../../../components/reporttable";
 import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, reportLink } from "../../../utils/helper";
-import { FaBoxes, FaExclamationTriangle, FaChartLine, FaExchangeAlt, FaListOl } from "react-icons/fa";
+import { FaBoxes, FaExclamationTriangle, FaChartLine, FaExchangeAlt, FaListOl, FaArchive } from "react-icons/fa";
 
 const reportTabsObj = [
   { id: "Current Stock", label: "Current Stock", icon: <FaBoxes className="text-xs text-blue-600" /> },
@@ -15,6 +15,7 @@ const reportTabsObj = [
   { id: "Stock Valuation", label: "Stock Valuation", icon: <FaChartLine className="text-xs text-emerald-600" /> },
   { id: "Stock Transfers", label: "Stock Transfers", icon: <FaExchangeAlt className="text-xs text-purple-600" /> },
   { id: "Stock Ledger", label: "Stock Ledger", icon: <FaListOl className="text-xs text-slate-600" /> },
+  { id: "Products", label: "Products", icon: <FaArchive className="text-xs text-indigo-600" /> },
 ];
 
 // What moved the stock, in words.
@@ -161,6 +162,45 @@ const StockReports: React.FC = () => {
   ];
 
   switch (activeTab) {
+    // Active catalog, one row per product: the same items the dashboard's Total Products counts.
+    case "Products":
+      tableData = products
+        .filter((p: any) => {
+          if (appliedFilters.productId && appliedFilters.productId !== p.id) return false;
+          if (appliedFilters.itemType && appliedFilters.itemType !== (p.isservice ? "Service" : "Goods")) return false;
+          if (appliedFilters.categoryId && appliedFilters.categoryId !== p.categoryid?.id) return false;
+          return true;
+        })
+        .map((p: any) => {
+          const variants: any[] = p.isservice ? [] : p.productvariants || [];
+          return {
+            productName: p.name,
+            itemType: p.isservice ? "Service" : "Goods",
+            category: p.categoryid?.categoryname || "-",
+            variants: variants.length,
+            currentStock: variants.reduce((t, v) => t + (Number(v.currentstock) || 0), 0),
+            stockValue: variants.reduce((t, v) => t + (Number(v.currentstockamount) || 0), 0),
+            status: "Active",
+          };
+        });
+      columns = [
+        { label: "Product", key: "productName" },
+        { label: "Type", key: "itemType" },
+        { label: "Category", key: "category" },
+        { label: "Variants", key: "variants", numeric: true },
+        { label: "Current Stock", key: "currentStock", numeric: true },
+        { label: "Stock Value (₹)", key: "stockValue", numeric: true },
+        { label: "Status", key: "status" },
+      ];
+      filterFields = [
+        { name: "productId", label: "Product", type: "select", options: products.map((p: any) => ({ label: p.name, value: p.id })), searchable: true },
+        { name: "itemType", label: "Type", type: "select", options: [{ label: "Goods", value: "Goods" }, { label: "Service", value: "Service" }] },
+        { name: "categoryId", label: "Category", type: "select", searchable: true, options: Array.from(
+          new Map(products.filter((p: any) => p.categoryid?.id).map((p: any) => [p.categoryid.id, p.categoryid.categoryname])).entries()
+        ).map(([value, label]) => ({ label, value })) },
+      ];
+      break;
+
     case "Current Stock":
       tableData = currentStock.filter((s) => {
         if (appliedFilters.productId && appliedFilters.productId !== s.productId) return false;
