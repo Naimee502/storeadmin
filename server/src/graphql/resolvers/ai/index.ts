@@ -630,17 +630,28 @@ async function agentTools(scope: any, business = false): Promise<AiTool[]> {
   ];
 }
 
-/** The assistant's own screens: CRM Dashboard or Business Pulse (main dashboard), either is enough. */
-async function assistantGate(context: any) {
+/**
+ * The assistant's screens. CRM Dashboard: its module. Main dashboard: the business switch in
+ * Business Settings > AI & Agent (Business Pulse for the briefing, Business Assistant for the chat),
+ * off until switched on. screen "any" = either one (usage figures).
+ */
+async function assistantGate(context: any, screen: "crm" | "pulse" | "agent" | "any") {
   const scope = await requireBackofficeTenant(context);
   const where = {
     adminid: scope.adminid,
     branchid: scope.userType === "admin" ? undefined : scope.branchid,
     staffid: scope.userType === "staff" ? scope.userId : undefined,
   };
-  if (!(await isModuleOn("crmdashboard", where)) && !(await isModuleOn("reports.pulse", where))) {
-    throw new TenantError("The assistant is not switched on for this business.");
-  }
+  const s: any = await AdminSettings.getOrCreateForAdmin(scope.adminid);
+  const crm = async () => isModuleOn("crmdashboard", where);
+  const pulse = s?.dashboardPulseOn === true;
+  const agent = s?.dashboardAgentOn === true;
+  const ok =
+    screen === "crm" ? await crm()
+    : screen === "pulse" ? pulse
+    : screen === "agent" ? agent
+    : pulse || agent || (await crm());
+  if (!ok) throw new TenantError("The assistant is not switched on for this business.");
   return scope;
 }
 
@@ -761,14 +772,13 @@ export const aiResolvers = {
     },
 
     getBriefing: async (_: any, { language, focus }: any, context: any) => {
-      // CRM Dashboard or Business Pulse (main dashboard), whichever this login has.
-      const scope = await assistantGate(context);
+      const scope = await assistantGate(context, focus === "crm" ? "crm" : "pulse");
       const b: any = await briefingFor(scope, String(language || "en"), context?.user, focus === "crm" ? "crm" : "");
       return { date: b.date, language: b.language, items: b.items || [], script: b.script || "", aiReason: b.aiReason || "" };
     },
 
     getAiUsage: async (_: any, { days = 30 }: any, context: any) => {
-      const scope = await assistantGate(context);
+      const scope = await assistantGate(context, "any");
       const from = new Date(Date.now() - Math.min(Math.max(Number(days) || 30, 1), 365) * DAY);
       const match = { adminid: oid(scope.adminid), createdAt: { $gte: from } };
       const [byDay, byTask] = await Promise.all([
@@ -856,20 +866,11 @@ export const aiResolvers = {
 
     /** The dashboard agent: answers from this tenant's data only. */
     askAi: async (_: any, { question, language, scope: screen }: any, context: any) => {
-      const scope = await requireBackofficeTenant(context);
-      const where = {
-        adminid: scope.adminid,
-        branchid: scope.userType === "admin" ? undefined : scope.branchid,
-        staffid: scope.userType === "staff" ? scope.userId : undefined,
-      };
-      // Reached from the CRM dashboard and from the main dashboard; either is enough.
-      if (!(await isModuleOn("crmdashboard", where)) && !(await isModuleOn("reports.pulse", where))) {
-        throw new TenantError("The assistant is not switched on for this business.");
-      }
+      const scope = await assistantGate(context, screen === "business" ? "agent" : "crm");
       const q = String(question || "").trim();
       if (!q) throw new Error("Type a question first.");
       const s: any = await AdminSettings.getOrCreateForAdmin(scope.adminid);
-      if (s?.aiAgentOn === false) return { ok: false, answer: "", steps: [], reason: "The AI agent is switched off for this business." };
+      if (screen !== "business" && s?.aiAgentOn === false) return { ok: false, answer: "", steps: [], reason: "The AI agent is switched off for this business." };
       const today = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
       const r = await aiAsk(scope.adminid, {
         task: "ask",

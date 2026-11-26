@@ -1,6 +1,6 @@
 import { Insight } from "../../../models/insight";
 import { TenantError, requireBackofficeTenant } from "../../../utils/tenant";
-import { assertModuleOn } from "../../../utils/modulegate";
+import { AdminSettings } from "../../../models/adminsettings";
 import { notCleared } from "../../../utils/listquery";
 import { findInsights } from "../../../utils/insightfinder";
 import { salesmanScorecard } from "../../../utils/scorecard";
@@ -10,13 +10,13 @@ import { isActionAllowed } from "../../../utils/permissiongate";
 const isoOf = (d: any) => (d ? new Date(d).toISOString() : null);
 const STATES = ["open", "done", "dismissed"];
 
-async function gate(context: any) {
+/** Dashboard extras are business switches in Business Settings > AI & Agent, off until switched on. */
+async function gate(context: any, flag: "dashboardPulseOn" | "dashboardSalesmenOn" = "dashboardPulseOn") {
   const scope = await requireBackofficeTenant(context);
-  await assertModuleOn("reports.pulse", "Business Pulse", {
-    adminid: scope.adminid,
-    branchid: scope.userType === "admin" ? undefined : scope.branchid,
-    staffid: scope.userType === "staff" ? scope.userId : undefined,
-  });
+  const s: any = await AdminSettings.getOrCreateForAdmin(scope.adminid);
+  if (s?.[flag] !== true) {
+    throw new TenantError(`${flag === "dashboardPulseOn" ? "Business Pulse" : "Salesman Performance"} is switched off for this business.`);
+  }
   return scope;
 }
 
@@ -74,7 +74,7 @@ export const insightResolvers = {
     },
 
     getSalesmanScorecard: async (_: any, { days = 30 }: any, context: any) => {
-      const scope = await gate(context);
+      const scope = await gate(context, "dashboardSalesmenOn");
       const allowed = await isActionAllowed("reports.salesmen", "view", {
         adminid: scope.adminid,
         branchid: scope.userType === "admin" ? undefined : scope.branchid,

@@ -152,6 +152,10 @@ const adminSettingsSchema = new mongoose.Schema(
     aiMonthlyCap: { type: Number },
     // The agent may prepare work (drafts, follow-ups); sending stays a person's tap.
     aiAgentOn: { type: Boolean },
+    // Main dashboard extras, off until switched on (no default, so old businesses stay off).
+    dashboardPulseOn: { type: Boolean },
+    dashboardSalesmenOn: { type: Boolean },
+    dashboardAgentOn: { type: Boolean },
 
     /* ============================================================
        WEBSITE STOREFRONT — controls for the customer-facing website.

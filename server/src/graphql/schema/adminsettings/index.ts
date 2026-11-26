@@ -161,6 +161,12 @@ export const adminSettingsTypeDefs = gql`
     aiModel: String
     aiMonthlyCap: Int
     aiAgentOn: Boolean
+    "Main dashboard: Business Pulse and Today's Briefing."
+    dashboardPulseOn: Boolean
+    "Main dashboard: Salesman Performance."
+    dashboardSalesmenOn: Boolean
+    "Main dashboard: Business Assistant chat (needs aiEnabled)."
+    dashboardAgentOn: Boolean
     "True when a key is saved; the key itself is never returned."
     aiApiKeySet: Boolean
     quoteTitle: String
@@ -455,6 +461,9 @@ export const adminSettingsTypeDefs = gql`
     aiModel: String
     aiMonthlyCap: Int
     aiAgentOn: Boolean
+    dashboardPulseOn: Boolean
+    dashboardSalesmenOn: Boolean
+    dashboardAgentOn: Boolean
     "Blank keeps the saved key; the word clear removes it."
     aiApiKey: String
     quoteTitle: String
