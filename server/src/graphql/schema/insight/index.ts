@@ -103,11 +103,11 @@ export const insightTypeDefs = gql`
     orders: Float!
     expenses: Float!
     expensesNet: Float!
-    "Income ledgers, net (sales after returns and discounts, other income); GST excluded."
+    "Trading and indirect income from the ledgers; GST excluded."
     income: Float!
-    "Expense ledgers other than the Purchase Account group."
+    "Indirect expenses from the ledgers."
     otherExpenses: Float!
-    "income - (cogs - returnCogs) - otherExpenses"
+    "Net profit, Tally style: income - cogs - otherExpenses, where cogs = opening stock + purchases + direct expenses - closing stock."
     profit: Float!
   }
 
@@ -123,6 +123,51 @@ export const insightTypeDefs = gql`
     name: String!
     sales: Float!
     orders: Float!
+  }
+
+  type BooksAmount {
+    group: String!
+    amount: Float!
+  }
+
+  "Trading + Profit & Loss, Tally style."
+  type BooksPnl {
+    from: String!
+    to: String!
+    openingStock: Float!
+    closingStock: Float!
+    tradingIncome: [BooksAmount!]!
+    purchases: [BooksAmount!]!
+    directExpenses: [BooksAmount!]!
+    indirectIncome: [BooksAmount!]!
+    indirectExpenses: [BooksAmount!]!
+    grossProfit: Float!
+    netProfit: Float!
+    "Stock on a date before the stock ledger began is worked back from the bills."
+    stockEstimated: Boolean!
+    costMissing: Int!
+  }
+
+  type BooksBalanceSheet {
+    asOf: String!
+    liabilities: [BooksAmount!]!
+    assets: [BooksAmount!]!
+    closingStock: Float!
+    "Stock held before the first entry in the books."
+    openingStock: Float!
+    profitToDate: Float!
+    totalLiabilities: Float!
+    totalAssets: Float!
+    "Assets minus liabilities; not 0 when ledger opening balances do not tally."
+    difference: Float!
+    stockEstimated: Boolean!
+    costMissing: Int!
+    openingBalancesIncluded: Boolean!
+  }
+
+  type Books {
+    pnl: BooksPnl!
+    balanceSheet: BooksBalanceSheet!
   }
 
   type DashboardPnlRow {
@@ -174,6 +219,8 @@ export const insightTypeDefs = gql`
     getSalesmanScorecard(days: Int): [SalesmanRow!]!
     "Home dashboard totals for a date range (YYYY-MM-DD); defaults to the current financial year."
     getDashboardSummary(branchid: ID, from: String, to: String): DashboardSummary!
+    "Tally-style Profit & Loss for the range and Balance Sheet as on its last day (YYYY-MM-DD)."
+    getBooks(branchid: ID, from: String!, to: String!): Books!
   }
 
   extend type Mutation {

@@ -5,6 +5,7 @@ import { notCleared } from "../../../utils/listquery";
 import { findInsights } from "../../../utils/insightfinder";
 import { salesmanScorecard } from "../../../utils/scorecard";
 import { dashboardSummary } from "../../../utils/dashboard";
+import { profitAndLoss, balanceSheet } from "../../../utils/books";
 import { isActionAllowed } from "../../../utils/permissiongate";
 
 const isoOf = (d: any) => (d ? new Date(d).toISOString() : null);
@@ -82,6 +83,17 @@ export const insightResolvers = {
       });
       if (!allowed) return [];
       return salesmanScorecard(scope, Number(days) || 30);
+    },
+
+    getBooks: async (_: any, { branchid, from, to }: any, context: any) => {
+      const scope = await requireBackofficeTenant(context, { requestedBranchId: branchid });
+      const ymd = /^\d{4}-\d{2}-\d{2}$/;
+      if (!ymd.test(String(from)) || !ymd.test(String(to)) || from > to) {
+        throw new TenantError("Choose a valid From and To date.", "BAD_USER_INPUT");
+      }
+      const books = { adminid: scope.adminid, branchid: scope.branchid };
+      const [[pnl], sheet] = await Promise.all([profitAndLoss(books, [[from, to]]), balanceSheet(books, to)]);
+      return { pnl, balanceSheet: sheet };
     },
 
     getDashboardSummary: async (_: any, { branchid, from, to }: any, context: any) => {

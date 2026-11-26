@@ -4,13 +4,12 @@ import ReportTable, { type ReportFilterField } from "../../../components/reportt
 import { FaBookOpen, FaChartPie, FaBalanceScale, FaWater, FaListUl, FaHandHoldingUsd, FaReceipt } from "react-icons/fa";
 
 import { useAccountsQuery } from "../../../graphql/hooks/accounts";
-import { useAccountGroupsQuery } from "../../../graphql/hooks/accountgroups";
 import { useAccountLedgersQuery } from "../../../graphql/hooks/accountledgers";
 import { useQuery } from "@apollo/client";
 import { useAppSelector } from "../../../redux/hooks";
 import { GET_TRANSACTIONS } from "../../../graphql/queries/transactions";
 import { GET_PAYMENTS } from "../../../graphql/queries/payments";
-import { GET_DASHBOARD_SUMMARY } from "../../../graphql/queries/insight";
+import { GET_BOOKS } from "../../../graphql/queries/insight";
 import { GET_EXPENSE_NOTES } from "../../../graphql/queries/expensenote";
 import { GET_STAFF } from "../../../graphql/queries/staffaccounts";
 import { useAdminSettingsQuery } from "../../../graphql/hooks/adminsettings";
@@ -21,7 +20,6 @@ const reportTabsObj = [
     { id: "Ledger Statement", label: "Ledger Statement", icon: <FaBookOpen className="text-[12px] text-blue-600" /> },
     { id: "Profit & Loss", label: "Profit & Loss", icon: <FaChartPie className="text-[12px] text-emerald-600" /> },
     { id: "Balance Sheet", label: "Balance Sheet", icon: <FaBalanceScale className="text-[12px] text-purple-600" /> },
-    { id: "Balance Sheet (Corrected)", label: "Balance Sheet (Corrected)", icon: <FaBalanceScale className="text-[12px] text-purple-600" /> },
     { id: "Cash Flow Statement", label: "Cash Flow Statement", icon: <FaWater className="text-[12px] text-cyan-600" /> },
     { id: "Transactions Summary", label: "Transactions Summary", icon: <FaListUl className="text-[12px] text-amber-600" /> },
     { id: "Payments / Receipts", label: "Payments / Receipts", icon: <FaHandHoldingUsd className="text-[12px] text-rose-600" /> },
@@ -29,7 +27,32 @@ const reportTabsObj = [
 ];
 
 // Statement tabs (one block, not a list).
-const STATEMENTS = ["Profit & Loss", "Balance Sheet", "Balance Sheet (Corrected)", "Cash Flow Statement"];
+const STATEMENTS = ["Profit & Loss", "Balance Sheet", "Cash Flow Statement"];
+// Tally-style statements are two sides; these columns hold them.
+const T_COLUMNS = (left: string, right: string) => [
+    { label: left, key: "leftLabel" },
+    { label: "Amount (₹)", key: "leftAmount", numeric: true },
+    { label: right, key: "rightLabel" },
+    { label: "Amount (₹)", key: "rightAmount", numeric: true },
+];
+const money2 = (n: number) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+type Line = [string, number | null];
+/** Two lists of lines side by side, with a total row under each block. */
+const tRows = (left: Line[], right: Line[], totalLabel = "Total") => {
+    const n = Math.max(left.length, right.length);
+    const rows: any[] = [];
+    for (let i = 0; i < n; i++) {
+        const l = left[i];
+        const r = right[i];
+        rows.push({
+            leftLabel: l?.[0] ?? "", leftAmount: l && l[1] !== null ? money2(l[1]) : "",
+            rightLabel: r?.[0] ?? "", rightAmount: r && r[1] !== null ? money2(r[1]) : "",
+        });
+    }
+    const sum = (xs: Line[]) => xs.reduce((t, x) => t + (x[1] ?? 0), 0);
+    rows.push({ leftLabel: totalLabel, leftAmount: money2(sum(left)), rightLabel: totalLabel, rightAmount: money2(sum(right)) });
+    return rows;
+};
 
 const AccountingFinanceReports: React.FC = () => {
     const [link] = useState(() => reportLink(reportTabsObj.map((t) => t.id)));
@@ -40,7 +63,6 @@ const AccountingFinanceReports: React.FC = () => {
     // Fetch all data
 
     const { data: accountsData } = useAccountsQuery();
-    const { data: accountsGroupData } = useAccountGroupsQuery();
     const { data: accountLedgerData } = useAccountLedgersQuery();
     // Heavy collections load only for tabs that use them; same queries as the app hooks, so cache is shared.
     const { type, admin, branch, staff: authStaff } = useAppSelector((state) => state.auth);
@@ -49,45 +71,76 @@ const AccountingFinanceReports: React.FC = () => {
     const branchid = type === "admin" ? selectedBranchId : type === "branch" ? branch?.id : type === "staff" ? authStaff?.branchid?.id : undefined;
 
     // Which tabs read transactions, payments and expense notes.
-    const needTransactions = ["Ledger", "Balance Sheet", "Balance Sheet (Corrected)", "Transactions Summary"].includes(activeTab);
+    const needTransactions = ["Ledger", "Transactions Summary"].includes(activeTab);
     const needPayments = ["Ledger", "Ledger Statement", "Cash Flow Statement", "Payments / Receipts"].includes(activeTab);
     const needExpenses = ["Ledger", "Expense Notes"].includes(activeTab);
     const needStaff = activeTab === "Expense Notes";
 
-    // Profit & Loss: the dashboard's own figures, so the Gross Profit tile, the chart and this tab agree.
-    const isPnl = activeTab === "Profit & Loss";
-    const { data: pnlData, error: pnlError } = useQuery(GET_DASHBOARD_SUMMARY, {
+    // Profit & Loss and Balance Sheet: the same books as the dashboard (Tally style).
+    const isBooks = activeTab === "Profit & Loss" || activeTab === "Balance Sheet";
+    const { data: booksData, error: booksError } = useQuery(GET_BOOKS, {
         variables: { branchid: type === "admin" && selectedBranchId ? selectedBranchId : undefined, from: appliedFilters.fromDate, to: appliedFilters.toDate },
-        skip: !isPnl || !appliedFilters.fromDate || !appliedFilters.toDate,
+        skip: !isBooks || !appliedFilters.fromDate || !appliedFilters.toDate,
         fetchPolicy: "cache-and-network",
     });
+    const errorRow = (msg: string) => [{ leftLabel: msg, leftAmount: "", rightLabel: "", rightAmount: "" }];
+    const note = (text: string) => ({ leftLabel: text, leftAmount: "", rightLabel: "", rightAmount: "" });
+
     const profitLossRows = useMemo(() => {
-        if (pnlError) return [{ account: pnlError.message, amount: "" }];
-        const s: any = pnlData?.getDashboardSummary;
-        if (!s) return [];
-        const money = (n: number) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
-        const total = (f: (m: any) => number) => (s.months || []).reduce((t: number, m: any) => t + (Number(f(m)) || 0), 0);
-        const income = (s.pnl || []).filter((r: any) => r.section === "income");
-        const expenses = (s.pnl || []).filter((r: any) => r.section === "expenses");
-        const ti = total((m) => m.income);
-        const cogs = total((m) => m.cogs - m.returnCogs);
-        const te = total((m) => m.otherExpenses);
-        const gross = ti - cogs;
-        const net = gross - te;
+        if (booksError) return errorRow(booksError.message);
+        const p: any = booksData?.getBooks?.pnl;
+        if (!p) return [];
+        const lines = (xs: any[]): Line[] => xs.map((x) => [x.group, x.amount]);
+        const sum = (xs: any[]) => xs.reduce((t, x) => t + x.amount, 0);
+        const gp = p.grossProfit;
+        const trading = tRows(
+            [["Opening Stock", p.openingStock], ...lines(p.purchases), ...lines(p.directExpenses), ...(gp >= 0 ? [["Gross Profit c/o", gp] as Line] : [])],
+            [...lines(p.tradingIncome), ["Closing Stock", p.closingStock], ...(gp < 0 ? [["Gross Loss c/o", -gp] as Line] : [])],
+            "Trading Total"
+        );
+        const np = p.netProfit;
+        const pnl = tRows(
+            [...(gp < 0 ? [["Gross Loss b/f", -gp] as Line] : []), ...lines(p.indirectExpenses), ...(np >= 0 ? [["Net Profit", np] as Line] : [])],
+            [...(gp >= 0 ? [["Gross Profit b/f", gp] as Line] : []), ...lines(p.indirectIncome), ...(np < 0 ? [["Net Loss", -np] as Line] : [])],
+            "Profit & Loss Total"
+        );
         return [
-            { account: "--- INCOME ---", amount: "" },
-            ...income.map((r: any) => ({ account: r.group, amount: money(r.amount) })),
-            { account: "Total Income", amount: money(ti) },
-            { account: "Less: Cost of Goods Sold", amount: money(cogs) },
-            { account: gross >= 0 ? "Gross Profit" : "Gross Loss", amount: money(Math.abs(gross)) },
-            { account: "--- EXPENSES ---", amount: "" },
-            ...expenses.map((r: any) => ({ account: r.group, amount: money(r.amount) })),
-            { account: "Total Expenses", amount: money(te) },
-            { account: net >= 0 ? "Net Profit" : "Net Loss", amount: money(Math.abs(net)) },
-            { account: "Note: purchases are counted as the cost of the goods sold (current purchase rate), not as an expense; GST is not counted", amount: "" },
-            ...(s.costMissing > 0 ? [{ account: `Note: ${s.costMissing} item(s) have no purchase rate; their cost is taken as 0`, amount: "" }] : []),
+            note("TRADING ACCOUNT"),
+            ...trading,
+            note("PROFIT & LOSS ACCOUNT"),
+            ...pnl,
+            note(`Stock is valued at the average purchase rate. GST is not counted. Purchases ${money2(sum(p.purchases))}, direct expenses ${money2(sum(p.directExpenses))}.`),
+            ...(p.stockEstimated ? [note("Opening / closing stock before the stock ledger began is worked back from the bills (estimated).")] : []),
+            ...(p.costMissing > 0 ? [note(`${p.costMissing} item(s) have no purchase rate; their stock is left out of the value.`)] : []),
         ];
-    }, [pnlData, pnlError]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [booksData, booksError]);
+
+    const balanceSheetRows = useMemo(() => {
+        if (booksError) return errorRow(booksError.message);
+        const b: any = booksData?.getBooks?.balanceSheet;
+        if (!b) return [];
+        const lines = (xs: any[]): Line[] => xs.map((x) => [x.group, x.amount]);
+        const rows = tRows(
+            [
+                ...lines(b.liabilities),
+                ...(Math.abs(b.openingStock) >= 0.005 ? [["Opening Stock (held before the first entry)", b.openingStock] as Line] : []),
+                ["Profit & Loss A/c", b.profitToDate],
+            ],
+            [...lines(b.assets), ["Closing Stock", b.closingStock]]
+        );
+        return [
+            note(`As on ${formatDateDMY(b.asOf)}`),
+            ...rows,
+            ...(Math.abs(b.difference) >= 0.005
+                ? [note(`Difference in opening balances: ${money2(b.difference)} (ledger opening balances do not tally)`)]
+                : []),
+            ...(b.stockEstimated ? [note("Stock before the stock ledger began is worked back from the bills (estimated).")] : []),
+            ...(b.costMissing > 0 ? [note(`${b.costMissing} item(s) have no purchase rate; their stock is left out of the value.`)] : []),
+            ...(!b.openingBalancesIncluded ? [note("Branch view: ledger opening balances are business-wide and are left out.")] : []),
+        ];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [booksData, booksError]);
 
     const { data: transactionsData } = useQuery(GET_TRANSACTIONS, {
         variables: { filter: { adminid, branchid } },
@@ -110,7 +163,6 @@ const AccountingFinanceReports: React.FC = () => {
     const { data: adminSettingsData } = useAdminSettingsQuery();
 
     const accounts: any[] = useMemo(() => accountsData?.getAccounts || [], [accountsData]);
-    const accountsGroup: any[] = useMemo(() => accountsGroupData?.getAccountGroups || [], [accountsGroupData]);
     const ledgers: any[] = useMemo(() => accountLedgerData?.getAccountLedgers || [], [accountLedgerData]);
     const transactions: any[] = useMemo(() => [...(transactionsData?.getTransactions || [])].reverse(), [transactionsData]);
     const payments: any[] = useMemo(() => [...(paymentsData?.getPayments || [])].reverse(), [paymentsData]);
@@ -352,120 +404,6 @@ const AccountingFinanceReports: React.FC = () => {
         return out;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [statementLedger, payments, accounts, ledgers, appliedFilters]);
-
-    // Balance Sheet
-
-    const balanceSheetData = useMemo(() => {
-        // A balance sheet is as on the To date: every entry up to it counts.
-        const { toTimestamp } = getFilterTimestamps();
-
-        const balances: Record<string, number> = {};
-
-        ledgers.forEach(l => {
-            const opening = Number(l.openingbalance || 0);
-            balances[l.id] = l.openingbalancetype === "credit" ? -opening : opening;
-        });
-
-        transactions.forEach(tx => {
-            const date = Number(tx.transactiondate);
-            if (toTimestamp && date > toTimestamp) return;
-
-            tx.entries?.forEach(e => {
-                const id = e.ledgerid?.id;
-                balances[id] = (balances[id] || 0) + (e.debit || 0) - (e.credit || 0);
-            });
-        });
-
-        const groupCat: Record<string, string> = {};
-        accountsGroup.forEach(g => {
-            if (g.id && g.category) groupCat[g.id] = g.category.toLowerCase();
-        });
-
-        const catTotals: any = { assets: 0, liabilities: 0, income: 0, expenses: 0 };
-
-        ledgers.forEach(l => {
-            const bal = balances[l.id] || 0;
-            const g = l.accountgroupid?.id;
-            let cat = groupCat[g];
-
-            if (!cat) {
-                const n = l.ledgername?.toLowerCase() || "";
-                if (n.includes("bank") || n.includes("cash")) cat = "assets";
-                else if (n.includes("sales")) cat = "income";
-                else if (n.includes("expense")) cat = "expenses";
-                else cat = "liabilities";
-            }
-
-            catTotals[cat] += bal;
-        });
-
-        const netProfit = catTotals.income - catTotals.expenses;
-        const totalLE = catTotals.liabilities + netProfit;
-
-        return [
-            { account: "--- ASSETS ---", amount: "" },
-            { account: "Total Assets", amount: catTotals.assets.toFixed(2) },
-            { account: "--- LIABILITIES & EQUITY ---", amount: "" },
-            { account: "Net Profit (Capital Adj.)", amount: netProfit.toFixed(2) },
-            { account: "Total Liabilities & Equity", amount: totalLE.toFixed(2) },
-        ];
-    }, [transactions, ledgers, accountsGroup, appliedFilters]);
-
-    // Corrected Balance Sheet: by each ledger's group category, so GST input/output
-    // (asset/liability groups) stay out of profit and credit balances keep their sign.
-    const groupedBalances = (fromTs?: number, toTs?: number, withOpening = false) => {
-        const cat: Record<string, string> = {};
-        accountsGroup.forEach((g: any) => { if (g.id) cat[g.id] = String(g.category || "").toLowerCase(); });
-        const rows: Record<string, { cat: string; group: string; bal: number }> = {};
-        const rowOf = (l: any) => {
-            const g = l.accountgroupid;
-            const key = g?.id || "none";
-            if (!rows[key]) rows[key] = { cat: cat[g?.id] || "", group: g?.accountgroupname || "Ungrouped", bal: 0 };
-            return rows[key];
-        };
-        const ledgerMap: Record<string, any> = {};
-        ledgers.forEach((l: any) => {
-            ledgerMap[l.id] = l;
-            if (withOpening) {
-                const o = Number(l.openingbalance || 0);
-                rowOf(l).bal += l.openingbalancetype === "credit" ? -o : o;
-            }
-        });
-        transactions.forEach((tx: any) => {
-            const date = Number(tx.transactiondate);
-            if ((fromTs && date < fromTs) || (toTs && date > toTs)) return;
-            tx.entries?.forEach((e: any) => {
-                const l = ledgerMap[e.ledgerid?.id];
-                if (l) rowOf(l).bal += (e.debit || 0) - (e.credit || 0); // debit positive
-            });
-        });
-        return Object.values(rows);
-    };
-    const money = (n: number) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
-
-    const balanceSheetCorrectedData = useMemo(() => {
-        const { toTimestamp } = getFilterTimestamps();
-        const rows = groupedBalances(undefined, toTimestamp, true);
-        const assets = rows.filter((r) => r.cat === "assets").map((r) => ({ ...r, amt: r.bal }));
-        const liabilities = rows.filter((r) => r.cat === "liabilities").map((r) => ({ ...r, amt: -r.bal }));
-        const ta = assets.reduce((a, r) => a + r.amt, 0);
-        const tl = liabilities.reduce((a, r) => a + r.amt, 0);
-        const profit = rows.reduce((a, r) => a + (r.cat === "income" ? -r.bal : r.cat === "expenses" ? -r.bal : 0), 0);
-        const other = rows.filter((r) => !["assets", "liabilities", "income", "expenses"].includes(r.cat)).reduce((a, r) => a + r.bal, 0);
-        const totalLE = tl + profit;
-        return [
-            { account: "--- ASSETS ---", amount: "" },
-            ...assets.map((r) => ({ account: r.group, amount: money(r.amt) })),
-            { account: "Total Assets", amount: money(ta) },
-            { account: "--- LIABILITIES & CAPITAL ---", amount: "" },
-            ...liabilities.map((r) => ({ account: r.group, amount: money(r.amt) })),
-            { account: profit >= 0 ? "Profit to date" : "Loss to date", amount: money(profit) },
-            { account: "Total Liabilities & Capital", amount: money(totalLE) },
-            ...(Math.abs(other) >= 0.005 ? [{ account: "Ledgers without a group", amount: money(other) }] : []),
-            { account: "Difference (should be 0)", amount: money(ta - totalLE + other) },
-        ];
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [transactions, ledgers, accountsGroup, appliedFilters]);
 
     // Cash Flow
 
@@ -738,30 +676,14 @@ const AccountingFinanceReports: React.FC = () => {
             tableData = profitLossRows;
             title = "Profit & Loss Report";
             exportFileName = "ProfitLossReport";
-            columns = [
-                { label: "Account", key: "account" },
-                { label: "Amount (₹)", key: "amount", numeric: true },
-            ];
+            columns = T_COLUMNS("Particulars (Dr)", "Particulars (Cr)");
             break;
 
         case "Balance Sheet":
-            tableData = balanceSheetData;
+            tableData = balanceSheetRows;
             title = "Balance Sheet";
             exportFileName = "BalanceSheet";
-            columns = [
-                { label: "Account", key: "account" },
-                { label: "Amount (₹)", key: "amount", numeric: true },
-            ];
-            break;
-
-        case "Balance Sheet (Corrected)":
-            tableData = balanceSheetCorrectedData;
-            title = "Balance Sheet (Corrected)";
-            exportFileName = "BalanceSheetCorrected";
-            columns = [
-                { label: "Account", key: "account" },
-                { label: "Amount (₹)", key: "amount", numeric: true },
-            ];
+            columns = T_COLUMNS("Liabilities", "Assets");
             break;
 
         case "Cash Flow Statement":
@@ -908,7 +830,7 @@ const AccountingFinanceReports: React.FC = () => {
                     showPdf
                     exportFileName={exportFileName}
                     /* Cash flow rows are already subtotals; a column sum would count them twice. */
-                    showTotals={activeTab !== "Cash Flow Statement" && activeTab !== "Profit & Loss"}
+                    showTotals={!STATEMENTS.includes(activeTab)}
                     // Statements read top to bottom: all lines on one page, so Net Profit is never on page 2.
                     key={STATEMENTS.includes(activeTab) ? `stmt:${activeTab}` : "list"}
                     defaultEntriesPerPage={STATEMENTS.includes(activeTab) ? 100 : 10}

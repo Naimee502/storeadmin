@@ -13,9 +13,7 @@ import { StaffAccount } from "../../models/staffaccounts";
 import { Category } from "../../models/categories";
 import { ProductService } from "../../models/products";
 import { Attendance, LeaveRequest } from "../../models/attendance";
-import { Transaction } from "../../models/transactions";
-import { AccountLedger } from "../../models/accountledgers";
-import { AccountGroup } from "../../models/accountgroups";
+import { profitAndLoss } from "../books";
 import { convertToBaseUnit } from "../unitconversation";
 import { istDate } from "../ist";
 import { TenantError, type TenantScope } from "../tenant";
@@ -236,27 +234,11 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   };
   const baseQty = (l: Line) => convertToBaseUnit(l.q, l.u ? String(l.u) : undefined, variantOf(l) as any);
   const isGoods = (l: Line) => !productById.get(String(l.p))?.isservice;
-  // Cost of one base unit at the variant's current purchase rate, like Profit Margin Analysis.
-  const costPerBase = (l: Line): number | null => {
-    const v: any = variantOf(l);
-    const rate = Number(v?.purchaserate);
-    if (!v || !Number.isFinite(rate) || rate <= 0) return null;
-    const factor = convertToBaseUnit(1, v.purchaseunitid ? String(v.purchaseunitid) : undefined, v);
-    return rate / (factor > 0 ? factor : 1);
-  };
-  const missingCost = new Set<string>();
-  const costOf = (l: Line) => {
-    if (!isGoods(l)) return 0;
-    const c = costPerBase(l);
-    if (c === null) { missingCost.add(key(l.p, l.v)); return 0; }
-    return baseQty(l) * c;
-  };
-
   // Month rows.
   const blank = () => ({
     sales: 0, salesCount: 0, units: 0, netSales: 0, cogs: 0,
     salesReturns: 0, returnsNet: 0, returnCogs: 0,
-    purchases: 0, purchaseReturns: 0, orders: 0, expenses: 0, expensesNet: 0, income: 0, otherExpenses: 0,
+    purchases: 0, purchaseReturns: 0, orders: 0, expenses: 0, expensesNet: 0, income: 0, otherExpenses: 0, profit: 0,
   });
   const byMonth = new Map(months.map((m) => [m, blank()]));
   const monthRow = (ymd: string) => byMonth.get(String(ymd).slice(0, 7));
@@ -292,7 +274,6 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   for (const l of siLines) {
     const q = baseQty(l);
     const m = monthRow(l.d);
-    if (m) m.cogs += costOf(l);
     if (isGoods(l)) soldOut += q;
     if (l.h) continue;
     if (m) m.units += q;
@@ -301,55 +282,38 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
     const ck = cat ? String(cat) : "";
     categoryAmount.set(ck, (categoryAmount.get(ck) || 0) + l.taxable);
   }
-  for (const l of srLines) { const m = monthRow(l.d); if (m) m.returnCogs += costOf(l); }
   const purchasedIn = piLines.filter(isGoods).reduce((s, l) => s + baseQty(l), 0);
   const transferredOut = trLines.reduce((s, l) => s + baseQty(l), 0);
 
-  // Profit & Loss from the ledgers, with the purchase ledgers replaced by the cost of the goods actually sold,
-  // so stock bought and still on the shelf is not counted as a loss. GST ledgers are assets / liabilities, so they stay out.
-  const jMatch: any = { adminid, status: true, transactiondate: dateIn };
-  if (branchid) jMatch.branchid = branchid;
-  if (own.createdby_id) jMatch.createdby_id = own.createdby_id;
-  const journal: any[] = await Transaction.aggregate([
-    { $match: jMatch },
-    { $unwind: "$entries" },
-    {
-      $group: {
-        _id: { m: monthOfDate("$transactiondate"), l: "$entries.ledgerid" },
-        dr: { $sum: { $ifNull: ["$entries.debit", 0] } },
-        cr: { $sum: { $ifNull: ["$entries.credit", 0] } },
-      },
-    },
-  ]);
-  const ledgerRows: any[] = journal.length
-    ? await AccountLedger.find({ _id: { $in: Array.from(new Set(journal.map((j) => String(j._id.l)))) } }).select("accountgroupid").lean()
-    : [];
-  const groupRows: any[] = ledgerRows.length
-    ? await AccountGroup.find({ _id: { $in: ledgerRows.map((l) => l.accountgroupid).filter(Boolean) } }).select("accountgroupname category").lean()
-    : [];
-  const groupById = new Map(groupRows.map((g) => [String(g._id), g]));
-  const groupOfLedger = new Map(ledgerRows.map((l) => [String(l._id), groupById.get(String(l.accountgroupid))]));
+  // Profit by month, Tally style (opening stock + purchases − closing stock), the same books as Accounting > Profit & Loss.
+  const monthEnd = (m: string) => istDate(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0, 12)));
+  const periods: [string, string][] = months.map((m) => {
+    const start = `${m}-01`;
+    const end = monthEnd(m);
+    return [start < from ? from : start, end > to ? to : end];
+  });
+  const books = await profitAndLoss({ adminid, branchid }, periods);
+  const total = (xs: { amount: number }[]) => xs.reduce((t, x) => t + x.amount, 0);
   const pnlGroups = new Map<string, { section: string; group: string; amount: number }>();
-  for (const j of journal) {
-    const g: any = groupOfLedger.get(String(j._id.l));
-    const cat = String(g?.category || "").toLowerCase();
-    const name = String(g?.accountgroupname || "");
-    if (cat !== "income" && cat !== "expenses") continue;
-    if (cat === "expenses" && name.trim().toLowerCase() === "purchase account") continue;
-    const amount = cat === "income" ? num(j.cr) - num(j.dr) : num(j.dr) - num(j.cr);
-    const m = byMonth.get(j._id.m);
-    if (m) {
-      if (cat === "income") m.income += amount;
-      else m.otherExpenses += amount;
-    }
-    const key = `${cat}:${name}`;
-    if (!pnlGroups.has(key)) pnlGroups.set(key, { section: cat, group: name || "Ungrouped", amount: 0 });
-    pnlGroups.get(key)!.amount += amount;
-  }
+  books.forEach((b, i) => {
+    const m = byMonth.get(months[i])!;
+    m.income = total(b.tradingIncome) + total(b.indirectIncome);
+    m.cogs = b.openingStock + total(b.purchases) + total(b.directExpenses) - b.closingStock;
+    m.otherExpenses = total(b.indirectExpenses);
+    m.profit = b.netProfit;
+    const addAll = (section: string, xs: { group: string; amount: number }[]) => xs.forEach((x) => {
+      const k = `${section}:${x.group}`;
+      if (!pnlGroups.has(k)) pnlGroups.set(k, { section, group: x.group, amount: 0 });
+      pnlGroups.get(k)!.amount += x.amount;
+    });
+    addAll("income", [...b.tradingIncome, ...b.indirectIncome]);
+    addAll("expenses", [...b.directExpenses, ...b.indirectExpenses]);
+  });
+  const costMissing = books.reduce((t, b) => Math.max(t, b.costMissing), 0);
 
   const monthRows = months.map((month) => {
     const m = byMonth.get(month)!;
-    const profit = m.income - (m.cogs - m.returnCogs) - m.otherExpenses;
+    const profit = m.profit;
     return {
       month,
       sales: r2(m.sales), salesCount: m.salesCount, units: r2(m.units), netSales: r2(m.netSales), cogs: r2(m.cogs),
@@ -442,7 +406,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
       .filter((g) => Math.abs(g.amount) >= 0.005)
       .map((g) => ({ ...g, amount: r2(g.amount) }))
       .sort((a, b) => (a.section === b.section ? b.amount - a.amount : a.section === "income" ? -1 : 1)),
-    costMissing: missingCost.size,
+    costMissing,
     salesOrders: { pendingNow: soPendingNow, pending: isTrue(soPeriod, false), converted: isTrue(soPeriod, true) },
     purchaseOrders: { pendingNow: poPendingNow, pending: isTrue(poPeriod, false), converted: isTrue(poPeriod, true) },
     products: productCount,

@@ -77,3 +77,24 @@ export const GET_DASHBOARD_SUMMARY = gql`
     }
   }
 `;
+
+export const GET_BOOKS = gql`
+  query GetBooks($branchid: ID, $from: String!, $to: String!) {
+    getBooks(branchid: $branchid, from: $from, to: $to) {
+      pnl {
+        from to openingStock closingStock grossProfit netProfit stockEstimated costMissing
+        tradingIncome { group amount }
+        purchases { group amount }
+        directExpenses { group amount }
+        indirectIncome { group amount }
+        indirectExpenses { group amount }
+      }
+      balanceSheet {
+        asOf closingStock openingStock profitToDate totalLiabilities totalAssets difference
+        stockEstimated costMissing openingBalancesIncluded
+        liabilities { group amount }
+        assets { group amount }
+      }
+    }
+  }
+`;
