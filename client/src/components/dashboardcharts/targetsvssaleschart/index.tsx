@@ -6,9 +6,10 @@ interface Props {
   months: { month: string; sales: number; orders: number }[];
   monthlyTarget: number;
   loading?: boolean;
+  link?: string;
 }
 
-const TargetVsSalesChart: React.FC<Props> = ({ months, monthlyTarget, loading }) => {
+const TargetVsSalesChart: React.FC<Props> = ({ months, monthlyTarget, loading, link }) => {
   const chartData = useMemo(
     () => ({
       labels: months.map((m) => monthLabel(m.month)),
@@ -36,6 +37,7 @@ const TargetVsSalesChart: React.FC<Props> = ({ months, monthlyTarget, loading })
 
   return (
     <ChartCard
+      link={link}
       title="Target vs Sales"
       subtitle="Staff targets against invoiced sales and booked orders"
       loading={loading}

@@ -13,12 +13,13 @@ interface Salesman {
 interface Props {
   salesmen: Salesman[];
   loading?: boolean;
+  link?: string;
 }
 
 const ALL = "__all";
 const keyOf = (s: Salesman) => s.id || "__none";
 
-const SalesmenWiseSalesChart: React.FC<Props> = ({ salesmen, loading }) => {
+const SalesmenWiseSalesChart: React.FC<Props> = ({ salesmen, loading, link }) => {
   const [selected, setSelected] = useState<string>(ALL);
 
   const shown = useMemo(
@@ -49,6 +50,7 @@ const SalesmenWiseSalesChart: React.FC<Props> = ({ salesmen, loading }) => {
 
   return (
     <ChartCard
+      link={link}
       title="Salesman Sales"
       subtitle="Invoiced sales and booked orders per salesman"
       right={

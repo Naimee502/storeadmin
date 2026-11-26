@@ -5,9 +5,10 @@ import { ChartCard, dayLabel, allZero } from "..";
 interface Props {
   days: { date: string; sales: number }[];
   loading?: boolean;
+  link?: string;
 }
 
-const DailySalesChart: React.FC<Props> = ({ days, loading }) => {
+const DailySalesChart: React.FC<Props> = ({ days, loading, link }) => {
   const chartData = useMemo(
     () => ({
       labels: days.map((d) => dayLabel(d.date)),
@@ -41,7 +42,8 @@ const DailySalesChart: React.FC<Props> = ({ days, loading }) => {
   };
 
   return (
-    <ChartCard title="Daily Sales" subtitle="Invoiced sales per day" loading={loading} empty={allZero(days.map((d) => d.sales))}>
+    <ChartCard
+      link={link} title="Daily Sales" subtitle="Invoiced sales per day" loading={loading} empty={allZero(days.map((d) => d.sales))}>
       <Line data={chartData} options={options} />
     </ChartCard>
   );

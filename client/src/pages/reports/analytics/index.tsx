@@ -1,30 +1,24 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import HomeLayout from "../../../layouts/home";
 import ReportTable, { type ReportFilterField } from "../../../components/reporttable";
 import { useQuery } from "@apollo/client";
 import { useAppSelector } from "../../../redux/hooks";
 import { ANALYTICS_REPORT_SALES_INVOICES, ANALYTICS_REPORT_PRODUCT_COSTS } from "../../../graphql/queries/reports/analytics";
 import { PRODUCT_REPORT_PRODUCT_OPTIONS } from "../../../graphql/queries/reports/product";
-import { normalizeToYMD, todayYMD, shiftDaysYMD, reportLink } from "../../../utils/helper";
-import { GET_DASHBOARD_SUMMARY } from "../../../graphql/queries/insight";
-import { FaTrophy, FaHourglassHalf, FaChartLine, FaCoins } from "react-icons/fa";
+import { normalizeToYMD, todayYMD, shiftDaysYMD } from "../../../utils/helper";
+import { FaTrophy, FaHourglassHalf, FaChartLine } from "react-icons/fa";
 
 const reportTabsObj = [
   { id: "Top Selling Products", label: "Top Selling Products", icon: <FaTrophy className="text-xs text-amber-500" /> },
   { id: "Slow Moving Products", label: "Slow Moving Products", icon: <FaHourglassHalf className="text-xs text-blue-500" /> },
   { id: "Profit Margin Analysis", label: "Profit Margin Analysis", icon: <FaChartLine className="text-xs text-emerald-500" /> },
-  { id: "Gross Profit", label: "Gross Profit", icon: <FaCoins className="text-xs text-indigo-600" /> },
 ];
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const round2 = (n: any) => Math.round((Number(n) || 0) * 100) / 100;
-
 const AnalyticalReports: React.FC = () => {
-  const [link] = useState(() => reportLink(reportTabsObj.map((t) => t.id)));
-  const [activeTab, setActiveTab] = useState<string>(link.tab || reportTabsObj[0].id);
+  const [activeTab, setActiveTab] = useState<string>(reportTabsObj[0].id);
   // Start on the default range so the first fetch is already ranged, not all-time.
-  const [filters, setFilters] = useState<{ [key: string]: any }>(() => link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() });
-  const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>(() => link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() });
+  const [filters, setFilters] = useState<{ [key: string]: any }>(() => ({ fromDate: shiftDaysYMD(-30), toDate: todayYMD() }));
+  const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>(() => ({ fromDate: shiftDaysYMD(-30), toDate: todayYMD() }));
 
   // Same adminid/branchid scoping as useSalesInvoicesQuery.
   const { type, admin, branch, staff: authStaff } = useAppSelector((state) => state.auth);
@@ -72,34 +66,13 @@ const AnalyticalReports: React.FC = () => {
     return map;
   }, [costData]);
 
-  // Gross Profit: the dashboard's own month figures, so the tile and this tab agree.
-  const isGrossProfit = activeTab === "Gross Profit";
-  const { data: summaryData, loading: summaryLoading, error: summaryError } = useQuery(GET_DASHBOARD_SUMMARY, {
-    variables: {
-      branchid: type === "admin" && selectedBranchId ? selectedBranchId : undefined,
-      from: appliedFilters.fromDate,
-      to: appliedFilters.toDate,
-    },
-    skip: !isGrossProfit || !appliedFilters.fromDate || !appliedFilters.toDate,
-    fetchPolicy: "cache-and-network",
-  });
-  const summary = summaryData?.getDashboardSummary;
-  const grossProfitData = useMemo(
-    () =>
-      (summary?.months || []).map((m: any) => ({
-        month: `${MONTHS[Number(m.month.slice(5, 7)) - 1] || ""} ${m.month.slice(0, 4)}`,
-        netSales: round2(m.netSales),
-        returns: round2(m.returnsNet),
-        cost: round2(m.cogs - m.returnCogs),
-        expenses: round2(m.expensesNet),
-        profit: round2(m.profit),
-      })),
-    [summary]
-  );
-  const grossProfitNotes = [
-    "Sales − returns − cost of goods (current purchase rate) − expenses, GST excluded.",
-    ...(summary?.costMissing > 0 ? [`${summary.costMissing} items have no purchase rate; their cost is taken as 0.`] : []),
-  ];
+  // Initialize date filter (last 30 days)
+  useEffect(() => {
+    const to = todayYMD();
+    const from = shiftDaysYMD(-30);
+    setFilters({ fromDate: from, toDate: to });
+    setAppliedFilters({ fromDate: from, toDate: to });
+  }, []);
 
   // ── Top Selling Products ──
   const topSellingData = useMemo(() => {
@@ -250,24 +223,6 @@ const AnalyticalReports: React.FC = () => {
         { name: "toDate", label: "To Date", type: "date" },
       ];
       break;
-
-    case "Gross Profit":
-      tableData = grossProfitData;
-      title = "Gross Profit";
-      exportFileName = "GrossProfit";
-      columns = [
-        { label: "Month", key: "month" },
-        { label: "Net Sales (₹)", key: "netSales", numeric: true },
-        { label: "Returns (₹)", key: "returns", numeric: true },
-        { label: "Cost of Goods (₹)", key: "cost", numeric: true },
-        { label: "Expenses (₹)", key: "expenses", numeric: true },
-        { label: "Gross Profit (₹)", key: "profit", numeric: true },
-      ];
-      filterFields = [
-        { name: "fromDate", label: "From Date", type: "date" },
-        { name: "toDate", label: "To Date", type: "date" },
-      ];
-      break;
   }
 
   return (
@@ -307,20 +262,7 @@ const AnalyticalReports: React.FC = () => {
           showPdf
           exportFileName={exportFileName}
           showTotals
-          isLoading={isGrossProfit && summaryLoading && !summary}
-          pdfSubtitle={isGrossProfit ? grossProfitNotes : undefined}
         />
-        {isGrossProfit && (
-          <div className="mt-2 space-y-0.5 text-[12px]">
-            {summaryError ? (
-              <p className="text-rose-600">{summaryError.message}</p>
-            ) : (
-              grossProfitNotes.map((n, i) => (
-                <p key={n} className={i ? "text-amber-600" : "text-slate-500"}>{n}</p>
-              ))
-            )}
-          </div>
-        )}
       </div>
     </HomeLayout>
   );

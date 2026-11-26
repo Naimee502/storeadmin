@@ -5,9 +5,10 @@ import { ChartCard, monthLabel, allZero } from "..";
 interface Props {
   months: { month: string; sales: number; units: number }[];
   loading?: boolean;
+  link?: string;
 }
 
-const MonthlySalesChart: React.FC<Props> = ({ months, loading }) => {
+const MonthlySalesChart: React.FC<Props> = ({ months, loading, link }) => {
   const chartData = useMemo(
     () => ({
       labels: months.map((m) => monthLabel(m.month)),
@@ -70,6 +71,7 @@ const MonthlySalesChart: React.FC<Props> = ({ months, loading }) => {
 
   return (
     <ChartCard
+      link={link}
       title="Monthly Revenue & Units"
       subtitle="Invoiced sales (with GST) and units sold per month"
       loading={loading}

@@ -68,8 +68,9 @@ export const GET_DASHBOARD_SUMMARY = gql`
       leaves { pending approved rejected pendingInRange }
       months {
         month sales salesCount units netSales cogs salesReturns returnsNet returnCogs
-        purchases purchaseReturns orders expenses expensesNet profit
+        purchases purchaseReturns orders expenses expensesNet income otherExpenses profit
       }
+      pnl { section group amount }
       days { date sales count units }
       categories { id name sales orders }
       salesmen { id name sales orders }

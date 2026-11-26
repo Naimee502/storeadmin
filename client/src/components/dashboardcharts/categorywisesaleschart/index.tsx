@@ -12,12 +12,13 @@ interface Category {
 interface Props {
   categories: Category[];
   loading?: boolean;
+  link?: string;
 }
 
 const ALL = "__all";
 const keyOf = (c: Category) => c.id || "__none";
 
-const CategoryWiseSalesChart: React.FC<Props> = ({ categories, loading }) => {
+const CategoryWiseSalesChart: React.FC<Props> = ({ categories, loading, link }) => {
   const [selected, setSelected] = useState<string>(ALL);
 
   const shown = useMemo(
@@ -46,6 +47,7 @@ const CategoryWiseSalesChart: React.FC<Props> = ({ categories, loading }) => {
 
   return (
     <ChartCard
+      link={link}
       title="Category Sales"
       subtitle={selected === ALL ? "Top 10 categories by sales value" : "Sales value for the chosen category"}
       right={

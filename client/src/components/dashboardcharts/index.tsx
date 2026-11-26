@@ -13,6 +13,8 @@ import {
 } from "chart.js";
 import { Bar, Doughnut } from "react-chartjs-2";
 import { FaChartLine, FaChartBar, FaClipboardCheck, FaUserClock } from "react-icons/fa";
+import { Link } from "react-router";
+import { ArrowUpRight } from "lucide-react";
 import { useAppSelector } from "../../redux/hooks";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 
@@ -51,18 +53,27 @@ export const money = (n: any) => `₹${(Number(n) || 0).toLocaleString("en-IN", 
 
 export const ChartCard: React.FC<{
   title: string;
+  /** Report that lists the figures behind this chart. */
+  link?: string;
   subtitle?: string;
   right?: React.ReactNode;
   empty?: boolean;
   loading?: boolean;
   footer?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, subtitle, right, empty, loading, footer, children }) => (
+}> = ({ title, link, subtitle, right, empty, loading, footer, children }) => (
   <div className="rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72">
     <div>
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-[12px] font-semibold text-slate-900 truncate">{title}</h3>
-        {right}
+        <div className="flex shrink-0 items-center gap-2">
+          {right}
+          {link && (
+            <Link to={link} title="Open report" className="inline-flex items-center gap-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-700">
+              Report <ArrowUpRight size={12} />
+            </Link>
+          )}
+        </div>
       </div>
       {subtitle && <p className="text-[10.5px] text-slate-500 mb-1">{subtitle}</p>}
     </div>
@@ -93,6 +104,10 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({ summary, loading }) =
   const waiting = !!loading && !summary;
   const s = summary || {};
   const months: any[] = s.months ?? [];
+  // Report for the same period, when this login may open it.
+  const reportUrl = (module: string, path: string, tab: string) =>
+    isAllowed(module) && s.from && s.to ? `${path}?${new URLSearchParams({ tab, from: s.from, to: s.to }).toString()}` : undefined;
+  const salesLink = reportUrl("reports.sales", "/reports/sales", "Sales Invoice");
   const days: any[] = s.days ?? [];
   const monthLabels = months.map((m) => monthLabel(m.month));
 
@@ -322,23 +337,25 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({ summary, loading }) =
       <div>
         {activeTab === "core" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
-            <MonthlySalesChart months={months} loading={waiting} />
-            <RevenueAndSalesChart days={days} loading={waiting} />
+            <MonthlySalesChart months={months} loading={waiting} link={salesLink} />
+            <RevenueAndSalesChart days={days} loading={waiting} link={salesLink} />
             <StockInOutDoughnutChart
               purchasedIn={s.purchasedIn ?? 0}
               soldOut={s.soldOut ?? 0}
               transferredOut={s.transferredOut ?? 0}
               currentStock={s.currentStock ?? 0}
               loading={waiting}
+              link={reportUrl("reports.stock", "/reports/stock", "Stock Ledger")}
             />
-            <ProfitLossChart months={months} profit={s.profit ?? 0} costMissing={s.costMissing ?? 0} loading={waiting} />
+            <ProfitLossChart months={months} profit={s.profit ?? 0} costMissing={s.costMissing ?? 0} loading={waiting}
+              link={reportUrl("reports.accounting", "/reports/accounting", "Profit & Loss")} />
           </div>
         )}
 
         {activeTab === "sales" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
-            <DailySalesChart days={days} loading={waiting} />
-            <TargetVsSalesChart months={months} monthlyTarget={s.monthlyTarget ?? 0} loading={waiting} />
+            <DailySalesChart days={days} loading={waiting} link={salesLink} />
+            <TargetVsSalesChart months={months} monthlyTarget={s.monthlyTarget ?? 0} loading={waiting} link={salesLink} />
             <CategoryWiseSalesChart categories={s.categories ?? []} loading={waiting} />
             <SalesmenWiseSalesChart salesmen={s.salesmen ?? []} loading={waiting} />
           </div>

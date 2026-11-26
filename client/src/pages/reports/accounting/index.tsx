@@ -10,6 +10,7 @@ import { useQuery } from "@apollo/client";
 import { useAppSelector } from "../../../redux/hooks";
 import { GET_TRANSACTIONS } from "../../../graphql/queries/transactions";
 import { GET_PAYMENTS } from "../../../graphql/queries/payments";
+import { GET_DASHBOARD_SUMMARY } from "../../../graphql/queries/insight";
 import { GET_EXPENSE_NOTES } from "../../../graphql/queries/expensenote";
 import { GET_STAFF } from "../../../graphql/queries/staffaccounts";
 import { useAdminSettingsQuery } from "../../../graphql/hooks/adminsettings";
@@ -20,7 +21,6 @@ const reportTabsObj = [
     { id: "Ledger Statement", label: "Ledger Statement", icon: <FaBookOpen className="text-[12px] text-blue-600" /> },
     { id: "Profit & Loss", label: "Profit & Loss", icon: <FaChartPie className="text-[12px] text-emerald-600" /> },
     { id: "Balance Sheet", label: "Balance Sheet", icon: <FaBalanceScale className="text-[12px] text-purple-600" /> },
-    { id: "Profit & Loss (Corrected)", label: "Profit & Loss (Corrected)", icon: <FaChartPie className="text-[12px] text-emerald-600" /> },
     { id: "Balance Sheet (Corrected)", label: "Balance Sheet (Corrected)", icon: <FaBalanceScale className="text-[12px] text-purple-600" /> },
     { id: "Cash Flow Statement", label: "Cash Flow Statement", icon: <FaWater className="text-[12px] text-cyan-600" /> },
     { id: "Transactions Summary", label: "Transactions Summary", icon: <FaListUl className="text-[12px] text-amber-600" /> },
@@ -46,10 +46,45 @@ const AccountingFinanceReports: React.FC = () => {
     const branchid = type === "admin" ? selectedBranchId : type === "branch" ? branch?.id : type === "staff" ? authStaff?.branchid?.id : undefined;
 
     // Which tabs read transactions, payments and expense notes.
-    const needTransactions = ["Ledger", "Profit & Loss", "Balance Sheet", "Profit & Loss (Corrected)", "Balance Sheet (Corrected)", "Transactions Summary"].includes(activeTab);
+    const needTransactions = ["Ledger", "Balance Sheet", "Balance Sheet (Corrected)", "Transactions Summary"].includes(activeTab);
     const needPayments = ["Ledger", "Ledger Statement", "Cash Flow Statement", "Payments / Receipts"].includes(activeTab);
     const needExpenses = ["Ledger", "Expense Notes"].includes(activeTab);
     const needStaff = activeTab === "Expense Notes";
+
+    // Profit & Loss: the dashboard's own figures, so the Gross Profit tile, the chart and this tab agree.
+    const isPnl = activeTab === "Profit & Loss";
+    const { data: pnlData, error: pnlError } = useQuery(GET_DASHBOARD_SUMMARY, {
+        variables: { branchid: type === "admin" && selectedBranchId ? selectedBranchId : undefined, from: appliedFilters.fromDate, to: appliedFilters.toDate },
+        skip: !isPnl || !appliedFilters.fromDate || !appliedFilters.toDate,
+        fetchPolicy: "cache-and-network",
+    });
+    const profitLossRows = useMemo(() => {
+        if (pnlError) return [{ account: pnlError.message, amount: "" }];
+        const s: any = pnlData?.getDashboardSummary;
+        if (!s) return [];
+        const money = (n: number) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+        const total = (f: (m: any) => number) => (s.months || []).reduce((t: number, m: any) => t + (Number(f(m)) || 0), 0);
+        const income = (s.pnl || []).filter((r: any) => r.section === "income");
+        const expenses = (s.pnl || []).filter((r: any) => r.section === "expenses");
+        const ti = total((m) => m.income);
+        const cogs = total((m) => m.cogs - m.returnCogs);
+        const te = total((m) => m.otherExpenses);
+        const gross = ti - cogs;
+        const net = gross - te;
+        return [
+            { account: "--- INCOME ---", amount: "" },
+            ...income.map((r: any) => ({ account: r.group, amount: money(r.amount) })),
+            { account: "Total Income", amount: money(ti) },
+            { account: "Less: Cost of Goods Sold", amount: money(cogs) },
+            { account: gross >= 0 ? "Gross Profit" : "Gross Loss", amount: money(Math.abs(gross)) },
+            { account: "--- EXPENSES ---", amount: "" },
+            ...expenses.map((r: any) => ({ account: r.group, amount: money(r.amount) })),
+            { account: "Total Expenses", amount: money(te) },
+            { account: net >= 0 ? "Net Profit" : "Net Loss", amount: money(Math.abs(net)) },
+            { account: "Note: purchases are counted as the cost of the goods sold (current purchase rate), not as an expense; GST is not counted", amount: "" },
+            ...(s.costMissing > 0 ? [{ account: `Note: ${s.costMissing} item(s) have no purchase rate; their cost is taken as 0`, amount: "" }] : []),
+        ];
+    }, [pnlData, pnlError]);
 
     const { data: transactionsData } = useQuery(GET_TRANSACTIONS, {
         variables: { filter: { adminid, branchid } },
@@ -315,52 +350,6 @@ const AccountingFinanceReports: React.FC = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [statementLedger, payments, accounts, ledgers, appliedFilters]);
 
-    // Profit & Loss
-
-    const profitLossData = useMemo(() => {
-        if (!transactions || !ledgers) return [];
-
-        const ledgerMap = ledgers.reduce((acc: any, l: any) => {
-            acc[l.id] = l;
-            return acc;
-        }, {});
-
-        let income = 0;
-        let expense = 0;
-
-        const incomeKeys = ["income", "sales", "output", "revenue"];
-        const expenseKeys = ["expense", "purchase", "input", "cost"];
-        const { fromTimestamp, toTimestamp } = getFilterTimestamps();
-
-        transactions.forEach(tx => {
-            // Only the chosen period, like Transactions Summary.
-            const date = Number(tx.transactiondate);
-            if ((fromTimestamp && date < fromTimestamp) || (toTimestamp && date > toTimestamp)) return;
-            tx.entries?.forEach(e => {
-                const l = ledgerMap[e.ledgerid.id];
-                if (!l) return;
-
-                const gName = (l.accountgroupid?.accountgroupname || "").toLowerCase();
-                const lName = (l.ledgername || "").toLowerCase();
-
-                if (incomeKeys.some(k => gName.includes(k) || lName.includes(k))) {
-                    income += (e.credit || 0) - (e.debit || 0);
-                } else if (expenseKeys.some(k => gName.includes(k) || lName.includes(k))) {
-                    expense += (e.debit || 0) - (e.credit || 0);
-                }
-            });
-        });
-
-        const net = income - expense;
-
-        return [
-            { account: "Total Income", amount: income.toFixed(2) },
-            { account: "Total Expense", amount: expense.toFixed(2) },
-            { account: "Net Profit / Loss", amount: net.toFixed(2) },
-        ];
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [transactions, ledgers, appliedFilters]);
-
     // Balance Sheet
 
     const balanceSheetData = useMemo(() => {
@@ -419,7 +408,7 @@ const AccountingFinanceReports: React.FC = () => {
         ];
     }, [transactions, ledgers, accountsGroup, appliedFilters]);
 
-    // Corrected P&L and Balance Sheet: by each ledger's group category, so GST input/output
+    // Corrected Balance Sheet: by each ledger's group category, so GST input/output
     // (asset/liability groups) stay out of profit and credit balances keep their sign.
     const groupedBalances = (fromTs?: number, toTs?: number, withOpening = false) => {
         const cat: Record<string, string> = {};
@@ -450,26 +439,6 @@ const AccountingFinanceReports: React.FC = () => {
         return Object.values(rows);
     };
     const money = (n: number) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
-
-    const profitLossCorrectedData = useMemo(() => {
-        const { fromTimestamp, toTimestamp } = getFilterTimestamps();
-        const rows = groupedBalances(fromTimestamp, toTimestamp);
-        const income = rows.filter((r) => r.cat === "income").map((r) => ({ ...r, amt: -r.bal }));
-        const expense = rows.filter((r) => r.cat === "expenses").map((r) => ({ ...r, amt: r.bal }));
-        const ti = income.reduce((a, r) => a + r.amt, 0);
-        const te = expense.reduce((a, r) => a + r.amt, 0);
-        return [
-            { account: "--- INCOME ---", amount: "" },
-            ...income.map((r) => ({ account: r.group, amount: money(r.amt) })),
-            { account: "Total Income", amount: money(ti) },
-            { account: "--- EXPENSES ---", amount: "" },
-            ...expense.map((r) => ({ account: r.group, amount: money(r.amt) })),
-            { account: "Total Expenses", amount: money(te) },
-            { account: ti - te >= 0 ? "Net Profit" : "Net Loss", amount: money(Math.abs(ti - te)) },
-            { account: "Note: closing stock is not added; GST ledgers are not counted", amount: "" },
-        ];
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [transactions, ledgers, accountsGroup, appliedFilters]);
 
     const balanceSheetCorrectedData = useMemo(() => {
         const { toTimestamp } = getFilterTimestamps();
@@ -763,7 +732,7 @@ const AccountingFinanceReports: React.FC = () => {
             break;
 
         case "Profit & Loss":
-            tableData = profitLossData;
+            tableData = profitLossRows;
             title = "Profit & Loss Report";
             exportFileName = "ProfitLossReport";
             columns = [
@@ -776,16 +745,6 @@ const AccountingFinanceReports: React.FC = () => {
             tableData = balanceSheetData;
             title = "Balance Sheet";
             exportFileName = "BalanceSheet";
-            columns = [
-                { label: "Account", key: "account" },
-                { label: "Amount (₹)", key: "amount", numeric: true },
-            ];
-            break;
-
-        case "Profit & Loss (Corrected)":
-            tableData = profitLossCorrectedData;
-            title = "Profit & Loss (Corrected)";
-            exportFileName = "ProfitLossCorrected";
             columns = [
                 { label: "Account", key: "account" },
                 { label: "Amount (₹)", key: "amount", numeric: true },
@@ -946,7 +905,7 @@ const AccountingFinanceReports: React.FC = () => {
                     showPdf
                     exportFileName={exportFileName}
                     /* Cash flow rows are already subtotals; a column sum would count them twice. */
-                    showTotals={activeTab !== "Cash Flow Statement"}
+                    showTotals={activeTab !== "Cash Flow Statement" && activeTab !== "Profit & Loss"}
                     netTotal={netTotal}
                     pdfSubtitle={pdfSubtitle}
                 />

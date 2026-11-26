@@ -8,11 +8,12 @@ interface Props {
   transferredOut: number;
   currentStock: number;
   loading?: boolean;
+  link?: string;
 }
 
 const qty = (n: number) => (Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
-const StockInOutDoughnutChart: React.FC<Props> = ({ purchasedIn, soldOut, transferredOut, currentStock, loading }) => {
+const StockInOutDoughnutChart: React.FC<Props> = ({ purchasedIn, soldOut, transferredOut, currentStock, loading, link }) => {
   const doughnutData = {
     labels: ["Purchased In", "Sold Out", "Transfers Out"],
     datasets: [
@@ -43,6 +44,7 @@ const StockInOutDoughnutChart: React.FC<Props> = ({ purchasedIn, soldOut, transf
 
   return (
     <ChartCard
+      link={link}
       title="Inventory Movement"
       subtitle="Stock in and out in the period, current stock now (base units)"
       loading={loading}

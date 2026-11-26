@@ -103,7 +103,11 @@ export const insightTypeDefs = gql`
     orders: Float!
     expenses: Float!
     expensesNet: Float!
-    "netSales - returnsNet - cogs + returnCogs - expensesNet"
+    "Income ledgers, net (sales after returns and discounts, other income); GST excluded."
+    income: Float!
+    "Expense ledgers other than the Purchase Account group."
+    otherExpenses: Float!
+    "income - (cogs - returnCogs) - otherExpenses"
     profit: Float!
   }
 
@@ -121,6 +125,13 @@ export const insightTypeDefs = gql`
     orders: Float!
   }
 
+  type DashboardPnlRow {
+    "income or expenses"
+    section: String!
+    group: String!
+    amount: Float!
+  }
+
   type DashboardSummary {
     from: String!
     to: String!
@@ -132,6 +143,8 @@ export const insightTypeDefs = gql`
     cashIn: Float!
     cashOut: Float!
     profit: Float!
+    "Profit & Loss by account group for the range; the Purchase Account group is replaced by the cost of goods sold."
+    pnl: [DashboardPnlRow!]!
     "Items sold without a purchase rate; their cost is taken as 0."
     costMissing: Int!
     salesOrders: DashboardOrders!

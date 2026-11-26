@@ -4,11 +4,10 @@ import { ChartCard, monthLabel, allZero, money } from "..";
 
 interface Month {
   month: string;
-  netSales: number;
-  returnsNet: number;
+  income: number;
   cogs: number;
   returnCogs: number;
-  expensesNet: number;
+  otherExpenses: number;
   profit: number;
 }
 
@@ -17,9 +16,10 @@ export interface ProfitLossChartProps {
   profit: number;
   costMissing: number;
   loading?: boolean;
+  link?: string;
 }
 
-const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ months, profit, costMissing, loading }) => {
+const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ months, profit, costMissing, loading, link }) => {
   const { chartData, chartOptions } = useMemo(() => {
     const values = months.map((m) => m.profit);
     const data = {
@@ -45,10 +45,9 @@ const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ months, profit, costM
             label: (c: any) => {
               const m = months[c.dataIndex];
               return [
-                `Net sales: ${money(m.netSales)}`,
-                `Returns: −${money(m.returnsNet)}`,
+                `Income (sales after returns): ${money(m.income)}`,
                 `Cost of goods: −${money(m.cogs - m.returnCogs)}`,
-                `Expenses: −${money(m.expensesNet)}`,
+                `Expenses: −${money(m.otherExpenses)}`,
                 `Profit: ${money(m.profit)}`,
               ];
             },
@@ -66,8 +65,9 @@ const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ months, profit, costM
 
   return (
     <ChartCard
+      link={link}
       title="Profit vs Loss Trend"
-      subtitle="Sales − returns − cost of goods − expenses (GST excluded)"
+      subtitle="Income − cost of goods sold − expenses (GST excluded)"
       right={
         !loading && (
           <span className={`text-[11px] font-semibold whitespace-nowrap ${profit >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
@@ -76,7 +76,7 @@ const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ months, profit, costM
         )
       }
       loading={loading}
-      empty={allZero(months.flatMap((m) => [m.netSales, m.returnsNet, m.cogs, m.expensesNet]))}
+      empty={allZero(months.flatMap((m) => [m.income, m.cogs, m.otherExpenses]))}
       footer={
         costMissing > 0 && !loading ? (
           <p className="pt-1 text-[10.5px] text-amber-600">{costMissing} items have no purchase rate, their cost is taken as 0</p>

@@ -13,6 +13,9 @@ import { StaffAccount } from "../../models/staffaccounts";
 import { Category } from "../../models/categories";
 import { ProductService } from "../../models/products";
 import { Attendance, LeaveRequest } from "../../models/attendance";
+import { Transaction } from "../../models/transactions";
+import { AccountLedger } from "../../models/accountledgers";
+import { AccountGroup } from "../../models/accountgroups";
 import { convertToBaseUnit } from "../unitconversation";
 import { istDate } from "../ist";
 import { TenantError, type TenantScope } from "../tenant";
@@ -253,7 +256,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   const blank = () => ({
     sales: 0, salesCount: 0, units: 0, netSales: 0, cogs: 0,
     salesReturns: 0, returnsNet: 0, returnCogs: 0,
-    purchases: 0, purchaseReturns: 0, orders: 0, expenses: 0, expensesNet: 0,
+    purchases: 0, purchaseReturns: 0, orders: 0, expenses: 0, expensesNet: 0, income: 0, otherExpenses: 0,
   });
   const byMonth = new Map(months.map((m) => [m, blank()]));
   const monthRow = (ymd: string) => byMonth.get(String(ymd).slice(0, 7));
@@ -302,15 +305,57 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   const purchasedIn = piLines.filter(isGoods).reduce((s, l) => s + baseQty(l), 0);
   const transferredOut = trLines.reduce((s, l) => s + baseQty(l), 0);
 
+  // Profit & Loss from the ledgers, with the purchase ledgers replaced by the cost of the goods actually sold,
+  // so stock bought and still on the shelf is not counted as a loss. GST ledgers are assets / liabilities, so they stay out.
+  const jMatch: any = { adminid, status: true, transactiondate: dateIn };
+  if (branchid) jMatch.branchid = branchid;
+  if (own.createdby_id) jMatch.createdby_id = own.createdby_id;
+  const journal: any[] = await Transaction.aggregate([
+    { $match: jMatch },
+    { $unwind: "$entries" },
+    {
+      $group: {
+        _id: { m: monthOfDate("$transactiondate"), l: "$entries.ledgerid" },
+        dr: { $sum: { $ifNull: ["$entries.debit", 0] } },
+        cr: { $sum: { $ifNull: ["$entries.credit", 0] } },
+      },
+    },
+  ]);
+  const ledgerRows: any[] = journal.length
+    ? await AccountLedger.find({ _id: { $in: Array.from(new Set(journal.map((j) => String(j._id.l)))) } }).select("accountgroupid").lean()
+    : [];
+  const groupRows: any[] = ledgerRows.length
+    ? await AccountGroup.find({ _id: { $in: ledgerRows.map((l) => l.accountgroupid).filter(Boolean) } }).select("accountgroupname category").lean()
+    : [];
+  const groupById = new Map(groupRows.map((g) => [String(g._id), g]));
+  const groupOfLedger = new Map(ledgerRows.map((l) => [String(l._id), groupById.get(String(l.accountgroupid))]));
+  const pnlGroups = new Map<string, { section: string; group: string; amount: number }>();
+  for (const j of journal) {
+    const g: any = groupOfLedger.get(String(j._id.l));
+    const cat = String(g?.category || "").toLowerCase();
+    const name = String(g?.accountgroupname || "");
+    if (cat !== "income" && cat !== "expenses") continue;
+    if (cat === "expenses" && name.trim().toLowerCase() === "purchase account") continue;
+    const amount = cat === "income" ? num(j.cr) - num(j.dr) : num(j.dr) - num(j.cr);
+    const m = byMonth.get(j._id.m);
+    if (m) {
+      if (cat === "income") m.income += amount;
+      else m.otherExpenses += amount;
+    }
+    const key = `${cat}:${name}`;
+    if (!pnlGroups.has(key)) pnlGroups.set(key, { section: cat, group: name || "Ungrouped", amount: 0 });
+    pnlGroups.get(key)!.amount += amount;
+  }
+
   const monthRows = months.map((month) => {
     const m = byMonth.get(month)!;
-    const profit = m.netSales - m.returnsNet - m.cogs + m.returnCogs - m.expensesNet;
+    const profit = m.income - (m.cogs - m.returnCogs) - m.otherExpenses;
     return {
       month,
       sales: r2(m.sales), salesCount: m.salesCount, units: r2(m.units), netSales: r2(m.netSales), cogs: r2(m.cogs),
       salesReturns: r2(m.salesReturns), returnsNet: r2(m.returnsNet), returnCogs: r2(m.returnCogs),
       purchases: r2(m.purchases), purchaseReturns: r2(m.purchaseReturns), orders: r2(m.orders),
-      expenses: r2(m.expenses), expensesNet: r2(m.expensesNet), profit: r2(profit),
+      expenses: r2(m.expenses), expensesNet: r2(m.expensesNet), income: r2(m.income), otherExpenses: r2(m.otherExpenses), profit: r2(profit),
     };
   });
   const sum = (f: (m: any) => number) => r2(monthRows.reduce((s, m) => s + f(m), 0));
@@ -393,6 +438,10 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
     cashIn: r2(cashRow.cashIn),
     cashOut: r2(cashRow.cashOut),
     profit: sum((m) => m.profit),
+    pnl: Array.from(pnlGroups.values())
+      .filter((g) => Math.abs(g.amount) >= 0.005)
+      .map((g) => ({ ...g, amount: r2(g.amount) }))
+      .sort((a, b) => (a.section === b.section ? b.amount - a.amount : a.section === "income" ? -1 : 1)),
     costMissing: missingCost.size,
     salesOrders: { pendingNow: soPendingNow, pending: isTrue(soPeriod, false), converted: isTrue(soPeriod, true) },
     purchaseOrders: { pendingNow: poPendingNow, pending: isTrue(poPeriod, false), converted: isTrue(poPeriod, true) },
