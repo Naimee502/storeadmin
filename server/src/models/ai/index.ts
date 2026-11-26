@@ -15,6 +15,8 @@ const aiLogSchema = new Schema(
     intokens: { type: Number },
     outtokens: { type: Number },
     ms: { type: Number },
+    // Calls made to the AI service for this action (tool steps add calls); old logs have none.
+    requests: { type: Number },
     ok: { type: Boolean },
     error: { type: String },
     // The question only; answers and customer text are not stored.

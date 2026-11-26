@@ -105,6 +105,25 @@ function parseJson(text: string): any {
   }
 }
 
+// Shared daily cap on the platform key across every business; 0 or unset = none.
+// Counted per Pacific day, the day Google's free quota resets on.
+const platformDayStart = () => {
+  const now = new Date();
+  const pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const offset = now.getTime() - pt.getTime();
+  return new Date(new Date(pt.getFullYear(), pt.getMonth(), pt.getDate()).getTime() + offset);
+};
+
+async function platformLimitReached(): Promise<boolean> {
+  const limit = Number(process.env.AI_PLATFORM_DAILY_LIMIT) || 0;
+  if (limit <= 0) return false;
+  const [row] = await AiLog.aggregate([
+    { $match: { keysource: "platform", createdAt: { $gte: platformDayStart() } } },
+    { $group: { _id: null, n: { $sum: { $ifNull: ["$requests", 1] } } } },
+  ]);
+  return (Number(row?.n) || 0) >= limit;
+}
+
 /**
  * One AI call for a business. Returns ok:false with a reason when AI is off, has
  * no key or is over its cap — never throws for those, so screens keep working.
@@ -113,6 +132,9 @@ function parseJson(text: string): any {
 export async function aiAsk(adminid: any, opts: AskOpts): Promise<AiResult> {
   const cfg = await aiConfig(adminid);
   if (cfg.reason) return { ok: false, text: "", steps: [], reason: cfg.reason };
+  if (cfg.keysource === "platform" && (await platformLimitReached())) {
+    return { ok: false, text: "", steps: [], reason: "Today's shared AI limit is used up. It resets every day around 1 pm (India time), or add your own Gemini key in Business Settings." };
+  }
 
   const started = Date.now();
   const steps: { tool: string; args: any }[] = [];
@@ -130,13 +152,16 @@ export async function aiAsk(adminid: any, opts: AskOpts): Promise<AiResult> {
   let intokens = 0;
   let outtokens = 0;
   let error = "";
+  let requests = 0;
   try {
     if (cfg.provider === "openai") {
       const r = await openaiLoop(cfg, opts, steps);
       text = r.text;
       intokens = r.intokens;
       outtokens = r.outtokens;
+      requests = steps.length + 1;
     } else for (let step = 0; step < (opts.maxSteps ?? 4); step++) {
+      requests += 1;
       const res = await fetch(`${ENDPOINT}/${encodeURIComponent(cfg.model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": cfg.key },
@@ -185,6 +210,7 @@ export async function aiAsk(adminid: any, opts: AskOpts): Promise<AiResult> {
       intokens,
       outtokens,
       ms: Date.now() - started,
+      requests,
       ok: !error,
       error: error || undefined,
       question: opts.question?.slice(0, 500),
