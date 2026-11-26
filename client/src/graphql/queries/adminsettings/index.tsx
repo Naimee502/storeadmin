@@ -66,7 +66,7 @@ const SETTINGS_FIELDS = `
   productSpecsOn
   productExtrasOn
   customFieldDefs { key label entity type options print required }
-  aiEnabled aiModel aiMonthlyCap aiAgentOn aiApiKeySet
+  aiEnabled aiModel aiMonthlyCap aiAgentOn aiApiKeySet dashboardPulseOn dashboardSalesmenOn dashboardAgentOn
   companyState
   printShowHsnColumn
   printShowGstColumn

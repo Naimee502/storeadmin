@@ -7,6 +7,7 @@ import { GET_DASHBOARD_SUMMARY } from "../../graphql/queries/insight";
 import { getFinancialYear, normalizeToYMD, formatDateDMY } from "../../utils/helper";
 import FormField from "../../components/formfiled";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
+import { useAdminSettingsQuery } from "../../graphql/hooks/adminsettings";
 import AiAgent from "../../components/aiagent";
 import { BriefingCard } from "../../components/aiagent/briefing";
 
@@ -30,7 +31,12 @@ const Home: React.FC = () => {
   const online = useNetworkOnline();
   const { type } = useAppSelector((state: any) => state.auth);
   const branchId = useAppSelector((state: any) => state.selectedBranch.branchId);
-  const canAsk = useAppSelector((state: any) => selectIsModuleAllowed(state, "reports.pulse"));
+  // Dashboard extras: Business Settings > AI & Agent, off until switched on.
+  const settings = useAdminSettingsQuery().data?.getAdminSettings;
+  const pulseOn = settings?.dashboardPulseOn === true;
+  const salesmenOn = useAppSelector((state: any) => settings?.dashboardSalesmenOn === true && selectIsModuleAllowed(state, "reports.salesmen"));
+  const agentOn = settings?.aiEnabled === true && settings?.dashboardAgentOn === true;
+  const extras = [pulseOn, salesmenOn, agentOn].filter(Boolean).length;
 
   const years = useMemo(fyOptions, []);
   const [from, setFrom] = useState(years[0].value);
@@ -104,14 +110,16 @@ const Home: React.FC = () => {
         {/* Section 2: Comprehensive Analytics */}
         <DashboardCharts summary={summary} loading={loading} />
 
-        {canAsk && <BriefingCard compact />}
+        {pulseOn && <BriefingCard compact />}
 
         {/* What needs attention, how salesmen did and the assistant, in one row */}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
-          <BusinessPulse />
-          <SalesmanScorecard />
-          {canAsk && <div className="h-80"><AiAgent scope="business" /></div>}
-        </div>
+        {extras > 0 && (
+          <div className={`grid grid-cols-1 gap-3 ${extras === 3 ? "lg:grid-cols-2 xl:grid-cols-3" : extras === 2 ? "lg:grid-cols-2" : ""}`}>
+            {pulseOn && <BusinessPulse />}
+            {salesmenOn && <SalesmanScorecard />}
+            {agentOn && <div className="h-80"><AiAgent scope="business" /></div>}
+          </div>
+        )}
 
         {/* Section 5: Multi-Module Recent Activity Tables */}
         <RecentOrders />

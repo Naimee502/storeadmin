@@ -21,7 +21,7 @@ const CORE = [
   "accountgroups", "accountledgers", "staffaccounts", "accounts",
   "salesinvoice", "salesreturn", "purchaseinvoice", "purchasereturn",
   "stockadjustments", "transferstock", "payments", "transactions", "expensenote", "attendance",
-  "reports.pulse", "reports.sales", "reports.purchase", "reports.stock", "reports.product",
+  "reports.sales", "reports.purchase", "reports.stock", "reports.product",
   "reports.gst", "reports.accounting", "reports.party", "reports.attendance",
 ];
 const GST_DOCS = ["einvoice", "ewaybill", "reports.einvoice", "reports.ewaybill"];

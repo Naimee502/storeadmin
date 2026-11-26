@@ -408,23 +408,26 @@ const GeneralTab: React.FC<{ adminId?: string; dispatch: any; allowedModules?: s
         </Grid>
       </Section>
 
-      {hasModule("crmdashboard") && (
-        <Section title="AI Assistant">
-          <Grid>
-            <Toggle label="AI Assistant" hint="Master switch for every AI feature. The assistant reads this business's own data; it never sends anything by itself and never changes a record." checked={!!draft.aiEnabled} onChange={(v) => set("aiEnabled", v)} />
-            <Toggle label="Dashboard Agent" hint="The chat box on the CRM Dashboard." checked={draft.aiAgentOn !== false} onChange={(v) => set("aiAgentOn", v)} />
-          </Grid>
-          <div className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-4">
-            <FormField label="Gemini API Key" type="password" name="ai-key" value={draft.aiApiKey ?? ""} noAutofill
-              placeholder={draft.aiApiKeySet ? "Saved — blank keeps it, clear removes it" : "Blank uses the platform key"}
-              onChange={(e: any) => set("aiApiKey", e.target.value)} />
-            <FormField label="Model" type="text" name="ai-model" value={draft.aiModel ?? ""} placeholder="gemini-3.5-flash-lite"
-              onChange={(e: any) => set("aiModel", e.target.value)} />
-            <FormField label="AI Actions Per Month" type="number" name="ai-cap" value={draft.aiMonthlyCap ?? ""} placeholder="500"
-              onChange={(e: any) => set("aiMonthlyCap", e.target.value === "" ? null : Number(e.target.value))} />
-          </div>
-        </Section>
-      )}
+      <Section title="AI Assistant">
+        <Grid>
+          <Toggle label="AI Assistant" hint="Master switch for every AI feature. The assistant reads this business's own data; it never sends anything by itself and never changes a record." checked={!!draft.aiEnabled} onChange={(v) => set("aiEnabled", v)} />
+          {hasModule("crmdashboard") && (
+            <Toggle label="CRM Assistant" hint="The chat box on the CRM Dashboard." checked={draft.aiAgentOn !== false} onChange={(v) => set("aiAgentOn", v)} />
+          )}
+          <Toggle label="Business Pulse" hint="Main dashboard: what needs attention (stock not selling, payments late, customers buying less) and Today's Briefing. Off until switched on." checked={draft.dashboardPulseOn === true} onChange={(v) => set("dashboardPulseOn", v)} />
+          <Toggle label="Salesman Performance" hint="Main dashboard: billed, collected and change per salesman. Staff also need the Salesmen Reports permission. Off until switched on." checked={draft.dashboardSalesmenOn === true} onChange={(v) => set("dashboardSalesmenOn", v)} />
+          <Toggle label="Business Assistant" hint="Main dashboard chat for orders, collection, stock and sales. Needs AI Assistant on. Off until switched on." checked={draft.dashboardAgentOn === true} onChange={(v) => set("dashboardAgentOn", v)} />
+        </Grid>
+        <div className="grid grid-cols-1 gap-x-3 gap-y-2 md:grid-cols-4">
+          <FormField label="Gemini API Key" type="password" name="ai-key" value={draft.aiApiKey ?? ""} noAutofill
+            placeholder={draft.aiApiKeySet ? "Saved — blank keeps it, clear removes it" : "Blank uses the platform key"}
+            onChange={(e: any) => set("aiApiKey", e.target.value)} />
+          <FormField label="Model" type="text" name="ai-model" value={draft.aiModel ?? ""} placeholder="gemini-3.5-flash-lite"
+            onChange={(e: any) => set("aiModel", e.target.value)} />
+          <FormField label="AI Actions Per Month" type="number" name="ai-cap" value={draft.aiMonthlyCap ?? ""} placeholder="500"
+            onChange={(e: any) => set("aiMonthlyCap", e.target.value === "" ? null : Number(e.target.value))} />
+        </div>
+      </Section>
 
       {hasModule("leads") && (
         <Section title="CRM (Leads)">
@@ -712,12 +715,6 @@ const GeneralTab: React.FC<{ adminId?: string; dispatch: any; allowedModules?: s
           above. Doesn't appear on printed invoices or PDFs.
         </p>
       </Section>
-
-      {view === "ai" && !hasModule("crmdashboard") && (
-        <div className="rounded-lg border border-slate-200 bg-white py-4 text-center text-[13px] text-slate-500">
-          AI settings appear when the CRM Dashboard module is on for this business.
-        </div>
-      )}
 
       <div className="flex justify-end">
         <Button variant="outline" onClick={handleSave}>{view === "formpermissions" ? "Save Form Extras" : "Save Business Settings"}</Button>

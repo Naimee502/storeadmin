@@ -9,6 +9,7 @@ import { showMessage } from "../../redux/slices/message";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 import { waLink } from "../../graphql/hooks/crm";
 import { GET_BUSINESS_PULSE, SCAN_BUSINESS_PULSE, SET_INSIGHT_STATE } from "../../graphql/queries/insight";
+import { useAdminSettingsQuery } from "../../graphql/hooks/adminsettings";
 
 ChartJS.register(ArcElement, Legend, Tooltip);
 
@@ -31,7 +32,8 @@ const BusinessPulse: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const fullState = useAppSelector((state: any) => state);
-  const allowed = selectIsModuleAllowed(fullState, "reports.pulse");
+  // Business Settings > AI & Agent; off until switched on.
+  const allowed = useAdminSettingsQuery().data?.getAdminSettings?.dashboardPulseOn === true;
   const canSee = (kind: string) => selectIsModuleAllowed(fullState, KINDS[kind]?.needs || "");
   const [kind, setKind] = useState("all");
 

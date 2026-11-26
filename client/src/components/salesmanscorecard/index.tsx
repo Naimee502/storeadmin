@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Trophy } from "lucide-react";
 import { useAppSelector } from "../../redux/hooks";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 import { GET_SALESMAN_SCORECARD } from "../../graphql/queries/insight";
+import { useAdminSettingsQuery } from "../../graphql/hooks/adminsettings";
 
 const RANGES: [number, string][] = [[30, "30D"], [90, "90D"], [365, "1Y"]];
 const money = (n: any) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
@@ -11,7 +12,9 @@ const bar = (v: number, top: number) => `${top > 0 ? Math.max(Math.round((v / to
 
 const SalesmanScorecard: React.FC = () => {
   const fullState = useAppSelector((state: any) => state);
-  const allowed = selectIsModuleAllowed(fullState, "reports.pulse") && selectIsModuleAllowed(fullState, "reports.salesmen");
+  // Business Settings > AI & Agent switch, plus the Salesmen Reports permission.
+  const switchedOn = useAdminSettingsQuery().data?.getAdminSettings?.dashboardSalesmenOn === true;
+  const allowed = switchedOn && selectIsModuleAllowed(fullState, "reports.salesmen");
   const [days, setDays] = useState(30);
 
   const { data, loading } = useQuery(GET_SALESMAN_SCORECARD, { variables: { days }, skip: !allowed, fetchPolicy: "cache-and-network" });
