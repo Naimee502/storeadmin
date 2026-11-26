@@ -35,6 +35,8 @@ export const insightTypeDefs = gql`
     counts: JSON
     "Total rupees at stake across the open rows."
     value: Float
+    "Rupees at stake for each kind."
+    values: JSON
     scannedAt: String
   }
 

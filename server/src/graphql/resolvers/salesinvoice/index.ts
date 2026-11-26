@@ -505,7 +505,7 @@ export async function buildInvoiceQuery(filter: any, context: any): Promise<any 
  * Bills getSalesInvoices leaves out as "fully returned". Repeats its check exactly
  * (lines keyed on the populated product, as the list does) so paged totals match.
  */
-async function hiddenReturnedInvoiceIds(base: any): Promise<any[]> {
+export async function hiddenReturnedInvoiceIds(base: any): Promise<any[]> {
   const scopeIds = await SalesInvoice.distinct("_id", base);
   if (!scopeIds.length) return [];
   const allReturns: any[] = await SalesReturn.find({ sourceInvoiceId: { $in: scopeIds }, status: true })

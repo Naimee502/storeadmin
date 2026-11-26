@@ -154,7 +154,7 @@ export function buildPurchaseInvoiceQuery(filter: any, context: any): any {
  * Same returns query, same populate and same per-line check as that resolver,
  * so the paged list hides exactly the same bills.
  */
-async function hiddenReturnedInvoiceIds(base: any): Promise<any[]> {
+export async function hiddenReturnedInvoiceIds(base: any): Promise<any[]> {
   const scopeIds = await PurchaseInvoice.distinct("_id", base);
   if (!scopeIds.length) return [];
   const allReturns: any[] = await PurchaseReturn.find({ sourceInvoiceId: { $in: scopeIds }, status: true })

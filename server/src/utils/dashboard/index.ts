@@ -17,11 +17,12 @@ import { convertToBaseUnit } from "../unitconversation";
 import { istDate } from "../ist";
 import { TenantError, type TenantScope } from "../tenant";
 import { buildProductListQuery, stockLookup, lowStockProductIds } from "../../graphql/resolvers/products";
+import { hiddenReturnedInvoiceIds as hiddenSalesIds } from "../../graphql/resolvers/salesinvoice";
+import { hiddenReturnedInvoiceIds as hiddenPurchaseIds } from "../../graphql/resolvers/purchaseinvoice";
 
 // Dashboard figures, worked out in Mongo so the browser gets totals, not every bill.
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
-const OLD_GOLD_PART = 99; // salesinvoice: old gold taken in is a receipt, not cash
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 const num = (v: any) => Number(v) || 0;
 const key = (...parts: any[]) => parts.map((p) => (p ? String(p) : "")).join(":");
@@ -52,10 +53,10 @@ const monthsBetween = (from: string, to: string) => {
 const dayOfText = (field: string) => ({ $substrCP: [{ $ifNull: [{ $toString: field }, ""] }, 0, 10] });
 const monthOfDate = (field: string) => ({ $dateToString: { format: "%Y-%m", date: field, timezone: "+05:30" } });
 
-type Line = { d: string; p: any; v: any; u: any; q: number; taxable: number };
+type Line = { d: string; h: boolean; p: any; v: any; u: any; q: number; taxable: number };
 
 /** Bill lines grouped by day, product, variant and unit. */
-const linesOf = (model: any, match: any, dateField: string, unitField: string, lineField = "productservice", qtyField = "qty"): Promise<Line[]> =>
+const linesOf = (model: any, match: any, dateField: string, unitField: string, lineField = "productservice", qtyField = "qty", hidden: any[] = []): Promise<Line[]> =>
   model.aggregate([
     { $match: match },
     { $unwind: `$${lineField}` },
@@ -63,6 +64,7 @@ const linesOf = (model: any, match: any, dateField: string, unitField: string, l
       $group: {
         _id: {
           d: dateField ? dayOfText(`$${dateField}`) : "",
+          h: { $in: ["$_id", hidden] },
           p: `$${lineField}.${lineField === "items" ? "productid" : "productserviceid"}`,
           v: `$${lineField}.variantid`,
           u: `$${lineField}.${unitField}`,
@@ -78,21 +80,21 @@ const linesOf = (model: any, match: any, dateField: string, unitField: string, l
         },
       },
     },
-  ]).then((rows: any[]) => rows.map((r) => ({ d: r._id.d, p: r._id.p, v: r._id.v, u: r._id.u, q: num(r.q), taxable: num(r.taxable) })));
+  ]).then((rows: any[]) => rows.map((r) => ({ d: r._id.d, h: !!r._id.h, p: r._id.p, v: r._id.v, u: r._id.u, q: num(r.q), taxable: num(r.taxable) })));
 
-/** Bill totals per day: amount with GST, and the GST on items and other charges. */
-const billDays = (model: any, match: any, dateField: string) =>
+/** Bill totals per day: amount with GST, and the GST on items and other charges; h = hidden by the list. */
+const billDays = (model: any, match: any, dateField: string, hidden: any[] = []) =>
   model.aggregate([
     { $match: match },
     {
       $group: {
-        _id: dayOfText(`$${dateField}`),
+        _id: { d: dayOfText(`$${dateField}`), h: { $in: ["$_id", hidden] } },
         amount: { $sum: { $ifNull: ["$totalamount", 0] } },
         gst: { $sum: { $add: [{ $ifNull: ["$totalgst", 0] }, { $sum: { $ifNull: ["$othercharges.gstamount", []] } }] } },
         count: { $sum: 1 },
       },
     },
-  ]) as Promise<{ _id: string; amount: number; gst: number; count: number }[]>;
+  ]).then((rows: any[]) => rows.map((r) => ({ d: String(r._id.d), h: !!r._id.h, amount: num(r.amount), gst: num(r.gst), count: num(r.count) })));
 
 export async function dashboardSummary(scope: TenantScope, context: any, range: { from?: string | null; to?: string | null }) {
   const fy = currentFy();
@@ -123,6 +125,9 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   if (branchid) trMatch.frombranchid = branchid;
   if (own.createdby_id) trMatch.createdby_id = own.createdby_id;
 
+  // Bills the invoice lists and reports hide as fully returned: kept for profit and stock, left out of sales totals.
+  const [siHidden, piHidden] = await Promise.all([hiddenSalesIds(siMatch), hiddenPurchaseIds(piMatch)]);
+
   const [
     siDays, srDays, piDays, prDays,
     siLines, srLines, piLines, trLines, trCount,
@@ -130,11 +135,11 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
     soPeriod, poPeriod, soPendingNow, poPendingNow, soMonths,
     siBySalesman, soBySalesman,
   ] = await Promise.all([
-    billDays(SalesInvoice, siMatch, "billdate"),
+    billDays(SalesInvoice, siMatch, "billdate", siHidden),
     billDays(SalesReturn, srMatch, "returndate"),
-    billDays(PurchaseInvoice, piMatch, "billdate"),
+    billDays(PurchaseInvoice, piMatch, "billdate", piHidden),
     billDays(PurchaseReturn, prMatch, "returndate"),
-    linesOf(SalesInvoice, siMatch, "billdate", "salesunitid"),
+    linesOf(SalesInvoice, siMatch, "billdate", "salesunitid", "productservice", "qty", siHidden),
     linesOf(SalesReturn, srMatch, "returndate", "salesunitid"),
     linesOf(PurchaseInvoice, piMatch, "", "purchaseunitid"),
     linesOf(TransferStock, trMatch, "", "transferunitid", "items", "transferqty"),
@@ -143,6 +148,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
       { $match: { adminid, ...own, status: true, expensedate: dateIn } },
       { $group: { _id: monthOfDate("$expensedate"), amount: { $sum: { $ifNull: ["$totalamount", 0] } }, gst: { $sum: { $ifNull: ["$totalgst", 0] } }, count: { $sum: 1 } } },
     ]),
+    // Old gold taken against a bill is booked as a receipt but is not cash.
     Payment.aggregate([
       { $match: { adminid, ...own, status: true, paymentdate: dateIn } },
       {
@@ -153,7 +159,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
               $cond: [
                 {
                   $or: [
-                    { $and: [{ $eq: ["$type", "receipt"] }, { $ne: ["$autosource.part", OLD_GOLD_PART] }] },
+                    { $and: [{ $eq: ["$type", "receipt"] }, { $not: [{ $and: [{ $eq: ["$mode", "other"] }, { $eq: ["$reference", "Old Gold"] }] }] }] },
                     { $and: [{ $eq: ["$type", "refund"] }, { $in: ["PurchaseReturn", { $ifNull: ["$invoices.invoicemodel", []] }] }] },
                   ],
                 },
@@ -194,7 +200,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
       { $group: { _id: { $substrCP: [{ $ifNull: [{ $toString: "$billdate" }, ""] }, 0, 7] }, amount: { $sum: { $ifNull: ["$totalamount", 0] } } } },
     ]),
     SalesInvoice.aggregate([
-      { $match: siMatch },
+      { $match: { ...siMatch, _id: { $nin: siHidden } } },
       { $group: { _id: "$salesmenid", amount: { $sum: { $ifNull: ["$totalamount", 0] } } } },
     ]),
     SalesOrder.aggregate([
@@ -250,18 +256,20 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   };
 
   for (const d of siDays) {
-    const m = monthRow(d._id);
-    if (m) { m.sales += d.amount; m.salesCount += d.count; m.netSales += d.amount - d.gst; }
-    const day = dayRow(d._id);
+    const m = monthRow(d.d);
+    if (m) m.netSales += d.amount - d.gst;
+    if (d.h) continue;
+    if (m) { m.sales += d.amount; m.salesCount += d.count; }
+    const day = dayRow(d.d);
     day.sales += d.amount;
     day.count += d.count;
   }
   for (const d of srDays) {
-    const m = monthRow(d._id);
+    const m = monthRow(d.d);
     if (m) { m.salesReturns += d.amount; m.returnsNet += d.amount - d.gst; }
   }
-  for (const d of piDays) { const m = monthRow(d._id); if (m) m.purchases += d.amount; }
-  for (const d of prDays) { const m = monthRow(d._id); if (m) m.purchaseReturns += d.amount; }
+  for (const d of piDays) { const m = monthRow(d.d); if (m && !d.h) m.purchases += d.amount; }
+  for (const d of prDays) { const m = monthRow(d.d); if (m) m.purchaseReturns += d.amount; }
   for (const e of expenseMonths as any[]) {
     const m = byMonth.get(e._id);
     if (m) { m.expenses += num(e.amount); m.expensesNet += num(e.amount) - num(e.gst); }
@@ -273,9 +281,11 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   for (const l of siLines) {
     const q = baseQty(l);
     const m = monthRow(l.d);
-    if (m) { m.units += q; m.cogs += costOf(l); }
-    dayRow(l.d).units += q;
+    if (m) m.cogs += costOf(l);
     if (isGoods(l)) soldOut += q;
+    if (l.h) continue;
+    if (m) m.units += q;
+    dayRow(l.d).units += q;
     const cat = productById.get(String(l.p))?.categoryid;
     const ck = cat ? String(cat) : "";
     categoryAmount.set(ck, (categoryAmount.get(ck) || 0) + l.taxable);
@@ -366,7 +376,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
     to,
     sales: { amount: sum((m) => m.sales), count: monthRows.reduce((s, m) => s + m.salesCount, 0) },
     salesReturns: { amount: amountOf(srDays), count: countOf(srDays) },
-    purchases: { amount: amountOf(piDays), count: countOf(piDays) },
+    purchases: { amount: amountOf(piDays.filter((d: any) => !d.h)), count: countOf(piDays.filter((d: any) => !d.h)) },
     purchaseReturns: { amount: amountOf(prDays), count: countOf(prDays) },
     expenses: { amount: sum((m) => m.expenses), count: countOf(expenseMonths as any[]) },
     cashIn: r2(cashRow.cashIn),

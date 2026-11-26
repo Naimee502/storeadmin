@@ -60,6 +60,7 @@ async function pulse(scope: any, kind?: string, limit = 12) {
   return {
     insights: rows.map(shape),
     counts: Object.fromEntries(counts.map((c: any) => [c._id, c.n])),
+    values: Object.fromEntries(counts.map((c: any) => [c._id, Number(c.value) || 0])),
     value: counts.reduce((t: number, c: any) => t + (Number(c.value) || 0), 0),
     scannedAt: isoOf(rows[0]?.foundAt),
   };
