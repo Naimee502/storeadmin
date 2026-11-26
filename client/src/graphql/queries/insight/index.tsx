@@ -8,6 +8,7 @@ const PULSE_FIELDS = `
   }
   counts
   value
+  values
   scannedAt
 `;
 

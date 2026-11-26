@@ -107,7 +107,7 @@ const AiAgent = ({ compact = false, scope = "crm" }: { compact?: boolean; scope?
         )}
       </div>
 
-      <div className={`flex-1 space-y-2 overflow-y-auto px-3 py-2 ${compact ? "max-h-[320px]" : "max-h-[520px]"}`}>
+      <div className={`flex-1 space-y-2 overflow-y-auto px-3 py-2 ${compact ? "max-h-[320px]" : scope === "business" ? "min-h-0" : "max-h-[520px]"}`}>
         {off && (
           <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[12px] text-amber-800">
             {status?.reason}

@@ -13,7 +13,7 @@ import {
 import PrintableInvoice from "../../../components/printinvoice";
 import type { ReportFilterField } from "../../../components/reporttable";
 import ReportTable from "../../../components/reporttable";
-import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD } from "../../../utils/helper";
+import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, reportLink } from "../../../utils/helper";
 import { FaClipboardList, FaFileInvoiceDollar, FaUndoAlt } from "react-icons/fa";
 import { partyLabel } from "../../../utils/partylabel";
 
@@ -60,9 +60,10 @@ const cap = (val: any): string => {
 
 const PurchaseReports: React.FC = () => {
   // Default last 30 days — set up front so the first fetch is already ranged.
-  const [activeTab, setActiveTab] = useState(reportTabs[0].id);
-  const [filters, setFilters] = useState<{ [key: string]: any }>(() => ({ fromDate: shiftDaysYMD(-30), toDate: todayYMD() }));
-  const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>(() => ({ fromDate: shiftDaysYMD(-30), toDate: todayYMD() }));
+  const [link] = useState(() => reportLink(reportTabs.map((t) => t.id)));
+  const [activeTab, setActiveTab] = useState(link.tab || reportTabs[0].id);
+  const [filters, setFilters] = useState<{ [key: string]: any }>(() => link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() });
+  const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>(() => link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() });
 
   // Scope (same derivation as the purchase hooks)
   const { type, admin, branch, staff } = useAppSelector((state) => state.auth);

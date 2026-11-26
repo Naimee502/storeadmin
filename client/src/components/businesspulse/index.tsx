@@ -1,24 +1,27 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery } from "@apollo/client";
-import { AlertTriangle, Bot, Check, MessageCircle, Package, Phone, RefreshCw, TrendingDown, Wallet, X } from "lucide-react";
+import { Bar } from "react-chartjs-2";
+import { Chart as ChartJS, BarElement, CategoryScale, LinearScale, Tooltip } from "chart.js";
+import { AlertTriangle, Check, MessageCircle, Package, Phone, RefreshCw, TrendingDown, Wallet, X } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { showMessage } from "../../redux/slices/message";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 import { waLink } from "../../graphql/hooks/crm";
 import { GET_BUSINESS_PULSE, SCAN_BUSINESS_PULSE, SET_INSIGHT_STATE } from "../../graphql/queries/insight";
-import AiAgent from "../aiagent";
 import { BriefingCard } from "../aiagent/briefing";
+
+ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip);
 
 // needs: the module whose records the card is read from, so a login that cannot
 // see payments does not get payment cards.
-const KINDS: Record<string, { label: string; icon: React.ReactNode; color: string; bg: string; needs: string }> = {
-  slipping: { label: "Buying Less", icon: <TrendingDown size={11} />, color: "text-amber-600", bg: "bg-amber-50", needs: "salesinvoice" },
-  paymentrisk: { label: "Payment Risk", icon: <Wallet size={11} />, color: "text-rose-600", bg: "bg-rose-50", needs: "payments" },
-  stoppeditem: { label: "Stopped Item", icon: <Package size={11} />, color: "text-violet-600", bg: "bg-violet-50", needs: "salesinvoice" },
-  stockout: { label: "Running Out", icon: <AlertTriangle size={11} />, color: "text-sky-600", bg: "bg-sky-50", needs: "products" },
-  deadstock: { label: "Not Selling", icon: <Package size={11} />, color: "text-slate-600", bg: "bg-slate-100", needs: "products" },
-  latework: { label: "Late Work Order", icon: <AlertTriangle size={11} />, color: "text-orange-600", bg: "bg-orange-50", needs: "workorders" },
+const KINDS: Record<string, { label: string; icon: React.ReactNode; color: string; bg: string; hex: string; needs: string }> = {
+  slipping: { label: "Buying Less", icon: <TrendingDown size={11} />, color: "text-amber-600", bg: "bg-amber-50", hex: "#f59e0b", needs: "salesinvoice" },
+  paymentrisk: { label: "Payment Risk", icon: <Wallet size={11} />, color: "text-rose-600", bg: "bg-rose-50", hex: "#f43f5e", needs: "payments" },
+  stoppeditem: { label: "Stopped Item", icon: <Package size={11} />, color: "text-violet-600", bg: "bg-violet-50", hex: "#8b5cf6", needs: "salesinvoice" },
+  stockout: { label: "Running Out", icon: <AlertTriangle size={11} />, color: "text-sky-600", bg: "bg-sky-50", hex: "#0ea5e9", needs: "products" },
+  deadstock: { label: "Not Selling", icon: <Package size={11} />, color: "text-slate-600", bg: "bg-slate-100", hex: "#64748b", needs: "products" },
+  latework: { label: "Late Work Order", icon: <AlertTriangle size={11} />, color: "text-orange-600", bg: "bg-orange-50", hex: "#f97316", needs: "workorders" },
 };
 const money = (n: any) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 const chip = "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded border border-slate-200 bg-white px-1.5 text-[10.5px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50";
@@ -31,7 +34,12 @@ const BusinessPulse: React.FC = () => {
   const canSee = (kind: string) => selectIsModuleAllowed(fullState, KINDS[kind]?.needs || "");
   const [kind, setKind] = useState("all");
 
-  const { data, loading } = useQuery(GET_BUSINESS_PULSE, { variables: { limit: 12 }, skip: !allowed, fetchPolicy: "cache-and-network" });
+  // A kind tab loads that kind's own cards, not just the ones among the first 12.
+  const { data, loading } = useQuery(GET_BUSINESS_PULSE, {
+    variables: { limit: 12, kind: kind === "all" ? undefined : kind },
+    skip: !allowed,
+    fetchPolicy: "cache-and-network",
+  });
   const [scan, { loading: scanning }] = useMutation(SCAN_BUSINESS_PULSE, { refetchQueries: ["GetBusinessPulse"] });
   const [setState] = useMutation(SET_INSIGHT_STATE, { refetchQueries: ["GetBusinessPulse"] });
 
@@ -44,13 +52,39 @@ const BusinessPulse: React.FC = () => {
     () => visible.filter((i: any) => kind === "all" || i.kind === kind),
     [visible, kind]
   );
-  const counts: Record<string, number> = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const i of visible) c[i.kind] = (c[i.kind] || 0) + 1;
-    return c;
-  }, [visible]);
-  const tabs = useMemo(() => ["all", ...Object.keys(KINDS).filter((k) => counts[k]), "ai"], [counts]);
-  const atStake = useMemo(() => visible.reduce((t: number, i: any) => t + (Number(i.value) || 0), 0), [visible]);
+  // Counts and rupees over every open card, from the server, so tabs, chart and header agree.
+  const shown = useMemo(
+    () => Object.keys(KINDS).filter((k) => canSee(k) && Number(pulse?.counts?.[k]) > 0),
+    [pulse, fullState]
+  );
+  const counts: Record<string, number> = useMemo(
+    () => Object.fromEntries(shown.map((k) => [k, Number(pulse?.counts?.[k]) || 0])),
+    [shown, pulse]
+  );
+  const values: Record<string, number> = useMemo(
+    () => Object.fromEntries(shown.map((k) => [k, Number(pulse?.values?.[k]) || 0])),
+    [shown, pulse]
+  );
+  const total = shown.reduce((t, k) => t + counts[k], 0);
+  const atStake = shown.reduce((t, k) => t + values[k], 0);
+  const tabs = ["all", ...shown];
+
+  const chartData = {
+    labels: shown.map((k) => `${KINDS[k].label} (${counts[k]})`),
+    datasets: [{ data: shown.map((k) => values[k]), backgroundColor: shown.map((k) => KINDS[k].hex), borderRadius: 3, barThickness: 14 }],
+  };
+  const chartOptions: any = {
+    indexAxis: "y",
+    responsive: true,
+    maintainAspectRatio: false,
+    onClick: (_: any, els: any[]) => { if (els?.length) setKind(shown[els[0].index]); },
+    onHover: (e: any, els: any[]) => { if (e?.native?.target) e.native.target.style.cursor = els?.length ? "pointer" : "default"; },
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c: any) => money(c.parsed.x) } } },
+    scales: {
+      x: { beginAtZero: true, ticks: { font: { size: 10 }, callback: (v: any) => money(v) } },
+      y: { ticks: { font: { size: 11 } }, grid: { display: false } },
+    },
+  };
 
   if (!allowed) return null;
 
@@ -73,18 +107,16 @@ const BusinessPulse: React.FC = () => {
 
   return (
     <div className="space-y-2">
-    <BriefingCard />
+    <BriefingCard compact />
     <div className="rounded-lg border border-slate-200 bg-white p-2.5 font-sans">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 border-b border-slate-200 pb-2 mb-2">
         <div className="min-w-0 lg:flex-1">
           <h2 className="text-[13px] font-semibold text-slate-900">
             Business Pulse
-            {kind !== "ai" && atStake > 0 && <span className="ml-1.5 font-medium text-slate-500">{money(atStake)} at stake</span>}
+            {atStake > 0 && <span className="ml-1.5 font-medium text-slate-500">{money(atStake)} at stake</span>}
           </h2>
           <p className="truncate text-[11px] text-slate-500">
-            {kind === "ai"
-              ? "Ask about sales, customers, payments, stock or staff — it reads your own data"
-              : "Customers buying less, payments running late, items dropped, and stock about to run out"}
+            Found daily from your own bills, payments and stock (no AI). Each card shows the money involved.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1 lg:flex-nowrap">
@@ -98,36 +130,34 @@ const BusinessPulse: React.FC = () => {
                 className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-[12px] font-medium transition-colors ${
                   isActive
                     ? "border-slate-900 bg-slate-900 text-white"
-                    : t === "ai"
-                    ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
                     : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                {t === "ai" ? <Bot size={12} /> : k ? k.icon : null}
-                {t === "ai" ? "AI Assistant" : k ? k.label : "All"}
-                {t !== "ai" && (
-                  <span className={isActive ? "text-slate-300" : "text-slate-400"}>
-                    {t === "all" ? visible.length : counts[t]}
-                  </span>
-                )}
+                {k ? k.icon : null}
+                {k ? k.label : "All"}
+                <span className={isActive ? "text-slate-300" : "text-slate-400"}>
+                  {t === "all" ? total : counts[t]}
+                </span>
               </button>
             );
           })}
-          {kind !== "ai" && (
-            <button
-              onClick={runScan}
-              disabled={scanning}
-              className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 text-[12px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-            >
-              <RefreshCw size={12} className={scanning ? "animate-spin" : ""} /> Scan
-            </button>
-          )}
+          <button
+            onClick={runScan}
+            disabled={scanning}
+            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 text-[12px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw size={12} className={scanning ? "animate-spin" : ""} /> Scan
+          </button>
         </div>
       </div>
 
-      {kind === "ai" ? (
-        <div className="h-[380px]"><AiAgent scope="business" /></div>
-      ) : loading && !pulse ? (
+      {shown.length > 0 && (
+        <div className="mb-2" style={{ height: Math.min(Math.max(shown.length * 26 + 30, 110), 180) }}>
+          <Bar data={chartData} options={chartOptions} />
+        </div>
+      )}
+
+      {loading && !pulse ? (
         <p className="py-4 text-center text-[11px] text-slate-400">Loading…</p>
       ) : !insights.length ? (
         <p className="py-4 text-center text-[11px] text-slate-400">

@@ -6,6 +6,9 @@ import { useAppSelector } from "../../redux/hooks";
 import { GET_DASHBOARD_SUMMARY } from "../../graphql/queries/insight";
 import { getFinancialYear, normalizeToYMD, formatDateDMY } from "../../utils/helper";
 import FormField from "../../components/formfiled";
+import { Bot } from "lucide-react";
+import { selectIsModuleAllowed } from "../../redux/slices/permissions";
+import AiAgent from "../../components/aiagent";
 
 // Components
 import StatsCards from "../../components/statuscards";
@@ -27,6 +30,17 @@ const Home: React.FC = () => {
   const online = useNetworkOnline();
   const { type } = useAppSelector((state: any) => state.auth);
   const branchId = useAppSelector((state: any) => state.selectedBranch.branchId);
+  const canAsk = useAppSelector((state: any) => selectIsModuleAllowed(state, "reports.pulse"));
+  const [aiOpen, setAiOpen] = useState(() => {
+    try { return sessionStorage.getItem("home:aiOpen") === "1"; } catch { return false; }
+  });
+  const toggleAi = () => {
+    setAiOpen((open) => {
+      try { sessionStorage.setItem("home:aiOpen", open ? "0" : "1"); } catch { /* storage off */ }
+      return !open;
+    });
+  };
+  const showAi = canAsk && aiOpen;
 
   const years = useMemo(fyOptions, []);
   const [from, setFrom] = useState(years[0].value);
@@ -43,7 +57,8 @@ const Home: React.FC = () => {
 
   return (
     <HomeLayout>
-      <div className="p-4 space-y-3 bg-gray-100 min-h-screen font-sans">
+      <div className="flex flex-col-reverse lg:flex-row lg:items-start gap-3 p-4 bg-gray-100 min-h-screen font-sans">
+      <div className="min-w-0 flex-1 space-y-3">
         {/* Executive Summary Header Bar */}
         <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div>
@@ -71,6 +86,18 @@ const Home: React.FC = () => {
               />
             </div>
             <span className="pb-1.5 text-[11px] text-slate-500">{formatDateDMY(from)} → {formatDateDMY(to)}</span>
+            {canAsk && (
+              <button
+                type="button"
+                onClick={toggleAi}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors ${
+                  aiOpen ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <Bot size={14} />
+                AI Assistant
+              </button>
+            )}
             <div className="flex items-center gap-3 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[12px]">
               <div className="text-right">
                 <span className="text-gray-400 uppercase text-[10px] block font-semibold">Role</span>
@@ -100,7 +127,7 @@ const Home: React.FC = () => {
         {/* Section 2: Comprehensive Analytics */}
         <DashboardCharts summary={summary} loading={loading} />
 
-        {/* Section 3: What needs attention today; the assistant is a tab inside it */}
+        {/* Section 3: What needs attention today */}
         <BusinessPulse />
 
         {/* Section 4: Salesman performance */}
@@ -108,6 +135,12 @@ const Home: React.FC = () => {
 
         {/* Section 5: Multi-Module Recent Activity Tables */}
         <RecentOrders />
+      </div>
+      {showAi && (
+        <aside className="w-full lg:sticky lg:top-3 lg:w-[360px] lg:shrink-0 h-[480px] lg:h-[calc(100vh-72px)]">
+          <AiAgent scope="business" />
+        </aside>
+      )}
       </div>
     </HomeLayout>
   );

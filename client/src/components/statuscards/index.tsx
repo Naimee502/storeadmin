@@ -45,19 +45,26 @@ const StatsCards: React.FC<StatsCardsProps> = ({ summary, loading }) => {
   const po = s.purchaseOrders || {};
   const att = s.attendance || {};
 
+  // Period tiles open the report tab for the same dates, when the user may open that report.
+  const report = (module: string, path: string, tab: string, fallback: string) => {
+    if (!isAllowed(module)) return fallback;
+    if (!s.from || !s.to) return path;
+    return `${path}?${new URLSearchParams({ tab, from: s.from, to: s.to }).toString()}`;
+  };
+
   const rawStats = [
     // Financial
-    { moduleId: "salesinvoice", category: "financial", label: "Invoiced Sales", value: show(money(s.sales?.amount)), sub: `${s.sales?.count ?? 0} Invoices`, icon: <FaFileInvoiceDollar />, path: "/salesinvoice", color: "text-emerald-600", bgIcon: "bg-emerald-50", borderHover: "hover:border-emerald-400" },
-    { moduleId: "purchaseinvoice", category: "financial", label: "Purchase Bills", value: show(money(s.purchases?.amount)), sub: `${s.purchases?.count ?? 0} Bills`, icon: <FaReceipt />, path: "/purchaseinvoice", color: "text-blue-600", bgIcon: "bg-blue-50", borderHover: "hover:border-blue-400" },
-    { moduleId: "expensenote", category: "financial", label: "Expenses Total", value: show(money(s.expenses?.amount)), sub: `${s.expenses?.count ?? 0} Entries`, icon: <FaMoneyCheckAlt />, path: "/expensenote", color: "text-amber-600", bgIcon: "bg-amber-50", borderHover: "hover:border-amber-400" },
-    { moduleId: "transactions", category: "financial", label: "Net Cashflow", value: show(money(netCash)), sub: `In ${money(s.cashIn)} · Out ${money(s.cashOut)}`, icon: <FaDollarSign />, path: "/transactions", color: netCash >= 0 ? "text-emerald-600" : "text-rose-600", bgIcon: netCash >= 0 ? "bg-emerald-50" : "bg-rose-50", borderHover: netCash >= 0 ? "hover:border-emerald-400" : "hover:border-rose-400" },
-    { moduleId: "salesinvoice", category: "financial", label: "Gross Profit", value: show(money(profit)), sub: "After cost & expenses", icon: <FaChartLine />, path: "/reports/analytical", color: profit >= 0 ? "text-emerald-600" : "text-rose-600", bgIcon: profit >= 0 ? "bg-emerald-50" : "bg-rose-50", borderHover: profit >= 0 ? "hover:border-emerald-400" : "hover:border-rose-400" },
+    { moduleId: "salesinvoice", category: "financial", label: "Invoiced Sales", value: show(money(s.sales?.amount)), sub: `${s.sales?.count ?? 0} Invoices`, icon: <FaFileInvoiceDollar />, path: report("reports.sales", "/reports/sales", "Sales Invoice", "/salesinvoice"), color: "text-emerald-600", bgIcon: "bg-emerald-50", borderHover: "hover:border-emerald-400" },
+    { moduleId: "purchaseinvoice", category: "financial", label: "Purchase Bills", value: show(money(s.purchases?.amount)), sub: `${s.purchases?.count ?? 0} Bills`, icon: <FaReceipt />, path: report("reports.purchase", "/reports/purchase", "Purchase Invoice", "/purchaseinvoice"), color: "text-blue-600", bgIcon: "bg-blue-50", borderHover: "hover:border-blue-400" },
+    { moduleId: "expensenote", category: "financial", label: "Expenses Total", value: show(money(s.expenses?.amount)), sub: `${s.expenses?.count ?? 0} Entries`, icon: <FaMoneyCheckAlt />, path: report("reports.accounting", "/reports/accounting", "Expense Notes", "/expensenote"), color: "text-amber-600", bgIcon: "bg-amber-50", borderHover: "hover:border-amber-400" },
+    { moduleId: "transactions", category: "financial", label: "Net Cashflow", value: show(money(netCash)), sub: `In ${money(s.cashIn)} · Out ${money(s.cashOut)}`, icon: <FaDollarSign />, path: report("reports.accounting", "/reports/accounting", "Cash Flow Statement", "/transactions"), color: netCash >= 0 ? "text-emerald-600" : "text-rose-600", bgIcon: netCash >= 0 ? "bg-emerald-50" : "bg-rose-50", borderHover: netCash >= 0 ? "hover:border-emerald-400" : "hover:border-rose-400" },
+    { moduleId: "salesinvoice", category: "financial", label: "Gross Profit", value: show(money(profit)), sub: "Sales − cost − expenses", icon: <FaChartLine />, path: report("reports.analytical", "/reports/analytical", "Gross Profit", "/reports/analytical"), color: profit >= 0 ? "text-emerald-600" : "text-rose-600", bgIcon: profit >= 0 ? "bg-emerald-50" : "bg-rose-50", borderHover: profit >= 0 ? "hover:border-emerald-400" : "hover:border-rose-400" },
 
     // Orders & Returns
     { moduleId: "salesorder", category: "orders", label: "Pending SO", value: show(so.pendingNow ?? 0), sub: `${(so.pending ?? 0) + (so.converted ?? 0)} in period`, icon: <FaClipboardList />, path: "/salesorder", color: "text-amber-600", bgIcon: "bg-amber-50", borderHover: "hover:border-amber-400" },
     { moduleId: "purchaseorder", category: "orders", label: "Pending PO", value: show(po.pendingNow ?? 0), sub: `${(po.pending ?? 0) + (po.converted ?? 0)} in period`, icon: <FaClipboardList />, path: "/purchaseorder", color: "text-purple-600", bgIcon: "bg-purple-50", borderHover: "hover:border-purple-400" },
-    { moduleId: "salesreturn", category: "orders", label: "Sales Returns", value: show(money(s.salesReturns?.amount)), sub: `${s.salesReturns?.count ?? 0} Cr Notes`, icon: <FaUndoAlt />, path: "/salesreturn", color: "text-rose-600", bgIcon: "bg-rose-50", borderHover: "hover:border-rose-400" },
-    { moduleId: "purchasereturn", category: "orders", label: "Purchase Returns", value: show(money(s.purchaseReturns?.amount)), sub: `${s.purchaseReturns?.count ?? 0} Dr Notes`, icon: <FaUndoAlt />, path: "/purchasereturn", color: "text-cyan-600", bgIcon: "bg-cyan-50", borderHover: "hover:border-cyan-400" },
+    { moduleId: "salesreturn", category: "orders", label: "Sales Returns", value: show(money(s.salesReturns?.amount)), sub: `${s.salesReturns?.count ?? 0} Cr Notes`, icon: <FaUndoAlt />, path: report("reports.sales", "/reports/sales", "Sales Return (CN)", "/salesreturn"), color: "text-rose-600", bgIcon: "bg-rose-50", borderHover: "hover:border-rose-400" },
+    { moduleId: "purchasereturn", category: "orders", label: "Purchase Returns", value: show(money(s.purchaseReturns?.amount)), sub: `${s.purchaseReturns?.count ?? 0} Dr Notes`, icon: <FaUndoAlt />, path: report("reports.purchase", "/reports/purchase", "Purchase Return (DN)", "/purchasereturn"), color: "text-cyan-600", bgIcon: "bg-cyan-50", borderHover: "hover:border-cyan-400" },
 
     // Inventory & Stock
     { moduleId: "products", category: "inventory", label: "Total Products", value: show(s.products ?? 0), sub: "Catalog Items", icon: <FaArchive />, path: "/products", color: "text-emerald-600", bgIcon: "bg-emerald-50", borderHover: "hover:border-emerald-400" },

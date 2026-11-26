@@ -13,7 +13,7 @@ import { useProductServicesQuery } from "../../../graphql/hooks/products";
 import PrintableInvoice from "../../../components/printinvoice";
 import type { ReportFilterField } from "../../../components/reporttable";
 import ReportTable from "../../../components/reporttable";
-import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD } from "../../../utils/helper";
+import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, reportLink } from "../../../utils/helper";
 import { FaClipboardList, FaFileInvoiceDollar, FaUndoAlt } from "react-icons/fa";
 import { partyLabel } from "../../../utils/partylabel";
 
@@ -55,7 +55,8 @@ const cap = (val: any): string => {
 };
 
 const SalesReports: React.FC = () => {
-  const [activeTab, setActiveTab] = useState(reportTabs[0].id);
+  const [link] = useState(() => reportLink(reportTabs.map((t) => t.id)));
+  const [activeTab, setActiveTab] = useState(link.tab || reportTabs[0].id);
   const [filters, setFilters] = useState<{ [key: string]: any }>({});
   const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>({});
 
@@ -123,12 +124,12 @@ const SalesReports: React.FC = () => {
   const componentRef = useRef<HTMLDivElement>(null);
   const [printInvoice, setPrintInvoice] = useState<any>(null);
 
-  // Default last 30 days
+  // Linked range, else last 30 days
   useEffect(() => {
-    const to = todayYMD();
-    const from = shiftDaysYMD(-30);
-    setFilters({ fromDate: from, toDate: to });
-    setAppliedFilters({ fromDate: from, toDate: to });
+    const range = link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() };
+    setFilters(range);
+    setAppliedFilters(range);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Loader follows the active tab's query; Apollo refetches on variable changes.

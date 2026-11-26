@@ -13,7 +13,7 @@ import { GET_PAYMENTS } from "../../../graphql/queries/payments";
 import { GET_EXPENSE_NOTES } from "../../../graphql/queries/expensenote";
 import { GET_STAFF } from "../../../graphql/queries/staffaccounts";
 import { useAdminSettingsQuery } from "../../../graphql/hooks/adminsettings";
-import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, timestampOf, compareStatementRows } from "../../../utils/helper";
+import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, timestampOf, compareStatementRows, reportLink } from "../../../utils/helper";
 
 const reportTabsObj = [
     // Ledger Statement first.
@@ -29,7 +29,8 @@ const reportTabsObj = [
 ];
 
 const AccountingFinanceReports: React.FC = () => {
-    const [activeTab, setActiveTab] = useState(reportTabsObj[0].id);
+    const [link] = useState(() => reportLink(reportTabsObj.map((t) => t.id)));
+    const [activeTab, setActiveTab] = useState(link.tab || reportTabsObj[0].id);
     const [filters, setFilters] = useState<{ [key: string]: any }>({});
     const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>({});
 
@@ -81,14 +82,12 @@ const AccountingFinanceReports: React.FC = () => {
     // Flag "Discount & Commission on Payment settlement"; off shows a single Amount column.
     const dcEnabled = !!adminSettingsData?.getAdminSettings?.enablePaymentDiscountCommission;
 
-    // Default date filter = last 30 days
-
+    // Linked range, else last 30 days
     useEffect(() => {
-        const to = todayYMD();
-        const from = shiftDaysYMD(-30);
-
-        setFilters({ fromDate: from, toDate: to });
-        setAppliedFilters({ fromDate: from, toDate: to });
+        const range = link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() };
+        setFilters(range);
+        setAppliedFilters(range);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const getFilterTimestamps = () => {
@@ -500,25 +499,27 @@ const AccountingFinanceReports: React.FC = () => {
 
     const cashFlowData = useMemo(() => {
         const { fromTimestamp, toTimestamp } = getFilterTimestamps();
+        const inRange = payments.filter(p => {
+            const d = Number(p.paymentdate);
+            return (!fromTimestamp || d >= fromTimestamp) && (!toTimestamp || d <= toTimestamp);
+        });
+        const total = (keep: (p: any) => boolean) => inRange.filter(keep).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const refundOf = (p: any, model: string) => p.type === "refund" && (p.invoices || []).some((i: any) => i?.invoicemodel === model);
 
-        const cashIn = payments
-            .filter(p => p.type === "receipt")
-            .filter(p => {
-                const d = Number(p.paymentdate);
-                return (!fromTimestamp || d >= fromTimestamp) && (!toTimestamp || d <= toTimestamp);
-            })
-            .reduce((sum, p) => sum + (p.amount || 0), 0);
-
-        const cashOut = payments
-            .filter(p => p.type === "payment")
-            .filter(p => {
-                const d = Number(p.paymentdate);
-                return (!fromTimestamp || d >= fromTimestamp) && (!toTimestamp || d <= toTimestamp);
-            })
-            .reduce((sum, p) => sum + (p.amount || 0), 0);
+        // Old gold taken against a bill is booked as a receipt but is not cash.
+        const receipts = total(p => p.type === "receipt" && !(p.mode === "other" && p.reference === "Old Gold"));
+        const supplierRefunds = total(p => refundOf(p, "PurchaseReturn"));
+        const paid = total(p => p.type === "payment");
+        const customerRefunds = total(p => refundOf(p, "SalesReturn"));
+        const cashIn = receipts + supplierRefunds;
+        const cashOut = paid + customerRefunds;
 
         return [
+            { account: "Receipts", amount: receipts.toFixed(2) },
+            { account: "Refunds from suppliers", amount: supplierRefunds.toFixed(2) },
             { account: "Cash In", amount: cashIn.toFixed(2) },
+            { account: "Payments", amount: paid.toFixed(2) },
+            { account: "Refunds to customers", amount: customerRefunds.toFixed(2) },
             { account: "Cash Out", amount: cashOut.toFixed(2) },
             { account: "Net Cash Flow", amount: (cashIn - cashOut).toFixed(2) },
         ];
@@ -944,7 +945,8 @@ const AccountingFinanceReports: React.FC = () => {
                     showCsv
                     showPdf
                     exportFileName={exportFileName}
-                    showTotals
+                    /* Cash flow rows are already subtotals; a column sum would count them twice. */
+                    showTotals={activeTab !== "Cash Flow Statement"}
                     netTotal={netTotal}
                     pdfSubtitle={pdfSubtitle}
                 />
