@@ -13,8 +13,7 @@ import {
 } from "chart.js";
 import { Bar, Doughnut } from "react-chartjs-2";
 import { FaChartLine, FaChartBar, FaClipboardCheck, FaUserClock } from "react-icons/fa";
-import { Link } from "react-router";
-import { ArrowUpRight } from "lucide-react";
+import { useNavigate } from "react-router";
 import { useAppSelector } from "../../redux/hooks";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 
@@ -61,19 +60,18 @@ export const ChartCard: React.FC<{
   loading?: boolean;
   footer?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, link, subtitle, right, empty, loading, footer, children }) => (
-  <div className="rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72">
+}> = ({ title, link, subtitle, right, empty, loading, footer, children }) => {
+  const navigate = useNavigate();
+  return (
+  <div
+    onClick={link ? () => navigate(link) : undefined}
+    title={link ? "Open report" : undefined}
+    className={`rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72 ${link ? "cursor-pointer transition-colors hover:border-indigo-400" : ""}`}
+  >
     <div>
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-[12px] font-semibold text-slate-900 truncate">{title}</h3>
-        <div className="flex shrink-0 items-center gap-2">
-          {right}
-          {link && (
-            <Link to={link} title="Open report" className="inline-flex items-center gap-0.5 text-[11px] font-medium text-indigo-600 hover:text-indigo-700">
-              Report <ArrowUpRight size={12} />
-            </Link>
-          )}
-        </div>
+        {right}
       </div>
       {subtitle && <p className="text-[10.5px] text-slate-500 mb-1">{subtitle}</p>}
     </div>
@@ -88,7 +86,8 @@ export const ChartCard: React.FC<{
     </div>
     {footer}
   </div>
-);
+  );
+};
 
 export interface DashboardChartsProps {
   summary?: any;
