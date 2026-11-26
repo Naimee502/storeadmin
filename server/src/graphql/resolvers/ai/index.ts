@@ -23,6 +23,9 @@ import { AccountLedger } from "../../../models/accountledgers";
 import { ProductionEntry, WorkOrder } from "../../../models/manufacturing";
 import { Appointment, JobCard } from "../../../models/service";
 import { StockMove } from "../../../models/stockmove";
+import { SalesOrder } from "../../../models/salesorder";
+import { Payment } from "../../../models/payments";
+import { stockLookup } from "../products";
 import { leadQuery, followupQuery, stagesOf, nextLeadNumber, formatLead, LEAD_POPULATE } from "../lead";
 
 const DAY = 86400000;
@@ -355,6 +358,29 @@ async function agentTools(scope: any, business = false): Promise<AiTool[]> {
         };
       },
     },
+    {
+      name: "pending_orders",
+      description: "Sales orders not yet billed: how many, their value, and the oldest ones waiting, with party and days waiting.",
+      parameters: { type: "object", properties: { limit: { type: "integer" } } },
+      run: async (a) => {
+        const q: any = { adminid: oid(scope.adminid), status: true, cancelStatus: { $ne: "cancelled" }, isConverted: { $ne: true } };
+        if (scope.branchid) q.branchid = oid(scope.branchid);
+        const [sum, rows] = await Promise.all([
+          SalesOrder.aggregate([{ $match: q }, { $group: { _id: null, n: { $sum: 1 }, value: { $sum: "$totalamount" } } }]),
+          SalesOrder.find(q).sort({ billdate: 1 }).limit(Math.min(Number(a?.limit) || 10, 25))
+            .select("billnumber billdate totalamount partyacc").populate({ path: "partyacc", select: "name mobile city" }).lean(),
+        ]);
+        const today = ymd(new Date());
+        return {
+          pending: sum[0]?.n || 0,
+          value: money(sum[0]?.value || 0),
+          oldest: (rows as any[]).map((o) => ({
+            order: o.billnumber, date: String(o.billdate).slice(0, 10), party: o.partyacc?.name, mobile: o.partyacc?.mobile, city: o.partyacc?.city,
+            amount: money(o.totalamount), daysWaiting: Math.max(0, Math.round((Date.parse(today) - Date.parse(String(o.billdate).slice(0, 10))) / DAY)),
+          })),
+        };
+      },
+    },
   ];
 
   const paymentTools: AiTool[] = [
@@ -374,6 +400,64 @@ async function agentTools(scope: any, business = false): Promise<AiTool[]> {
           .map((p) => ({ ...p, due: money(p.due) }));
       },
     },
+    {
+      name: "collections",
+      description: "Money received and paid over the last N days: total in, total out, by mode (cash, bank, upi…) and the biggest payers.",
+      parameters: { type: "object", properties: { days: { type: "integer" } } },
+      run: async (a) => {
+        const days = Math.min(Math.max(Number(a?.days) || 30, 1), 365);
+        const q: any = { adminid: oid(scope.adminid), status: true, paymentdate: { $gte: new Date(Date.now() - days * DAY) } };
+        if (scope.branchid) q.branchid = oid(scope.branchid);
+        // Old gold taken against a bill is booked as a receipt but is not cash.
+        const cashIn = { type: "receipt", $nor: [{ mode: "other", reference: "Old Gold" }] };
+        const [byMode, out, payers] = await Promise.all([
+          Payment.aggregate([{ $match: { ...q, ...cashIn } }, { $group: { _id: "$mode", amount: { $sum: "$amount" }, n: { $sum: 1 } } }, { $sort: { amount: -1 } }]),
+          Payment.aggregate([{ $match: { ...q, type: "payment" } }, { $group: { _id: null, amount: { $sum: "$amount" } } }]),
+          Payment.aggregate([
+            { $match: { ...q, ...cashIn, partyid: { $ne: null } } },
+            { $group: { _id: "$partyid", amount: { $sum: "$amount" } } }, { $sort: { amount: -1 } }, { $limit: 5 },
+          ]),
+        ]);
+        const names = await Account.find({ _id: { $in: payers.map((p: any) => p._id) } }).select("name").lean();
+        const nameBy = new Map(names.map((x: any) => [String(x._id), x.name]));
+        const received = byMode.reduce((t: number, m: any) => t + (Number(m.amount) || 0), 0);
+        return {
+          days,
+          received: money(received),
+          paidOut: money(out[0]?.amount || 0),
+          byMode: byMode.map((m: any) => ({ mode: m._id || "other", amount: money(m.amount), receipts: m.n })),
+          topPayers: payers.map((p: any) => ({ name: nameBy.get(String(p._id)), amount: money(p.amount) })),
+        };
+      },
+    },
+    {
+      name: "payment_reminders",
+      description: "Customers to remind about money they owe: amount due, days since their last payment, mobile, and a short reminder message to send.",
+      parameters: { type: "object", properties: { limit: { type: "integer" } } },
+      run: async (a) => {
+        const parties: any[] = await Account.find({ admin: scope.adminid, status: true, type: partyTypeQuery("customer") }).select("name mobile city").limit(2000).lean();
+        if (!parties.length) return [];
+        const dues = await getPartiesTotalDue({ partyids: parties.map((p) => p._id), adminid: scope.adminid });
+        const owing = parties
+          .map((p) => ({ ...p, due: Number(dues[String(p._id)] || 0) }))
+          .filter((p) => p.due > 1)
+          .sort((x, y) => y.due - x.due)
+          .slice(0, Math.min(Number(a?.limit) || 10, 25));
+        const last: any[] = await Payment.aggregate([
+          { $match: { adminid: oid(scope.adminid), status: true, type: "receipt", partyid: { $in: owing.map((p) => p._id) } } },
+          { $group: { _id: "$partyid", at: { $max: "$paymentdate" } } },
+        ]);
+        const lastBy = new Map(last.map((l: any) => [String(l._id), l.at]));
+        return owing.map((p) => {
+          const at = lastBy.get(String(p._id));
+          return {
+            name: p.name, mobile: p.mobile, city: p.city, due: money(p.due),
+            daysSinceLastPayment: at ? Math.round((Date.now() - new Date(at).getTime()) / DAY) : null,
+            message: `Namaste ${p.name}, aapke account me ${money(p.due)} baaki hai. Kripya jaldi payment kar dijiye. Dhanyavaad.`,
+          };
+        });
+      },
+    },
   ];
 
   const stockTools: AiTool[] = [
@@ -385,6 +469,25 @@ async function agentTools(scope: any, business = false): Promise<AiTool[]> {
         const rows: any[] = await Insight.find({ adminid: scope.adminid, status: true, state: "open", kind: "stockout" })
           .sort({ value: -1 }).limit(Math.min(Number(a?.limit) || 10, 25)).select("name title reason value").lean();
         return rows.map((r) => ({ item: r.name, status: r.title, detail: r.reason, monthlySalesAtRisk: money(r.value) }));
+      },
+    },
+    {
+      name: "low_stock",
+      description: "Items below their minimum stock now, with stock in hand, the minimum and how many short.",
+      parameters: { type: "object", properties: { limit: { type: "integer" } } },
+      run: async (a) => {
+        const products: any[] = await ProductService.find({ adminid: scope.adminid, status: true, isservice: { $ne: true }, "productvariants.minimumstock": { $gt: 0 } })
+          .select("name productvariants._id productvariants.name productvariants.minimumstock").lean();
+        const stockFor = await stockLookup(products, oid(scope.adminid), scope.branchid ? oid(scope.branchid) : undefined);
+        const rows: any[] = [];
+        for (const p of products) {
+          for (const v of p.productvariants || []) {
+            const min = Number(v.minimumstock) || 0;
+            const have = Number(stockFor(p._id, v._id).currentstock) || 0;
+            if (min > 0 && have < min) rows.push({ item: v.name && v.name !== p.name ? `${p.name} - ${v.name}` : p.name, inStock: have, minimum: min, short: min - have });
+          }
+        }
+        return rows.sort((x, y) => y.short - x.short).slice(0, Math.min(Number(a?.limit) || 15, 40));
       },
     },
   ];
