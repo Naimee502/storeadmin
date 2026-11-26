@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@apollo/client";
 import {
   FaFileInvoiceDollar,
   FaClipboardList,
@@ -11,655 +12,370 @@ import DataTable from "../datatable";
 import { useAppSelector } from "../../redux/hooks";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 import { formatDateDMY } from "../../utils/helper";
-import { paymentPartyLabel } from "../../utils/partylabel";
-import { partyLabel } from "../../utils/partylabel";
+import { paymentPartyLabel, partyLabel } from "../../utils/partylabel";
+import { useServerTable, useServerPaging } from "../../hooks/useservertable";
+import { useSalesInvoicesPageQuery } from "../../graphql/hooks/salesinvoice";
+import { usePurchaseInvoicesPageQuery } from "../../graphql/hooks/purchaseinvoice";
+import { useSalesOrdersPageQuery } from "../../graphql/hooks/salesorder";
+import { usePurchaseOrdersPageQuery } from "../../graphql/hooks/purchaseorder";
+import { useSalesReturnsPageQuery } from "../../graphql/hooks/salesreturn";
+import { usePurchaseReturnsPageQuery } from "../../graphql/hooks/purchasereturn";
+import { useTransferStocksPageQuery, useTransferStockBranchesQuery } from "../../graphql/hooks/transferstock";
+import { useExpenseNotesPageQuery } from "../../graphql/hooks/expensenote";
+import { usePaymentsPageQuery } from "../../graphql/hooks/payments";
+import { useAccountsLiteQuery } from "../../graphql/hooks/accounts";
+import { GET_TRANSFER_STOCK_PRODUCTS } from "../../graphql/queries/transferstock";
+import { GET_LEAVE_REQUESTS } from "../../graphql/queries/attendance";
 
-interface RecentOrdersProps {
-  salesInvoiceData?: any;
-  customerData?: any;
-  purchaseInvoiceData?: any;
-  salesOrders?: any[];
-  purchaseOrders?: any[];
-  salesReturns?: any[];
-  purchaseReturns?: any[];
-  transferStockData?: any;
-  expenseNotes?: any[];
-  payments?: any[];
-  leaveRequests?: any[];
-  branchesData?: any;
-  productData?: any;
-}
+type TabProps = { onTotal: (n: number) => void };
 
-const RecentOrders: React.FC<RecentOrdersProps> = ({
-  salesInvoiceData,
-  customerData,
-  purchaseInvoiceData,
-  salesOrders = [],
-  purchaseOrders = [],
-  salesReturns = [],
-  purchaseReturns = [],
-  transferStockData,
-  expenseNotes = [],
-  payments = [],
-  leaveRequests = [],
-  branchesData,
-  productData,
+const READ_ONLY = {
+  showAdd: false,
+  showDeleted: false,
+  showImport: false,
+  showExport: false,
+  showPrint: false,
+  showView: false,
+  showEdit: false,
+  showDelete: false,
+  showActionsColumn: false,
+  defaultEntriesPerPage: 5,
+  entriesOptions: [5, 10, 25, 50],
+};
+
+const CATEGORY_LABEL: Record<string, string> = { general: "General", tada: "TA/DA", salary: "Salary", other: "Other" };
+
+const capitalizeFirst = (text?: string | null) =>
+  text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : "-";
+const money = (n: any) => `₹${Number(n ?? 0).toFixed(2)}`;
+const qtyOf = (lines?: any[]) => (lines || []).reduce((s: number, p: any) => s + (p.qty || 0), 0);
+const dateOfTs = (v: any) => {
+  if (!v) return "-";
+  const dt = new Date(Number(v));
+  return isNaN(dt.getTime()) ? "-" : formatDateDMY(dt);
+};
+
+const stackedCell = (items: any[], render: (item: any) => any) => (
+  <div className="flex flex-col gap-0">
+    {(items || []).map((it, i) => (
+      <div key={i} className="py-0.5 border-b border-gray-50 last:border-0 border-dashed">
+        {render(it)}
+      </div>
+    ))}
+  </div>
+);
+
+/** Latest rows of one module, paged on the server; the dashboard keeps no column filters of its own. */
+const usePagedTab = (key: string) => useServerTable(`dashboard:${key}`, [], 5);
+
+const Paged: React.FC<TabProps & { title: string; columns: any[]; rows: any[]; table: ReturnType<typeof usePagedTab>; total: number; loading: boolean }> = ({
+  title, columns, rows, table, total, loading, onTotal,
 }) => {
-  const [activeTab, setActiveTab] = useState<string>("salesinvoices");
+  const serverPaging = useServerPaging(table, total, loading);
+  useEffect(() => onTotal(total), [total]);
+  return <DataTable title={title} columns={columns} data={rows} serverPaging={serverPaging} {...READ_ONLY} />;
+};
 
-  const fullState = useAppSelector((state: any) => state);
-  const isAllowed = (moduleId: string) => selectIsModuleAllowed(fullState, moduleId);
+const billColumns = (dateLabel: string, noLabel: string) => [
+  { label: "Seq Number", key: "seqNo" },
+  { label: "Payment Type", key: "paymenttype" },
+  { label: "Party A/c", key: "partyacc" },
+  { label: "Total Items", key: "totalitem" },
+  { label: "Total Qty", key: "totalqty" },
+  { label: dateLabel, key: "billdate" },
+  { label: noLabel, key: "billtype_billnumber" },
+  { label: "Total Amount", key: "totalamountFormatted" },
+  { label: "Created By", key: "createdby_name" },
+  { label: "Status", key: "status" },
+];
 
-  const salesInvoices = Array.isArray(salesInvoiceData?.getSalesInvoices) ? salesInvoiceData.getSalesInvoices : [];
-  const purchaseInvoices = Array.isArray(purchaseInvoiceData?.getPurchaseInvoices) ? purchaseInvoiceData.getPurchaseInvoices : [];
-  const transferStocks = Array.isArray(transferStockData?.getTransferStocks) ? transferStockData.getTransferStocks : [];
-  const branches = Array.isArray(branchesData?.getBranches) ? branchesData.getBranches : [];
-  const allProducts = Array.isArray(productData?.getProductServices) ? productData.getProductServices : [];
-  // Party accounts, for the mobile shown in the Payments tab.
-  const accounts = Array.isArray(customerData?.getAccounts) ? customerData.getAccounts : [];
+const billRow = (item: any, idx: number, prefix: string) => ({
+  ...item,
+  seqNo: idx + 1,
+  partyacc: partyLabel(item.partyacc) || "N/A",
+  totalitem: (item.productservice || []).length,
+  totalqty: qtyOf(item.productservice),
+  billdate: item.billdate ? formatDateDMY(item.billdate) : "-",
+  billtype_billnumber: `${prefix}-${item.billnumber}`,
+  paymenttype: capitalizeFirst(item.paymenttype || "Cash"),
+  totalamountFormatted: money(item.totalamount),
+  createdby_name: item.createdby_name || "N/A",
+  status: item.cancelStatus === "cancelled" ? "Cancelled" : item.status ? "Active" : "Inactive",
+});
 
-  // Resolve branch/product/unit names, as in the Transfer Stock list.
+const SalesInvoicesTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("salesinvoices");
+  const { items, total, loading } = useSalesInvoicesPageQuery(table.variables);
+  const rows = items.map((it: any, i: number) => billRow(it, table.offset + i, "INV"));
+  return <Paged title="Sales Invoices" columns={billColumns("Billing Date", "Billing No")} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const PurchaseInvoicesTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("purchaseinvoices");
+  const { items, total, loading } = usePurchaseInvoicesPageQuery(table.variables);
+  const rows = items.map((it: any, i: number) => billRow(it, table.offset + i, "INV"));
+  return <Paged title="Purchase Invoices" columns={billColumns("Billing Date", "Billing No")} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const SalesOrdersTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("salesorders");
+  const { items, total, loading } = useSalesOrdersPageQuery(table.variables);
+  const rows = items.map((it: any, i: number) => billRow(it, table.offset + i, "SO"));
+  return <Paged title="Sales Orders" columns={billColumns("Order Date", "Order No")} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const PurchaseOrdersTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("purchaseorders");
+  const { items, total, loading } = usePurchaseOrdersPageQuery(table.variables);
+  const rows = items.map((it: any, i: number) => billRow(it, table.offset + i, "PO"));
+  return <Paged title="Purchase Orders" columns={billColumns("Order Date", "Order No")} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const returnColumns = (noLabel: string, noKey: string, partyLabelText: string) => [
+  { label: "Seq", key: "seqNo" },
+  { label: noLabel, key: noKey },
+  { label: "Against", key: "sourceBillNumber" },
+  { label: "Date", key: "returndate" },
+  { label: partyLabelText, key: "partyacc" },
+  { label: "Items", key: "totalitem" },
+  { label: "Total Qty", key: "totalqty" },
+  { label: "Amount", key: "totalamountFormatted" },
+  { label: "Refund", key: "refundLabel" },
+  { label: "Created By", key: "createdby_name" },
+  { label: "Status", key: "statusLabel" },
+];
+
+const returnRow = (r: any, idx: number, noKey: string) => ({
+  ...r,
+  seqNo: idx + 1,
+  [noKey]: `${r.billnumber}`,
+  sourceBillNumber: r.sourceBillNumber || "N/A",
+  returndate: formatDateDMY(r.returndate || r.createdAt) || "-",
+  partyacc: partyLabel(r.partyacc) || "N/A",
+  totalitem: r.productservice?.length || 0,
+  totalqty: qtyOf(r.productservice),
+  totalamountFormatted: money(r.totalamount),
+  refundLabel: capitalizeFirst(r.refundMode),
+  createdby_name: r.createdby_name || "N/A",
+  statusLabel: r.status ? "Active" : "Inactive",
+});
+
+const SalesReturnsTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("salesreturns");
+  const { items, total, loading } = useSalesReturnsPageQuery(table.variables);
+  const rows = items.map((r: any, i: number) => returnRow(r, table.offset + i, "cnNo"));
+  return <Paged title="Sales Returns" columns={returnColumns("CN No", "cnNo", "Customer")} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const PurchaseReturnsTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("purchasereturns");
+  const { items, total, loading } = usePurchaseReturnsPageQuery(table.variables);
+  const rows = items.map((r: any, i: number) => returnRow(r, table.offset + i, "dnNo"));
+  return <Paged title="Purchase Returns" columns={returnColumns("DN No", "dnNo", "Vendor")} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const TransfersTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("transfers");
+  const { items, total, loading } = useTransferStocksPageQuery(table.variables);
+  const { data: branchesData } = useTransferStockBranchesQuery();
+  const adminid = useAppSelector((state: any) => {
+    const { type, admin, branch, staff } = state.auth;
+    return type === "admin" ? admin?.id : type === "branch" ? branch?.admin?.id : staff?.admin?.id;
+  });
+  // Names only for the products on this page, not the whole catalogue.
+  const ids = useMemo(
+    () => Array.from(new Set(items.flatMap((t: any) => (t.items || []).map((it: any) => it.productid)).filter(Boolean))),
+    [items]
+  );
+  const { data: productData } = useQuery(GET_TRANSFER_STOCK_PRODUCTS, {
+    variables: { filter: { adminid, ids, status: true } },
+    skip: !adminid || !ids.length,
+  });
+  const branches = branchesData?.getBranches || [];
+  const products = productData?.getProductServices || [];
+
+  const variantOf = (item: any) => {
+    const product = products.find((p: any) => p.id === item.productid);
+    return { product, variant: (product?.productvariants || []).find((v: any) => v.id === item.variantid) };
+  };
   const productNameOf = (item: any) => {
-    const product = allProducts.find((p: any) => p.id === item.productid);
+    const { product, variant } = variantOf(item);
     if (!product) return "-";
-    const variant = (product.productvariants || []).find((v: any) => v.id === item.variantid);
     return variant?.name ? `${product.name} - ${variant.name}` : product.name;
   };
-
   const unitNameOf = (item: any) => {
-    const product = allProducts.find((p: any) => p.id === item.productid);
-    const variant = (product?.productvariants || []).find((v: any) => v.id === item.variantid);
+    const { variant } = variantOf(item);
     if (!variant) return "";
     const uc = (variant.unitconversions || []).find(
       (u: any) => (typeof u.unitid === "object" ? u.unitid?.id : u.unitid) === item.transferunitid
     );
     if (uc) return typeof uc.unitid === "object" ? uc.unitid?.unitname || "" : "";
-    if (variant.baseunitid) {
-      const baseId = typeof variant.baseunitid === "object" ? variant.baseunitid.id : variant.baseunitid;
-      if (baseId === item.transferunitid) {
-        return typeof variant.baseunitid === "object" ? variant.baseunitid.unitname || "" : "";
-      }
+    const base = variant.baseunitid;
+    if (base && (typeof base === "object" ? base.id : base) === item.transferunitid) {
+      return typeof base === "object" ? base.unitname || "" : "";
     }
     return "";
   };
 
-  const stackedCell = (items: any[], render: (item: any) => any) => (
-    <div className="flex flex-col gap-0">
-      {(items || []).map((it, i) => (
-        <div key={i} className="py-0.5 border-b border-gray-50 last:border-0 border-dashed">
-          {render(it)}
-        </div>
-      ))}
-    </div>
-  );
-
-  const rawTabs = [
-    { id: "salesorders", moduleId: "salesorder", label: "Sales Orders", count: salesOrders.length, icon: <FaClipboardList className="text-emerald-600" /> },
-    { id: "salesinvoices", moduleId: "salesinvoice", label: "Sales Invoices", count: salesInvoices.length, icon: <FaFileInvoiceDollar className="text-blue-600" /> },
-    { id: "salesreturns", moduleId: "salesreturn", label: "Sales Returns", count: salesReturns.length, icon: <FaUndoAlt className="text-rose-600" /> },
-    { id: "purchaseorders", moduleId: "purchaseorder", label: "Purchase Orders", count: purchaseOrders.length, icon: <FaClipboardList className="text-amber-600" /> },
-    { id: "purchaseinvoices", moduleId: "purchaseinvoice", label: "Purchase Invoices", count: purchaseInvoices.length, icon: <FaFileInvoiceDollar className="text-cyan-700" /> },
-    { id: "purchasereturns", moduleId: "purchasereturn", label: "Purchase Returns", count: purchaseReturns.length, icon: <FaUndoAlt className="text-indigo-600" /> },
-    { id: "transfers", moduleId: "transferstock", label: "Transfer Stock", count: transferStocks.length, icon: <FaExchangeAlt className="text-teal-600" /> },
-    { id: "expenses", moduleId: "expensenote", label: "Expense Notes", count: expenseNotes.length, icon: <FaMoneyCheckAlt className="text-purple-600" /> },
-    { id: "payments", moduleId: "payments", label: "Payments", count: payments.length, icon: <FaMoneyCheckAlt className="text-cyan-600" /> },
-    { id: "leaves", moduleId: "attendance", label: "Attendance & Leave", count: leaveRequests.length, icon: <FaCalendarCheck className="text-orange-600" /> },
+  const columns = [
+    { label: "Voucher #", key: "vouchernumber" },
+    { label: "From Branch", key: "frombranchname" },
+    { label: "To Branch", key: "tobranchname" },
+    { label: "Product", key: "productCell" },
+    { label: "Qty", key: "qtyCell" },
+    { label: "Purchase Rate", key: "rateCell" },
+    { label: "Total Value", key: "totalamountFormatted" },
+    { label: "Date", key: "transferdate" },
+    { label: "Created By", key: "createdby_name" },
+    { label: "Status", key: "statusLabel" },
   ];
+  const rows = items.map((stock: any, i: number) => {
+    const lines = stock.items || [];
+    return {
+      ...stock,
+      seqNo: table.offset + i + 1,
+      frombranchname: branches.find((b: any) => b.id === stock.frombranchid)?.branchname || stock.frombranchid || "-",
+      tobranchname: branches.find((b: any) => b.id === stock.tobranchid)?.branchname || stock.tobranchid || "-",
+      productCell: stackedCell(lines, (it) => productNameOf(it)),
+      qtyCell: stackedCell(lines, (it) => `${it.transferqty} ${unitNameOf(it)}`.trim()),
+      rateCell: stackedCell(lines, (it) => money(it.rate)),
+      transferdate: formatDateDMY(stock.transferdate || stock.createdAt),
+      totalamountFormatted: money(stock.totalamount),
+      createdby_name: stock.createdby_name || "N/A",
+      statusLabel: stock.status ? "Active" : "Inactive",
+    };
+  });
+  return <Paged title="Stock Transfers" columns={columns} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
 
-  const tabs = rawTabs.filter((t) => isAllowed(t.moduleId));
+const ExpensesTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("expenses");
+  const { items, total, loading } = useExpenseNotesPageQuery(table.variables);
+  const columns = [
+    { label: "Seq", key: "seqNo" },
+    { label: "Expense No", key: "expensenumber" },
+    { label: "Date", key: "expensedate" },
+    { label: "Category", key: "categoryLabel" },
+    { label: "Staff", key: "staffLabel" },
+    { label: "Ledger", key: "ledgername" },
+    { label: "Payment Type", key: "paymenttype" },
+    { label: "Narration", key: "narration" },
+    { label: "Total Amount", key: "totalamountFormatted" },
+    { label: "Created By", key: "createdby_name" },
+    { label: "Status", key: "status" },
+  ];
+  const rows = items.map((exp: any, i: number) => ({
+    ...exp,
+    seqNo: table.offset + i + 1,
+    expensenumber: exp.expensenumber || "-",
+    expensedate: dateOfTs(exp.expensedate),
+    categoryLabel: CATEGORY_LABEL[exp.category || "general"] || "General",
+    staffLabel: exp.staffid ? `${exp.staffid.name}${exp.staffid.staffcode ? ` (${exp.staffid.staffcode})` : ""}` : "-",
+    ledgername: exp.ledgerid?.ledgername || "-",
+    paymenttype: capitalizeFirst(exp.paymenttype),
+    narration: exp.narration || "-",
+    totalamountFormatted: money(exp.totalamount),
+    createdby_name: exp.createdby_name || "N/A",
+    status: exp.status ? "Active" : "Inactive",
+  }));
+  return <Paged title="Expense Notes" columns={columns} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const PaymentsTab: React.FC<TabProps> = ({ onTotal }) => {
+  const table = usePagedTab("payments");
+  const { items, total, loading } = usePaymentsPageQuery(table.variables);
+  // Payments keep only the party name; mobile and city come from accounts, as on the Payments list.
+  const { data: accountsData } = useAccountsLiteQuery();
+  const columns = [
+    { label: "Seq", key: "seqNo" },
+    { label: "Code", key: "paymentcode" },
+    { label: "Type", key: "type" },
+    { label: "Party / Ledger", key: "partyDisplay" },
+    { label: "Mode", key: "mode" },
+    { label: "Date", key: "paymentdate" },
+    { label: "Ledger", key: "ledgername" },
+    { label: "Amount", key: "amountFormatted" },
+    { label: "Unallocated", key: "unallocatedDisplay" },
+    { label: "Settlement", key: "settlementDisplay" },
+    { label: "Created By", key: "createdby_name" },
+    { label: "Status", key: "status" },
+  ];
+  const rows = items.map((pay: any, i: number) => ({
+    ...pay,
+    seqNo: table.offset + i + 1,
+    paymentcode: pay.paymentcode || "-",
+    paymentdate: dateOfTs(pay.paymentdate),
+    type: capitalizeFirst(pay.type),
+    partyDisplay: paymentPartyLabel(pay, accountsData?.getAccounts),
+    mode: capitalizeFirst(pay.mode),
+    ledgername: pay.ledgerid?.ledgername || "-",
+    amountFormatted: money(pay.amount),
+    unallocatedDisplay: Number(pay.unallocatedamount) > 0 ? Number(pay.unallocatedamount).toFixed(2) : "-",
+    settlementDisplay:
+      pay.allocationmode === "auto_fifo" || pay.allocationmode === "on_account" ? "Direct / On Account" : "Invoice-wise",
+    createdby_name: pay.createdby_name || "N/A",
+    status: pay.status ? "Active" : "Inactive",
+  }));
+  return <Paged title="Payments" columns={columns} rows={rows} table={table} total={total} loading={loading} onTotal={onTotal} />;
+};
+
+const LeavesTab: React.FC<TabProps> = ({ onTotal }) => {
+  const { type, admin, branch, staff } = useAppSelector((state: any) => state.auth);
+  const branchId = useAppSelector((state: any) => state.selectedBranch.branchId);
+  const adminid = type === "admin" ? admin?.id : type === "branch" ? branch?.admin?.id : type === "staff" ? staff?.admin?.id : undefined;
+  const branchid = type === "admin" ? branchId : type === "branch" ? branch?.id : type === "staff" ? staff?.branchid?.id : undefined;
+  const { data } = useQuery(GET_LEAVE_REQUESTS, { variables: { filter: { adminid, branchid } }, skip: !adminid });
+  const list = Array.isArray(data?.getLeaveRequests) ? data.getLeaveRequests : [];
+  useEffect(() => onTotal(list.length), [list.length]);
+  const columns = [
+    { label: "Seq", key: "seqNo" },
+    { label: "Staff", key: "staffName" },
+    { label: "Type", key: "typeName" },
+    { label: "Dates", key: "range" },
+    { label: "Days", key: "totalDays" },
+    { label: "Status", key: "status" },
+    { label: "Reason", key: "reason" },
+  ];
+  // Server already returns these newest first.
+  const rows = list.map((r: any, idx: number) => ({
+    ...r,
+    seqNo: idx + 1,
+    staffName: capitalizeFirst(r.staffid?.name),
+    typeName: capitalizeFirst(r.leavetypeid?.name),
+    range: `${formatDateDMY(r.fromDate || r.fromdate)} → ${formatDateDMY(r.toDate || r.todate)}`,
+    totalDays: `${r.totalDays ?? r.totaldays ?? 1} Days`,
+    status: capitalizeFirst(r.status),
+    reason: capitalizeFirst(r.reason),
+  }));
+  return <DataTable title="Attendance & Leave" columns={columns} data={rows} {...READ_ONLY} />;
+};
+
+const TABS = [
+  { id: "salesorders", moduleId: "salesorder", label: "Sales Orders", icon: <FaClipboardList className="text-emerald-600" />, View: SalesOrdersTab },
+  { id: "salesinvoices", moduleId: "salesinvoice", label: "Sales Invoices", icon: <FaFileInvoiceDollar className="text-blue-600" />, View: SalesInvoicesTab },
+  { id: "salesreturns", moduleId: "salesreturn", label: "Sales Returns", icon: <FaUndoAlt className="text-rose-600" />, View: SalesReturnsTab },
+  { id: "purchaseorders", moduleId: "purchaseorder", label: "Purchase Orders", icon: <FaClipboardList className="text-amber-600" />, View: PurchaseOrdersTab },
+  { id: "purchaseinvoices", moduleId: "purchaseinvoice", label: "Purchase Invoices", icon: <FaFileInvoiceDollar className="text-cyan-700" />, View: PurchaseInvoicesTab },
+  { id: "purchasereturns", moduleId: "purchasereturn", label: "Purchase Returns", icon: <FaUndoAlt className="text-indigo-600" />, View: PurchaseReturnsTab },
+  { id: "transfers", moduleId: "transferstock", label: "Transfer Stock", icon: <FaExchangeAlt className="text-teal-600" />, View: TransfersTab },
+  { id: "expenses", moduleId: "expensenote", label: "Expense Notes", icon: <FaMoneyCheckAlt className="text-purple-600" />, View: ExpensesTab },
+  { id: "payments", moduleId: "payments", label: "Payments", icon: <FaMoneyCheckAlt className="text-cyan-600" />, View: PaymentsTab },
+  { id: "leaves", moduleId: "attendance", label: "Attendance & Leave", icon: <FaCalendarCheck className="text-orange-600" />, View: LeavesTab },
+];
+
+const RecentOrders: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<string>("salesinvoices");
+  const [total, setTotal] = useState<number | null>(null);
+
+  const fullState = useAppSelector((state: any) => state);
+  const tabs = TABS.filter((t) => selectIsModuleAllowed(fullState, t.moduleId));
 
   useEffect(() => {
-    if (tabs.length > 0 && !tabs.some((t) => t.id === activeTab)) {
-      setActiveTab(tabs[0].id);
-    }
+    if (tabs.length > 0 && !tabs.some((t) => t.id === activeTab)) setActiveTab(tabs[0].id);
   }, [fullState, activeTab]);
 
   if (tabs.length === 0) return null;
-
-  const capitalizeFirst = (text?: string | null) =>
-    text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : "-";
-
-  const CATEGORY_LABEL: Record<string, string> = {
-    general: "General",
-    tada: "TA/DA",
-    salary: "Salary",
-    other: "Other",
-  };
-
-  const renderTableContent = () => {
-    switch (activeTab) {
-      case "salesinvoices": {
-        const columns = [
-          { label: "Seq Number", key: "seqNo" },
-          { label: "Payment Type", key: "paymenttype" },
-          { label: "Party A/c", key: "partyacc" },
-          { label: "Total Items", key: "totalitem" },
-          { label: "Total Qty", key: "totalqty" },
-          { label: "Billing Date", key: "billdate" },
-          { label: "Billing No", key: "billtype_billnumber" },
-          { label: "Total Amount", key: "totalamountFormatted" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "status" },
-        ];
-        const data = salesInvoices.slice().reverse().map((item: any, idx: number) => {
-          const totalqty = (item.productservice || []).reduce(
-            (sum: number, p: any) => sum + (p.qty || 0),
-            0
-          );
-          return {
-            ...item,
-            seqNo: idx + 1,
-            partyacc: partyLabel(item.partyacc) || "N/A",
-            totalitem: (item.productservice || []).length,
-            totalqty,
-            billdate: item.billdate ? formatDateDMY(item.billdate) : "-",
-            billtype_billnumber: `INV-${item.billnumber}`,
-            paymenttype: capitalizeFirst(item.paymenttype || "Cash"),
-            totalamountFormatted: `₹${Number(item.totalamount ?? 0).toFixed(2)}`,
-            createdby_name: item.createdby_name || "N/A",
-            status: item.status ? "Active" : "Inactive",
-          };
-        });
-        return (
-          <DataTable
-            title="Sales Invoices"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "purchaseinvoices": {
-        const columns = [
-          { label: "Seq Number", key: "seqNo" },
-          { label: "Payment Type", key: "paymenttype" },
-          { label: "Party A/c", key: "partyacc" },
-          { label: "Total Items", key: "totalitem" },
-          { label: "Total Qty", key: "totalqty" },
-          { label: "Billing Date", key: "billdate" },
-          { label: "Billing No", key: "billtype_billnumber" },
-          { label: "Total Amount", key: "totalamountFormatted" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "status" },
-        ];
-        // No server sort, so reverse for newest first.
-        const data = purchaseInvoices.slice().reverse().map((item: any, idx: number) => {
-          const totalqty = (item.productservice || []).reduce(
-            (sum: number, p: any) => sum + (p.qty || 0),
-            0
-          );
-          return {
-            ...item,
-            seqNo: idx + 1,
-            partyacc: partyLabel(item.partyacc) || "N/A",
-            totalitem: (item.productservice || []).length,
-            totalqty,
-            billdate: item.billdate ? formatDateDMY(item.billdate) : "-",
-            billtype_billnumber: `INV-${item.billnumber}`,
-            paymenttype: capitalizeFirst(item.paymenttype || "Cash"),
-            totalamountFormatted: `₹${Number(item.totalamount ?? 0).toFixed(2)}`,
-            createdby_name: item.createdby_name || "N/A",
-            status: item.status ? "Active" : "Inactive",
-          };
-        });
-        return (
-          <DataTable
-            title="Purchase Invoices"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "salesorders": {
-        const columns = [
-          { label: "Seq Number", key: "seqNo" },
-          { label: "Payment Type", key: "paymenttype" },
-          { label: "Party A/c", key: "partyacc" },
-          { label: "Total Items", key: "totalitem" },
-          { label: "Total Qty", key: "totalqty" },
-          { label: "Order Date", key: "billdate" },
-          { label: "Order No", key: "billtype_billnumber" },
-          { label: "Total Amount", key: "totalamountFormatted" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "status" },
-        ];
-        const data = salesOrders.slice().reverse().map((item: any, idx: number) => {
-          const totalqty = (item.productservice || []).reduce(
-            (sum: number, p: any) => sum + (p.qty || 0),
-            0
-          );
-          return {
-            ...item,
-            seqNo: idx + 1,
-            partyacc: partyLabel(item.partyacc) || "N/A",
-            totalitem: (item.productservice || []).length,
-            totalqty,
-            billdate: item.billdate ? formatDateDMY(item.billdate) : "-",
-            billtype_billnumber: `SO-${item.billnumber}`,
-            paymenttype: capitalizeFirst(item.paymenttype || "Cash"),
-            totalamountFormatted: `₹${Number(item.totalamount ?? 0).toFixed(2)}`,
-            createdby_name: item.createdby_name || "N/A",
-            status: item.cancelStatus === "cancelled" ? "Cancelled" : (item.status ? "Active" : "Inactive"),
-          };
-        });
-        return (
-          <DataTable
-            title="Sales Orders"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "purchaseorders": {
-        const columns = [
-          { label: "Seq Number", key: "seqNo" },
-          { label: "Payment Type", key: "paymenttype" },
-          { label: "Party A/c", key: "partyacc" },
-          { label: "Total Items", key: "totalitem" },
-          { label: "Total Qty", key: "totalqty" },
-          { label: "Order Date", key: "billdate" },
-          { label: "Order No", key: "billtype_billnumber" },
-          { label: "Total Amount", key: "totalamountFormatted" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "status" },
-        ];
-        const data = purchaseOrders.slice().reverse().map((item: any, idx: number) => {
-          const totalqty = (item.productservice || []).reduce(
-            (sum: number, p: any) => sum + (p.qty || 0),
-            0
-          );
-          return {
-            ...item,
-            seqNo: idx + 1,
-            partyacc: partyLabel(item.partyacc) || "N/A",
-            totalitem: (item.productservice || []).length,
-            totalqty,
-            billdate: item.billdate ? formatDateDMY(item.billdate) : "-",
-            billtype_billnumber: `PO-${item.billnumber}`,
-            paymenttype: capitalizeFirst(item.paymenttype || "Cash"),
-            totalamountFormatted: `₹${Number(item.totalamount ?? 0).toFixed(2)}`,
-            createdby_name: item.createdby_name || "N/A",
-            status: item.cancelStatus === "cancelled" ? "Cancelled" : (item.status ? "Active" : "Inactive"),
-          };
-        });
-        return (
-          <DataTable
-            title="Purchase Orders"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "salesreturns": {
-        const columns = [
-          { label: "Seq", key: "seqNo" },
-          { label: "CN No", key: "cnNo" },
-          { label: "Against", key: "sourceBillNumber" },
-          { label: "Date", key: "returndate" },
-          { label: "Customer", key: "partyacc" },
-          { label: "Items", key: "totalitem" },
-          { label: "Total Qty", key: "totalqty" },
-          { label: "Amount", key: "totalamountFormatted" },
-          { label: "Refund", key: "refundLabel" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "statusLabel" },
-        ];
-        const data = salesReturns.slice().reverse().map((r: any, idx: number) => ({
-          ...r,
-          seqNo: idx + 1,
-          cnNo: `${r.billnumber}`,
-          sourceBillNumber: r.sourceBillNumber || "N/A",
-          returndate: formatDateDMY(r.returndate || r.createdAt) || "-",
-          partyacc: partyLabel(r.partyacc) || "N/A",
-          totalitem: r.productservice?.length || 0,
-          totalqty: r.productservice?.reduce((s: number, p: any) => s + (p.qty || 0), 0) || 0,
-          totalamountFormatted: `₹${Number(r.totalamount ?? 0).toFixed(2)}`,
-          refundLabel: capitalizeFirst(r.refundMode),
-          createdby_name: r.createdby_name || "N/A",
-          statusLabel: r.status ? "Active" : "Inactive",
-        }));
-        return (
-          <DataTable
-            title="Sales Returns"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "purchasereturns": {
-        const columns = [
-          { label: "Seq", key: "seqNo" },
-          { label: "DN No", key: "dnNo" },
-          { label: "Against", key: "sourceBillNumber" },
-          { label: "Date", key: "returndate" },
-          { label: "Vendor", key: "partyacc" },
-          { label: "Items", key: "totalitem" },
-          { label: "Total Qty", key: "totalqty" },
-          { label: "Amount", key: "totalamountFormatted" },
-          { label: "Refund", key: "refundLabel" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "statusLabel" },
-        ];
-        const data = purchaseReturns.slice().reverse().map((r: any, idx: number) => ({
-          ...r,
-          seqNo: idx + 1,
-          dnNo: `${r.billnumber}`,
-          sourceBillNumber: r.sourceBillNumber || "N/A",
-          returndate: formatDateDMY(r.returndate || r.createdAt) || "-",
-          partyacc: partyLabel(r.partyacc) || "N/A",
-          totalitem: r.productservice?.length || 0,
-          totalqty: r.productservice?.reduce((s: number, p: any) => s + (p.qty || 0), 0) || 0,
-          totalamountFormatted: `₹${Number(r.totalamount ?? 0).toFixed(2)}`,
-          refundLabel: capitalizeFirst(r.refundMode),
-          createdby_name: r.createdby_name || "N/A",
-          statusLabel: r.status ? "Active" : "Inactive",
-        }));
-        return (
-          <DataTable
-            title="Purchase Returns"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "transfers": {
-        const columns = [
-          { label: "Voucher #", key: "vouchernumber" },
-          { label: "From Branch", key: "frombranchname" },
-          { label: "To Branch", key: "tobranchname" },
-          { label: "Product", key: "productCell" },
-          { label: "Qty", key: "qtyCell" },
-          { label: "Purchase Rate", key: "rateCell" },
-          { label: "Total Value", key: "totalamountFormatted" },
-          { label: "Date", key: "transferdate" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "statusLabel" },
-        ];
-        // Already newest-first from the server.
-        const data = transferStocks.map((stock: any, idx: number) => {
-          const fromBranch = branches.find((b: any) => b.id === stock.frombranchid);
-          const toBranch = branches.find((b: any) => b.id === stock.tobranchid);
-          const items = stock.items || [];
-          return {
-            ...stock,
-            seqNo: idx + 1,
-            frombranchname: fromBranch?.branchname || stock.frombranchid || "-",
-            tobranchname: toBranch?.branchname || stock.tobranchid || "-",
-            productCell: stackedCell(items, (it) => productNameOf(it)),
-            qtyCell: stackedCell(items, (it) => `${it.transferqty} ${unitNameOf(it)}`.trim()),
-            rateCell: stackedCell(items, (it) => `₹${Number(it.rate || 0).toFixed(2)}`),
-            transferdate: formatDateDMY(stock.transferdate || stock.createdAt),
-            totalamountFormatted: `₹${Number(stock.totalamount ?? 0).toFixed(2)}`,
-            createdby_name: stock.createdby_name || "N/A",
-            statusLabel: stock.status ? "Active" : "Inactive",
-          };
-        });
-        return (
-          <DataTable
-            title="Stock Transfers"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "expenses": {
-        const columns = [
-          { label: "Seq", key: "seqNo" },
-          { label: "Expense No", key: "expensenumber" },
-          { label: "Date", key: "expensedate" },
-          { label: "Category", key: "categoryLabel" },
-          { label: "Staff", key: "staffLabel" },
-          { label: "Ledger", key: "ledgername" },
-          { label: "Payment Type", key: "paymenttype" },
-          { label: "Narration", key: "narration" },
-          { label: "Total Amount", key: "totalamountFormatted" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "status" },
-        ];
-        // Already newest-first from the server.
-        const data = expenseNotes.map((exp: any, idx: number) => {
-          let formattedDate = "-";
-          if (exp.expensedate) {
-            const timestamp = Number(exp.expensedate);
-            const dt = new Date(timestamp);
-            if (!isNaN(dt.getTime())) {
-              formattedDate = formatDateDMY(dt);
-            }
-          }
-          const staffLabel = exp.staffid
-            ? `${exp.staffid.name}${exp.staffid.staffcode ? ` (${exp.staffid.staffcode})` : ""}`
-            : "-";
-
-          return {
-            ...exp,
-            seqNo: idx + 1,
-            expensenumber: exp.expensenumber || exp.billnumber || "-",
-            expensedate: formattedDate,
-            categoryLabel: CATEGORY_LABEL[exp.category || "general"] || "General",
-            staffLabel,
-            ledgername: exp.ledgerid?.ledgername || "-",
-            paymenttype: capitalizeFirst(exp.paymenttype || exp.paymentmode),
-            narration: exp.narration || exp.remarks || "-",
-            totalamountFormatted: `₹${Number(exp.totalamount || exp.amount || 0).toFixed(2)}`,
-            createdby_name: exp.createdby_name || "N/A",
-            totalgstFormatted: `₹${Number(exp.totalgst || 0).toFixed(2)}`,
-            status: exp.status ? "Active" : "Inactive",
-          };
-        });
-        return (
-          <DataTable
-            title="Expense Notes"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "payments": {
-        // Same columns as the Payments list, minus Actions.
-        const columns = [
-          { label: "Seq", key: "seqNo" },
-          { label: "Code", key: "paymentcode" },
-          { label: "Type", key: "type" },
-          { label: "Party / Ledger", key: "partyDisplay" },
-          { label: "Mode", key: "mode" },
-          { label: "Date", key: "paymentdate" },
-          { label: "Ledger", key: "ledgername" },
-          { label: "Amount", key: "amountFormatted" },
-          { label: "Unallocated", key: "unallocatedDisplay" },
-          { label: "Settlement", key: "settlementDisplay" },
-          { label: "Created By", key: "createdby_name" },
-          { label: "Status", key: "status" },
-        ];
-        const data = payments.slice().reverse().map((pay: any, idx: number) => {
-          let formattedDate = "-";
-          if (pay.paymentdate) {
-            const ts = Number(pay.paymentdate);
-            const dt = new Date(ts);
-            if (!isNaN(dt.getTime())) formattedDate = formatDateDMY(dt);
-          }
-          return {
-            ...pay,
-            seqNo: idx + 1,
-            paymentcode: pay.paymentcode || pay.billnumber || "-",
-            paymentdate: formattedDate,
-            type: capitalizeFirst(pay.type),
-            partyDisplay: paymentPartyLabel(pay, accounts),
-            mode: capitalizeFirst(pay.mode),
-            ledgername: pay.ledgerid?.ledgername || "-",
-            amountFormatted: `₹${Number(pay.amount || pay.totalamount || 0).toFixed(2)}`,
-            unallocatedDisplay:
-              Number(pay.unallocatedamount) > 0
-                ? Number(pay.unallocatedamount).toFixed(2)
-                : "-",
-            settlementDisplay:
-              pay.allocationmode === "auto_fifo" || pay.allocationmode === "on_account"
-                ? "Direct / On Account"
-                : "Invoice-wise",
-            createdby_name: pay.createdby_name || "N/A",
-            status: pay.status ? "Active" : "Inactive",
-          };
-        });
-        return (
-          <DataTable
-            title="Payments"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      case "leaves": {
-        const columns = [
-          { label: "Seq", key: "seqNo" },
-          { label: "Staff", key: "staffName" },
-          { label: "Type", key: "typeName" },
-          { label: "Dates", key: "range" },
-          { label: "Days", key: "totalDays" },
-          { label: "Status", key: "status" },
-          { label: "Reason", key: "reason" },
-        ];
-        // Server already returns these newest-first (sort createdAt:-1)
-        // don't re-reverse.
-        const data = leaveRequests.map((r: any, idx: number) => ({
-          ...r,
-          seqNo: idx + 1,
-          staffName: capitalizeFirst(r.staffid?.name),
-          typeName: capitalizeFirst(r.leavetypeid?.name),
-          range: `${formatDateDMY(r.fromDate || r.fromdate)} → ${formatDateDMY(r.toDate || r.todate)}`,
-          totalDays: `${r.totalDays ?? r.totaldays ?? 1} Days`,
-          status: capitalizeFirst(r.status),
-          reason: capitalizeFirst(r.reason),
-        }));
-        return (
-          <DataTable
-            title="Attendance & Leave"
-            columns={columns}
-            data={data}
-            showAdd={false}
-            showDeleted={false}
-            showImport={false}
-            showExport={false}
-            showPrint={false}
-            showView={false}
-            showEdit={false}
-            showDelete={false}
-            showActionsColumn={false}
-            defaultEntriesPerPage={5}
-            entriesOptions={[5, 10, 25, 50]}
-          />
-        );
-      }
-
-      default:
-        return null;
-    }
-  };
+  const current = tabs.find((t) => t.id === activeTab);
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-2 font-sans">
@@ -674,7 +390,11 @@ const RecentOrders: React.FC<RecentOrdersProps> = ({
         {tabs.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              if (tab.id === activeTab) return;
+              setTotal(null);
+              setActiveTab(tab.id);
+            }}
             className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
               activeTab === tab.id
                 ? "border-slate-900 bg-slate-900 text-white"
@@ -683,20 +403,14 @@ const RecentOrders: React.FC<RecentOrdersProps> = ({
           >
             <span className="text-[12px]">{tab.icon}</span>
             {tab.label}
-            <span
-              className={`px-1.5 py-0.5 text-[10.5px] rounded font-semibold leading-none ${
-                activeTab === tab.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {tab.count}
-            </span>
+            {activeTab === tab.id && total !== null && (
+              <span className="px-1.5 py-0.5 text-[10.5px] rounded font-semibold leading-none bg-white/20 text-white">{total}</span>
+            )}
           </button>
         ))}
       </div>
 
-      <div>
-        {renderTableContent()}
-      </div>
+      <div>{current && <current.View key={current.id} onTotal={setTotal} />}</div>
     </div>
   );
 };

@@ -1,26 +1,11 @@
-import React, { useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import HomeLayout from "../../layouts/home";
 import { useNetworkOnline } from "../../offline/billing";
 import { useQuery } from "@apollo/client";
 import { useAppSelector } from "../../redux/hooks";
-
-// Queries / Hooks
-import { useAccountsQuery } from "../../graphql/hooks/accounts";
-import { useProductServicesQuery } from "../../graphql/hooks/products";
-import { useBranchesQuery } from "../../graphql/hooks/branches";
-import { useCategoriesQuery } from "../../graphql/hooks/categories";
-import { useStaffQuery } from "../../graphql/hooks/staffaccounts";
-import { useSalesInvoicesQuery } from "../../graphql/hooks/salesinvoice";
-import { usePurchaseInvoicesQuery } from "../../graphql/hooks/purchaseinvoice";
-import { useTransferStocksQuery } from "../../graphql/hooks/transferstock";
-import { useTransactionsQuery } from "../../graphql/hooks/transactions";
-import { useSalesOrdersQuery } from "../../graphql/hooks/salesorder";
-import { usePurchaseOrdersQuery } from "../../graphql/hooks/purchaseorder";
-import { useSalesReturnsQuery } from "../../graphql/hooks/salesreturn";
-import { usePurchaseReturnsQuery } from "../../graphql/hooks/purchasereturn";
-import { useExpenseNotesQuery } from "../../graphql/hooks/expensenote";
-import { usePaymentsQuery } from "../../graphql/hooks/payments";
-import { GET_ATTENDANCE_SUMMARY, GET_LEAVE_REQUESTS } from "../../graphql/queries/attendance";
+import { GET_DASHBOARD_SUMMARY } from "../../graphql/queries/insight";
+import { getFinancialYear, normalizeToYMD, formatDateDMY } from "../../utils/helper";
+import FormField from "../../components/formfiled";
 
 // Components
 import StatsCards from "../../components/statuscards";
@@ -29,89 +14,32 @@ import RecentOrders from "../../components/recentorders";
 import BusinessPulse from "../../components/businesspulse";
 import SalesmanScorecard from "../../components/salesmanscorecard";
 
+// Current FY and the two before it.
+const fyOptions = () => {
+  const now = new Date();
+  return [0, 1, 2].map((back) => {
+    const fy = getFinancialYear(new Date(now.getFullYear() - back, now.getMonth(), 1));
+    return { label: fy.label, value: normalizeToYMD(fy.start)!, to: normalizeToYMD(fy.end)! };
+  });
+};
+
 const Home: React.FC = () => {
   const online = useNetworkOnline();
-  const { type, admin, branch, staff } = useAppSelector((state: any) => state.auth);
+  const { type } = useAppSelector((state: any) => state.auth);
   const branchId = useAppSelector((state: any) => state.selectedBranch.branchId);
 
-  const adminid =
-    type === "admin"
-      ? admin?.id
-      : type === "branch"
-      ? branch?.admin?.id
-      : type === "staff"
-      ? staff?.admin?.id
-      : undefined;
+  const years = useMemo(fyOptions, []);
+  const [from, setFrom] = useState(years[0].value);
+  const to = years.find((y) => y.value === from)?.to || years[0].to;
 
-  const branchid =
-    type === "admin"
-      ? branchId
-      : type === "branch"
-      ? branch?.id
-      : type === "staff"
-      ? staff?.branchid?.id
-      : undefined;
+  // Branch and staff logins are pinned to their branch on the server.
+  const branchid = type === "admin" && branchId ? branchId : undefined;
 
-  // Existing Core Queries
-  const { data: customerData, refetch: refetchCustomers } = useAccountsQuery();
-  const { data: productData, refetch: refetchProducts } = useProductServicesQuery(true, 500, 0);
-  const { data: branchesData } = useBranchesQuery();
-  const { data: categoryData, refetch: refetchCategories } = useCategoriesQuery();
-  const { data: staffData, refetch: refetchStaff } = useStaffQuery();
-  const { data: salesInvoiceData, refetch: refetchSalesInvoices } = useSalesInvoicesQuery();
-  const { data: purchaseInvoiceData, refetch: refetchPurchaseInvoices } = usePurchaseInvoicesQuery();
-  const { data: transferStockData, refetch: refetchTransferStock } = useTransferStocksQuery();
-  const { data: transactionData, refetch: refetchTransaction } = useTransactionsQuery();
-
-  // New Modules Queries
-  const { data: soData, refetch: refetchSO } = useSalesOrdersQuery();
-  const { data: poData, refetch: refetchPO } = usePurchaseOrdersQuery();
-  const { data: srData, refetch: refetchSR } = useSalesReturnsQuery();
-  const { data: prData, refetch: refetchPR } = usePurchaseReturnsQuery();
-  const { data: expData, refetch: refetchExpenses } = useExpenseNotesQuery();
-  const { data: payData, refetch: refetchPayments } = usePaymentsQuery();
-
-  // Attendance Queries
-  const { data: attData, refetch: refetchAttendance } = useQuery(GET_ATTENDANCE_SUMMARY, {
-    variables: { filter: { adminid, branchid } },
-    skip: !adminid,
+  const { data, loading, error } = useQuery(GET_DASHBOARD_SUMMARY, {
+    variables: { branchid, from, to },
+    fetchPolicy: "cache-and-network",
   });
-
-  const { data: leaveData, refetch: refetchLeaves } = useQuery(GET_LEAVE_REQUESTS, {
-    variables: { filter: { adminid, branchid } },
-    skip: !adminid,
-  });
-
-  // Refetch all when branch ID changes
-  useEffect(() => {
-    console.log("Branch ID changed:", branchId);
-    refetchCustomers();
-    refetchProducts();
-    refetchCategories();
-    refetchStaff();
-    refetchSalesInvoices();
-    refetchPurchaseInvoices();
-    refetchTransferStock();
-    refetchTransaction();
-    refetchSO();
-    refetchPO();
-    refetchSR();
-    refetchPR();
-    refetchExpenses();
-    refetchPayments();
-    refetchAttendance?.();
-    refetchLeaves?.();
-  }, [branchId, type]);
-
-  // Extract arrays for counts & tables
-  const salesOrders = Array.isArray((soData as any)?.getSalesOrders) ? (soData as any).getSalesOrders : [];
-  const purchaseOrders = Array.isArray((poData as any)?.getPurchaseOrders) ? (poData as any).getPurchaseOrders : [];
-  const salesReturns = Array.isArray((srData as any)?.getSalesReturns) ? (srData as any).getSalesReturns : [];
-  const purchaseReturns = Array.isArray((prData as any)?.getPurchaseReturns) ? (prData as any).getPurchaseReturns : [];
-  const expenseNotes = Array.isArray((expData as any)?.getExpenseNotes) ? (expData as any).getExpenseNotes : [];
-  const payments = Array.isArray((payData as any)?.getPayments) ? (payData as any).getPayments : [];
-  const attendanceSummary = attData?.getAttendanceSummary;
-  const leaveRequests = Array.isArray(leaveData?.getLeaveRequests) ? leaveData.getLeaveRequests : [];
+  const summary = data?.getDashboardSummary;
 
   return (
     <HomeLayout>
@@ -130,63 +58,47 @@ const Home: React.FC = () => {
               Real-time multi-branch ledger summary, inventory status, active orders, and workforce attendance.
             </p>
           </div>
-          <div className="flex items-center gap-3 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 self-start md:self-auto text-[12px]">
-            <div className="text-right">
-              <span className="text-gray-400 uppercase text-[10px] block font-semibold">Role</span>
-              <span className="font-bold text-[#2c3e50] capitalize">{type || "Admin"}</span>
+          <div className="flex flex-wrap items-end gap-2 self-start md:self-auto">
+            <div className="w-44">
+              <FormField
+                label="Period"
+                name="period"
+                type="select"
+                searchable
+                value={from}
+                options={years.map(({ label, value }) => ({ label, value }))}
+                onChange={(e: any) => setFrom(e.target.value || years[0].value)}
+              />
             </div>
-            <div className="h-5 w-px bg-slate-200"></div>
-            <div>
-              <span className="text-gray-400 uppercase text-[10px] block font-semibold">Status</span>
-              {online ? (
-                <span className="font-bold text-emerald-600 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> Online
-                </span>
-              ) : (
-                <span className="font-bold text-rose-600 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Offline
-                </span>
-              )}
+            <span className="pb-1.5 text-[11px] text-slate-500">{formatDateDMY(from)} → {formatDateDMY(to)}</span>
+            <div className="flex items-center gap-3 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[12px]">
+              <div className="text-right">
+                <span className="text-gray-400 uppercase text-[10px] block font-semibold">Role</span>
+                <span className="font-bold text-[#2c3e50] capitalize">{type || "Admin"}</span>
+              </div>
+              <div className="h-5 w-px bg-slate-200"></div>
+              <div>
+                <span className="text-gray-400 uppercase text-[10px] block font-semibold">Status</span>
+                {online ? (
+                  <span className="font-bold text-emerald-600 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> Online
+                  </span>
+                ) : (
+                  <span className="font-bold text-rose-600 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Offline
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>
+        {error && <p className="text-[12px] text-rose-600">Dashboard could not load: {error.message}</p>}
 
         {/* Section 1: KPI Stats Overview */}
-        <StatsCards
-          customerData={customerData}
-          productData={productData}
-          salesInvoiceData={salesInvoiceData}
-          purchaseInvoiceData={purchaseInvoiceData}
-          transferStockData={transferStockData}
-          salesOrders={salesOrders}
-          purchaseOrders={purchaseOrders}
-          salesReturns={salesReturns}
-          purchaseReturns={purchaseReturns}
-          expenseNotes={expenseNotes}
-          payments={payments}
-          attendanceSummary={attendanceSummary}
-          leaveRequests={leaveRequests}
-          staffData={staffData}
-          branchId={branchId}
-        />
+        <StatsCards summary={summary} loading={loading} />
 
         {/* Section 2: Comprehensive Analytics */}
-        <DashboardCharts
-          purchaseInvoiceData={purchaseInvoiceData}
-          salesInvoiceData={salesInvoiceData}
-          productData={productData}
-          transferStockData={transferStockData}
-          staffData={staffData}
-          categoryData={categoryData}
-          transactionData={transactionData}
-          salesOrders={salesOrders}
-          purchaseOrders={purchaseOrders}
-          salesReturns={salesReturns}
-          purchaseReturns={purchaseReturns}
-          attendanceSummary={attendanceSummary}
-          leaveRequests={leaveRequests}
-          branchId={branchId}
-        />
+        <DashboardCharts summary={summary} loading={loading} />
 
         {/* Section 3: What needs attention today; the assistant is a tab inside it */}
         <BusinessPulse />
@@ -195,21 +107,7 @@ const Home: React.FC = () => {
         <SalesmanScorecard />
 
         {/* Section 5: Multi-Module Recent Activity Tables */}
-        <RecentOrders
-          salesInvoiceData={salesInvoiceData}
-          customerData={customerData}
-          purchaseInvoiceData={purchaseInvoiceData}
-          salesOrders={salesOrders}
-          purchaseOrders={purchaseOrders}
-          salesReturns={salesReturns}
-          purchaseReturns={purchaseReturns}
-          transferStockData={transferStockData}
-          expenseNotes={expenseNotes}
-          payments={payments}
-          leaveRequests={leaveRequests}
-          branchesData={branchesData}
-          productData={productData}
-        />
+        <RecentOrders />
       </div>
     </HomeLayout>
   );

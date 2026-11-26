@@ -1,110 +1,72 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Bar } from "react-chartjs-2";
-import type { Category, Product, SalesInvoice } from "..";
+import FormField from "../../formfiled";
+import { ChartCard, allZero, money } from "..";
 
-interface Props {
-  salesInvoices?: SalesInvoice[];
-  products?: Product[];
-  categories?: Category[];
+interface Category {
+  id: string | null;
+  name: string;
+  sales: number;
 }
 
-const CategoryWiseSalesChart: React.FC<Props> = ({
-  salesInvoices = [],
-  products = [],
-  categories = [],
-}) => {
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("All");
+interface Props {
+  categories: Category[];
+  loading?: boolean;
+}
 
-  const categoryIdToNameMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    categories.forEach((cat) => {
-      if (cat?.id && cat?.categoryname) {
-        map[cat.id] = cat.categoryname;
-      }
-    });
-    return map;
-  }, [categories]);
+const ALL = "__all";
+const keyOf = (c: Category) => c.id || "__none";
 
-  const categorySalesMap = useMemo(() => {
-    const map: Record<string, number> = {};
+const CategoryWiseSalesChart: React.FC<Props> = ({ categories, loading }) => {
+  const [selected, setSelected] = useState<string>(ALL);
 
-    salesInvoices.forEach((invoice: any) => {
-      const invoiceProducts = invoice.productservice ?? [];
-      invoiceProducts.forEach((item: any) => {
-        const prod: any = products.find((p: any) => p.id === item.productserviceid?.id);
-        const categoryId = prod?.categoryid?.id ?? "others";
-        const amount = item.amount ?? (item.rate ?? 0) * (item.qty ?? 0);
-        map[categoryId] = (map[categoryId] || 0) + amount;
-      });
-    });
-    return map;
-  }, [salesInvoices, products]);
+  const shown = useMemo(
+    () => (selected === ALL ? categories.slice(0, 10) : categories.filter((c) => keyOf(c) === selected)),
+    [categories, selected]
+  );
 
-  const filteredChartData = useMemo(() => {
-    if (selectedCategoryId === "All") {
-      const totalSales = Object.values(categorySalesMap).reduce((a, b) => a + b, 0);
-      return {
-        labels: ["All Categories"],
-        datasets: [
-          {
-            label: "Sales Valuation (₹)",
-            data: [totalSales],
-            backgroundColor: ["#3b82f6"],
-          },
-        ],
-      };
-    } else {
-      const label = categoryIdToNameMap[selectedCategoryId] ?? "Unknown";
-      const value = categorySalesMap[selectedCategoryId] || 0;
-      return {
-        labels: [label],
-        datasets: [
-          {
-            label: `Sales for ${label} (₹)`,
-            data: [value],
-            backgroundColor: ["#3b82f6"],
-          },
-        ],
-      };
-    }
-  }, [selectedCategoryId, categorySalesMap, categoryIdToNameMap]);
+  const chartData = {
+    labels: shown.map((c) => c.name),
+    datasets: [{ label: "Sales (₹, GST excluded)", data: shown.map((c) => c.sales), backgroundColor: "#3b82f6" }],
+  };
 
   const options = {
+    indexAxis: "y" as const,
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: { position: "top" as const, labels: { font: { size: 10 } } },
+      tooltip: { callbacks: { label: (c: any) => money(c.parsed.x) } },
     },
     scales: {
+      x: { beginAtZero: true, ticks: { font: { size: 10 } } },
       y: { ticks: { font: { size: 10 } } },
-      x: { ticks: { font: { size: 10 } } },
     },
   };
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72">
-      <div>
-        <div className="flex items-center justify-between gap-2 mb-1">
-          <h3 className="text-[13px] font-semibold text-slate-900 truncate">Category Sales</h3>
-          <select
-            className="border border-gray-300 rounded-md px-1.5 py-0.5 text-[11px] text-slate-700 bg-white focus:outline-none"
-            value={selectedCategoryId}
-            onChange={(e) => setSelectedCategoryId(e.target.value)}
-          >
-            <option value="All">All Categories</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.categoryname}
-              </option>
-            ))}
-          </select>
+    <ChartCard
+      title="Category Sales"
+      subtitle={selected === ALL ? "Top 10 categories by sales value" : "Sales value for the chosen category"}
+      right={
+        <div className="w-36 shrink-0">
+          <FormField
+            label=""
+            name="category"
+            type="select"
+            searchable
+            placeholder="All Categories"
+            value={selected}
+            options={[{ value: ALL, label: "All Categories" }, ...categories.map((c) => ({ value: keyOf(c), label: c.name }))]}
+            onChange={(e: any) => setSelected(e.target.value || ALL)}
+          />
         </div>
-        <p className="text-[10.5px] text-slate-500 mb-1">Revenue breakdown by product group</p>
-      </div>
-      <div className="flex-1 min-h-[140px]">
-        <Bar data={filteredChartData} options={options} />
-      </div>
-    </div>
+      }
+      loading={loading}
+      empty={allZero(shown.map((c) => c.sales))}
+    >
+      <Bar data={chartData} options={options} />
+    </ChartCard>
   );
 };
 

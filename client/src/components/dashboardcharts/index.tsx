@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -37,61 +37,71 @@ ChartJS.register(
   Title
 );
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-11" → "Nov 2026" */
+export const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] || ""} ${ym.slice(0, 4)}`;
+
+/** "2026-11-20" → "20 Nov"; read from the text so the day never shifts by time zone. */
+export const dayLabel = (ymd: string) => `${ymd.slice(8, 10)} ${MONTHS[Number(ymd.slice(5, 7)) - 1] || ""}`;
+
+export const allZero = (values: number[]) => !values.some((v) => Number(v) !== 0);
+
+export const money = (n: any) => `₹${(Number(n) || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+
+export const ChartCard: React.FC<{
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+  empty?: boolean;
+  loading?: boolean;
+  footer?: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ title, subtitle, right, empty, loading, footer, children }) => (
+  <div className="rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72">
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-[12px] font-semibold text-slate-900 truncate">{title}</h3>
+        {right}
+      </div>
+      {subtitle && <p className="text-[10.5px] text-slate-500 mb-1">{subtitle}</p>}
+    </div>
+    <div className="flex-1 relative min-h-[120px]">
+      {loading || empty ? (
+        <div className="absolute inset-0 flex items-center justify-center text-[12px] text-slate-400">
+          {loading ? "Loading…" : "No data for this period"}
+        </div>
+      ) : (
+        children
+      )}
+    </div>
+    {footer}
+  </div>
+);
+
 export interface DashboardChartsProps {
-  salesInvoiceData?: { getSalesInvoices: any[] };
-  purchaseInvoiceData?: { getPurchaseInvoices: any[] };
-  productData?: { getProductServices: any[] };
-  transferStockData?: { getTransferStocks: any[] };
-  staffData?: { getStaffAccounts: any[] };
-  categoryData?: { getCategories: any[] };
-  transactionData?: { getTransactions: any[] };
-  salesOrders?: any[];
-  purchaseOrders?: any[];
-  salesReturns?: any[];
-  purchaseReturns?: any[];
-  attendanceSummary?: any;
-  leaveRequests?: any[];
-  branchId: string;
+  summary?: any;
+  loading?: boolean;
 }
 
-const DashboardCharts: React.FC<DashboardChartsProps> = ({
-  salesInvoiceData,
-  purchaseInvoiceData,
-  productData,
-  transferStockData,
-  staffData,
-  categoryData,
-  transactionData,
-  salesOrders = [],
-  purchaseOrders = [],
-  salesReturns = [],
-  purchaseReturns = [],
-  attendanceSummary,
-  leaveRequests = [],
-  branchId,
-}) => {
+const DashboardCharts: React.FC<DashboardChartsProps> = ({ summary, loading }) => {
   const [activeTab, setActiveTab] = useState<string>("core");
 
   const fullState = useAppSelector((state: any) => state);
   const isAllowed = (moduleId: string) => selectIsModuleAllowed(fullState, moduleId);
 
-  const invoices = salesInvoiceData?.getSalesInvoices ?? [];
-  const purchaseInvoices = purchaseInvoiceData?.getPurchaseInvoices ?? [];
-  const products = productData?.getProductServices ?? [];
-  const transfers = transferStockData?.getTransferStocks ?? [];
-  const staff = staffData?.getStaffAccounts ?? [];
-  const categories = categoryData?.getCategories ?? [];
+  const waiting = !!loading && !summary;
+  const s = summary || {};
+  const months: any[] = s.months ?? [];
+  const days: any[] = s.days ?? [];
+  const monthLabels = months.map((m) => monthLabel(m.month));
 
-  useMemo(() => {
-    return new Map(staff.map((s: any) => [s.id, s.name]));
-  }, [staff]);
+  // Tab 3: Orders & Returns
 
-  // Tab 3: Orders & Returns Chart Calculations
-
-  const soPending = salesOrders.filter((o) => !o.isConverted && o.status !== false).length;
-  const soConverted = salesOrders.filter((o) => o.isConverted).length;
-  const poPending = purchaseOrders.filter((o) => !o.isConverted && o.status !== false).length;
-  const poConverted = purchaseOrders.filter((o) => o.isConverted).length;
+  const soPending = s.salesOrders?.pending ?? 0;
+  const soConverted = s.salesOrders?.converted ?? 0;
+  const poPending = s.purchaseOrders?.pending ?? 0;
+  const poConverted = s.purchaseOrders?.converted ?? 0;
 
   const orderFunnelData = {
     labels: ["Sales Orders", "Purchase Orders"],
@@ -120,13 +130,13 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
       legend: { position: "top" as const, labels: { font: { size: 10 } } },
     },
     scales: {
-      y: { beginAtZero: true, grid: { drawBorder: false }, ticks: { font: { size: 10 } } },
+      y: { beginAtZero: true, ticks: { font: { size: 10 }, precision: 0 } },
       x: { grid: { display: false }, ticks: { font: { size: 10 } } },
     },
   };
 
-  const soReturnVal = salesReturns.reduce((acc, r) => acc + (r.totalamount ?? 0), 0);
-  const poReturnVal = purchaseReturns.reduce((acc, r) => acc + (r.totalamount ?? 0), 0);
+  const soReturnVal = s.salesReturns?.amount ?? 0;
+  const poReturnVal = s.purchaseReturns?.amount ?? 0;
 
   const returnsValuationData = {
     labels: ["Credit Notes", "Debit Notes"],
@@ -145,29 +155,19 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
     maintainAspectRatio: false,
     plugins: {
       legend: { position: "bottom" as const, labels: { boxWidth: 12, font: { size: 10 } } },
+      tooltip: { callbacks: { label: (c: any) => `${c.label}: ${money(c.parsed)}` } },
     },
   };
 
-  const getMonthlyReturns = (returns: any[]) => {
-    const monthly = new Array(12).fill(0);
-    returns.forEach((r) => {
-      const dateStr = r.returndate || r.createdAt;
-      if (dateStr) {
-        const d = new Date(dateStr);
-        if (!isNaN(d.getTime())) {
-          monthly[d.getMonth()] += Number(r.totalamount ?? 0);
-        }
-      }
-    });
-    return monthly;
-  };
+  const salesReturnSeries = months.map((m) => m.salesReturns);
+  const purchaseReturnSeries = months.map((m) => m.purchaseReturns);
 
   const monthlySRData = {
-    labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    labels: monthLabels,
     datasets: [
       {
         label: "Sales Returns (₹)",
-        data: getMonthlyReturns(salesReturns),
+        data: salesReturnSeries,
         backgroundColor: "rgba(239, 68, 68, 0.8)",
         borderColor: "#ef4444",
         borderWidth: 1,
@@ -177,11 +177,11 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
   };
 
   const monthlyPRData = {
-    labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    labels: monthLabels,
     datasets: [
       {
         label: "Purchase Returns (₹)",
-        data: getMonthlyReturns(purchaseReturns),
+        data: purchaseReturnSeries,
         backgroundColor: "rgba(59, 130, 246, 0.8)",
         borderColor: "#3b82f6",
         borderWidth: 1,
@@ -202,13 +202,13 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
     },
   };
 
-  // Tab 4: HR & Attendance Chart Calculations
+  // Tab 4: HR & Attendance
 
-  const present = attendanceSummary?.presentDays ?? 0;
-  const absent = attendanceSummary?.absentDays ?? 0;
-  const halfDay = attendanceSummary?.halfDays ?? 0;
-  const leave = attendanceSummary?.leaveDays ?? 0;
-  const late = attendanceSummary?.lateDays ?? 0;
+  const present = s.attendance?.present ?? 0;
+  const absent = s.attendance?.absent ?? 0;
+  const halfDay = s.attendance?.halfDay ?? 0;
+  const leave = s.attendance?.leave ?? 0;
+  const late = s.attendance?.late ?? 0;
 
   const attendanceChartData = {
     labels: ["Present", "Absent", "Half Day", "On Leave"],
@@ -221,8 +221,8 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
     ],
   };
 
-  const activeStaffCount = staff.filter((s) => s.status !== false).length;
-  const inactiveStaffCount = staff.filter((s) => s.status === false).length;
+  const activeStaffCount = s.staffActive ?? 0;
+  const inactiveStaffCount = s.staffInactive ?? 0;
 
   const staffStatusData = {
     labels: ["Active Roster", "Inactive Accounts"],
@@ -236,9 +236,9 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
     ],
   };
 
-  const approvedLeaves = leaveRequests.filter((l) => l.status?.toLowerCase() === "approved").length;
-  const pendingLeaves = leaveRequests.filter((l) => l.status?.toLowerCase() === "pending").length;
-  const rejectedLeaves = leaveRequests.filter((l) => l.status?.toLowerCase() === "rejected").length;
+  const approvedLeaves = s.leaves?.approved ?? 0;
+  const pendingLeaves = s.leaves?.pendingInRange ?? 0;
+  const rejectedLeaves = s.leaves?.rejected ?? 0;
 
   const leaveBreakdownData = {
     labels: ["Approved", "Pending", "Rejected"],
@@ -252,11 +252,12 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
     ],
   };
 
+  const onTime = Math.max(present + halfDay - late, 0);
   const punctualityData = {
     labels: ["On Time", "Late Arrival"],
     datasets: [
       {
-        data: [present - late >= 0 ? present - late : 0, late],
+        data: [onTime, late],
         backgroundColor: ["#10b981", "#f59e0b"],
         borderWidth: 1,
       },
@@ -269,6 +270,11 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
     plugins: {
       legend: { position: "bottom" as const, labels: { boxWidth: 12, font: { size: 10 } } },
     },
+  };
+
+  const countOptions = {
+    ...trendOptions,
+    scales: { ...trendOptions.scales, y: { beginAtZero: true, ticks: { font: { size: 10 }, precision: 0 } } },
   };
 
   const rawTabs = [
@@ -314,131 +320,61 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({
       </div>
 
       <div>
-        {/* Exactly 4 charts in Row 1 */}
         {activeTab === "core" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
-            <MonthlySalesChart salesInvoices={invoices} />
-            <RevenueAndSalesChart salesInvoices={invoices} />
+            <MonthlySalesChart months={months} loading={waiting} />
+            <RevenueAndSalesChart days={days} loading={waiting} />
             <StockInOutDoughnutChart
-              products={products}
-              transfers={transfers}
-              invoices={invoices}
-              purchaseInvoices={purchaseInvoices}
-              branchId={branchId}
+              purchasedIn={s.purchasedIn ?? 0}
+              soldOut={s.soldOut ?? 0}
+              transferredOut={s.transferredOut ?? 0}
+              currentStock={s.currentStock ?? 0}
+              loading={waiting}
             />
-            <ProfitLossChart transactions={transactionData?.getTransactions ?? []} />
+            <ProfitLossChart months={months} profit={s.profit ?? 0} costMissing={s.costMissing ?? 0} loading={waiting} />
           </div>
         )}
 
-        {/* Exactly 4 charts in Row 2 */}
         {activeTab === "sales" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
-            <DailySalesChart salesInvoices={invoices} />
-            <TargetVsSalesChart salesInvoices={invoices} salesOrders={salesOrders} staff={staff} />
-            <CategoryWiseSalesChart
-              salesInvoices={invoices}
-              products={products}
-              categories={categories}
-            />
-            <SalesmenWiseSalesChart salesInvoices={invoices} salesOrders={salesOrders} staff={staff} />
+            <DailySalesChart days={days} loading={waiting} />
+            <TargetVsSalesChart months={months} monthlyTarget={s.monthlyTarget ?? 0} loading={waiting} />
+            <CategoryWiseSalesChart categories={s.categories ?? []} loading={waiting} />
+            <SalesmenWiseSalesChart salesmen={s.salesmen ?? []} loading={waiting} />
           </div>
         )}
 
-        {/* Exactly 4 professional visual charts in Row 3 */}
         {activeTab === "orders" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
-            {/* Chart 1: Order Conversion Bar Chart */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Order Conversion</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">Pending vs invoiced fulfillment</p>
-              </div>
-              <div className="flex-1 min-h-[150px]">
-                <Bar data={orderFunnelData} options={orderOptions} />
-              </div>
-            </div>
-
-            {/* Chart 2: Returns Valuation Doughnut Chart */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Return Shipments Share</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">Credit notes vs Debit notes share</p>
-              </div>
-              <div className="flex-1 relative min-h-[140px] flex items-center justify-center py-2">
-                <Doughnut data={returnsValuationData} options={returnValuationOptions} />
-              </div>
-            </div>
-
-            {/* Chart 3: Monthly Sales Returns Bar Chart */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Sales Returns Trend</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">Monthly customer credit note valuation</p>
-              </div>
-              <div className="flex-1 min-h-[150px]">
-                <Bar data={monthlySRData} options={trendOptions} />
-              </div>
-            </div>
-
-            {/* Chart 4: Monthly Purchase Returns Bar Chart */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Purchase Returns Trend</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">Monthly supplier debit note claims</p>
-              </div>
-              <div className="flex-1 min-h-[150px]">
-                <Bar data={monthlyPRData} options={trendOptions} />
-              </div>
-            </div>
+            <ChartCard title="Order Conversion" subtitle="Orders dated in the period" loading={waiting} empty={allZero([soPending, soConverted, poPending, poConverted])}>
+              <Bar data={orderFunnelData} options={orderOptions} />
+            </ChartCard>
+            <ChartCard title="Return Shipments Share" subtitle="Credit notes vs Debit notes value" loading={waiting} empty={allZero([soReturnVal, poReturnVal])}>
+              <Doughnut data={returnsValuationData} options={returnValuationOptions} />
+            </ChartCard>
+            <ChartCard title="Sales Returns Trend" subtitle="Monthly customer credit note value" loading={waiting} empty={allZero(salesReturnSeries)}>
+              <Bar data={monthlySRData} options={trendOptions} />
+            </ChartCard>
+            <ChartCard title="Purchase Returns Trend" subtitle="Monthly supplier debit note value" loading={waiting} empty={allZero(purchaseReturnSeries)}>
+              <Bar data={monthlyPRData} options={trendOptions} />
+            </ChartCard>
           </div>
         )}
 
-        {/* Exactly 4 professional visual charts in Row 4 */}
         {activeTab === "attendance" && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
-            {/* Chart 1: Attendance Distribution */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Attendance Breakdown</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">Today's active staff presence share</p>
-              </div>
-              <div className="flex-1 relative min-h-[140px] flex items-center justify-center py-2">
-                <Doughnut data={attendanceChartData} options={doughnutOptions} />
-              </div>
-            </div>
-
-            {/* Chart 2: Staff Roster Status */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Staff Roster Status</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">Active vs inactive personnel accounts</p>
-              </div>
-              <div className="flex-1 relative min-h-[140px] flex items-center justify-center py-2">
-                <Doughnut data={staffStatusData} options={doughnutOptions} />
-              </div>
-            </div>
-
-            {/* Chart 3: Leave Applications Status Bar Chart */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Leave Applications</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">Approval status of leave requests</p>
-              </div>
-              <div className="flex-1 min-h-[150px]">
-                <Bar data={leaveBreakdownData} options={trendOptions} />
-              </div>
-            </div>
-
-            {/* Chart 4: Punctuality Share */}
-            <div className="rounded-md border border-slate-200 bg-white p-2.5 flex flex-col justify-between h-64 sm:h-72">
-              <div>
-                <h3 className="text-[12px] font-semibold text-slate-900">Punctuality Share</h3>
-                <p className="text-[10.5px] text-slate-500 mb-1">On-time arrivals vs late instances</p>
-              </div>
-              <div className="flex-1 relative min-h-[140px] flex items-center justify-center py-2">
-                <Doughnut data={punctualityData} options={doughnutOptions} />
-              </div>
-            </div>
+            <ChartCard title="Today's Attendance" subtitle="Staff presence marked today" loading={waiting} empty={allZero([present, absent, halfDay, leave])}>
+              <Doughnut data={attendanceChartData} options={doughnutOptions} />
+            </ChartCard>
+            <ChartCard title="Staff Roster Status" subtitle="Active vs inactive personnel accounts" loading={waiting} empty={allZero([activeStaffCount, inactiveStaffCount])}>
+              <Doughnut data={staffStatusData} options={doughnutOptions} />
+            </ChartCard>
+            <ChartCard title="Leave Applications" subtitle="Leaves starting in the period" loading={waiting} empty={allZero([approvedLeaves, pendingLeaves, rejectedLeaves])}>
+              <Bar data={leaveBreakdownData} options={countOptions} />
+            </ChartCard>
+            <ChartCard title="Punctuality Share" subtitle="On-time arrivals vs late, today" loading={waiting} empty={allZero([onTime, late])}>
+              <Doughnut data={punctualityData} options={doughnutOptions} />
+            </ChartCard>
           </div>
         )}
       </div>

@@ -1,69 +1,20 @@
 import React, { useMemo } from "react";
 import { Line } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
-
-// Register ChartJS modules
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
-
-export interface SalesInvoiceProductService {
-  qty?: number;
-  amount?: number;
-  rate?: number;
-}
-
-export interface SalesInvoice {
-  id: string;
-  billdate: string;
-  totalamount?: number;
-  productservice?: SalesInvoiceProductService[];
-}
+import { ChartCard, monthLabel, allZero } from "..";
 
 interface Props {
-  salesInvoices: SalesInvoice[];
+  months: { month: string; sales: number; units: number }[];
+  loading?: boolean;
 }
 
-const MonthlySalesChart: React.FC<Props> = ({ salesInvoices }) => {
-  const chartData = useMemo(() => {
-    const monthlyRevenueMap: Record<string, number> = {};
-    const monthlyUnitsMap: Record<string, number> = {};
-
-    salesInvoices.forEach((invoice) => {
-      const date = new Date(invoice.billdate);
-      const monthLabel = date.toLocaleString("default", { month: "short", year: "numeric" });
-
-      monthlyRevenueMap[monthLabel] = (monthlyRevenueMap[monthLabel] ?? 0) + (invoice.totalamount ?? 0);
-
-      const unitsSold = (invoice.productservice ?? []).reduce((sum, p) => sum + (p.qty ?? 0), 0);
-      monthlyUnitsMap[monthLabel] = (monthlyUnitsMap[monthLabel] ?? 0) + unitsSold;
-    });
-
-    const parseMonthYearToDate = (label: string) => {
-      const [month, year] = label.split(" ");
-      return new Date(parseInt(year), new Date(`${month} 1, 2000`).getMonth());
-    };
-
-    const sortedLabels = Object.keys(monthlyRevenueMap).sort(
-      (a, b) => parseMonthYearToDate(a).getTime() - parseMonthYearToDate(b).getTime()
-    );
-
-    const revenueData = sortedLabels.map((label) => monthlyRevenueMap[label]);
-    const unitsData = sortedLabels.map((label) => monthlyUnitsMap[label]);
-
-    return {
-      labels: sortedLabels,
+const MonthlySalesChart: React.FC<Props> = ({ months, loading }) => {
+  const chartData = useMemo(
+    () => ({
+      labels: months.map((m) => monthLabel(m.month)),
       datasets: [
         {
           label: "Revenue (₹)",
-          data: revenueData,
+          data: months.map((m) => m.sales),
           borderColor: "rgba(53, 162, 235, 1)",
           backgroundColor: "rgba(53, 162, 235, 0.2)",
           fill: true,
@@ -74,7 +25,7 @@ const MonthlySalesChart: React.FC<Props> = ({ salesInvoices }) => {
         },
         {
           label: "Units Sold",
-          data: unitsData,
+          data: months.map((m) => m.units),
           borderColor: "rgba(245, 158, 11, 1)",
           backgroundColor: "rgba(245, 158, 11, 0.2)",
           fill: true,
@@ -84,8 +35,9 @@ const MonthlySalesChart: React.FC<Props> = ({ salesInvoices }) => {
           pointHoverRadius: 5,
         },
       ],
-    };
-  }, [salesInvoices]);
+    }),
+    [months]
+  );
 
   const options = {
     responsive: true,
@@ -99,6 +51,7 @@ const MonthlySalesChart: React.FC<Props> = ({ salesInvoices }) => {
         type: "linear" as const,
         display: true,
         position: "left" as const,
+        beginAtZero: true,
         ticks: { font: { size: 10 } },
         title: { display: true, text: "Revenue (₹)", font: { size: 10 } },
       },
@@ -106,26 +59,24 @@ const MonthlySalesChart: React.FC<Props> = ({ salesInvoices }) => {
         type: "linear" as const,
         display: true,
         position: "right" as const,
+        beginAtZero: true,
         grid: { drawOnChartArea: false },
         ticks: { font: { size: 10 } },
-        title: { display: true, text: "Units Sold", font: { size: 10 } },
+        title: { display: true, text: "Units Sold (base units)", font: { size: 10 } },
       },
-      x: {
-        ticks: { font: { size: 10 } },
-      },
+      x: { ticks: { font: { size: 10 } } },
     },
   };
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72">
-      <div>
-        <h3 className="text-[12px] font-semibold text-slate-900">Monthly Revenue & Units</h3>
-        <p className="text-[10.5px] text-slate-500 mb-1">Aggregate ledger revenue vs volume</p>
-      </div>
-      <div className="flex-1 min-h-[150px]">
-        <Line data={chartData} options={options} />
-      </div>
-    </div>
+    <ChartCard
+      title="Monthly Revenue & Units"
+      subtitle="Invoiced sales (with GST) and units sold per month"
+      loading={loading}
+      empty={allZero(months.flatMap((m) => [m.sales, m.units]))}
+    >
+      <Line data={chartData} options={options} />
+    </ChartCard>
   );
 };
 

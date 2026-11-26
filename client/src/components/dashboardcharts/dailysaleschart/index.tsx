@@ -1,100 +1,49 @@
 import React, { useMemo } from "react";
 import { Line } from "react-chartjs-2";
-import { normalizeToYMD } from "../../../utils/helper";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  LineElement,
-  PointElement,
-  Tooltip,
-  Legend,
-  Title,
-} from "chart.js";
+import { ChartCard, dayLabel, allZero } from "..";
 
-ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Tooltip, Legend, Title);
-
-interface SalesInvoiceProduct {
-  productid: string;
-  rate?: number;
-  qty?: number;
-  amount?: number;
+interface Props {
+  days: { date: string; sales: number }[];
+  loading?: boolean;
 }
 
-interface SalesInvoice {
-  id: string;
-  billdate: string;
-  products?: SalesInvoiceProduct[];
-  productservice?: SalesInvoiceProduct[];
-  totalamount?: number;
-  salesmanid?: string;
-}
-
-interface DailySalesChartProps {
-  salesInvoices: SalesInvoice[];
-}
-
-const DailySalesChart: React.FC<DailySalesChartProps> = ({ salesInvoices }) => {
-  const { dailyChartData, dailyChartOptions } = useMemo(() => {
-    const dailySalesMap: Record<string, number> = {};
-
-    salesInvoices.forEach((invoice) => {
-      if (!invoice.billdate) return;
-      // Group by the LOCAL day, or a late-evening sale lands on tomorrow's bar.
-      const date = normalizeToYMD(invoice.billdate) || "";
-      dailySalesMap[date] = (dailySalesMap[date] || 0) + (invoice.totalamount ?? 0);
-    });
-
-    const sortedDates = Object.keys(dailySalesMap).sort();
-    const data = sortedDates.map((date) => dailySalesMap[date]);
-
-    return {
-      dailyChartData: {
-        labels: sortedDates.map((d) => d.substring(5)),
-        datasets: [
-          {
-            label: "Daily Revenue (₹)",
-            data,
-            borderColor: "#10b981",
-            backgroundColor: "rgba(16, 185, 129, 0.2)",
-            fill: true,
-            tension: 0.3,
-            pointRadius: 3,
-            pointHoverRadius: 5,
-          },
-        ],
-      },
-      dailyChartOptions: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: "top" as const, labels: { font: { size: 10 } } },
-          tooltip: { mode: "index" as const, intersect: false },
+const DailySalesChart: React.FC<Props> = ({ days, loading }) => {
+  const chartData = useMemo(
+    () => ({
+      labels: days.map((d) => dayLabel(d.date)),
+      datasets: [
+        {
+          label: "Daily Revenue (₹)",
+          data: days.map((d) => d.sales),
+          borderColor: "#10b981",
+          backgroundColor: "rgba(16, 185, 129, 0.2)",
+          fill: true,
+          tension: 0.3,
+          pointRadius: 3,
+          pointHoverRadius: 5,
         },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: { font: { size: 10 } },
-            title: { display: true, text: "Amount (₹)", font: { size: 10 } },
-          },
-          x: {
-            ticks: { font: { size: 10 } },
-          },
-        },
-      },
-    };
-  }, [salesInvoices]);
+      ],
+    }),
+    [days]
+  );
+
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: "top" as const, labels: { font: { size: 10 } } },
+      tooltip: { mode: "index" as const, intersect: false },
+    },
+    scales: {
+      y: { beginAtZero: true, ticks: { font: { size: 10 } }, title: { display: true, text: "Amount (₹)", font: { size: 10 } } },
+      x: { ticks: { font: { size: 10 } } },
+    },
+  };
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72">
-      <div>
-        <h3 className="text-[12px] font-semibold text-slate-900">Daily Billing Pulse</h3>
-        <p className="text-[10.5px] text-slate-500 mb-1">Short-term revenue velocity</p>
-      </div>
-      <div className="flex-1 min-h-[150px]">
-        <Line data={dailyChartData} options={dailyChartOptions} />
-      </div>
-    </div>
+    <ChartCard title="Daily Sales" subtitle="Invoiced sales per day" loading={loading} empty={allZero(days.map((d) => d.sales))}>
+      <Line data={chartData} options={options} />
+    </ChartCard>
   );
 };
 

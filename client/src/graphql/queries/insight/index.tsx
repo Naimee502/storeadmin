@@ -35,3 +35,43 @@ export const GET_SALESMAN_SCORECARD = gql`
     }
   }
 `;
+
+export const GET_DASHBOARD_SUMMARY = gql`
+  query GetDashboardSummary($branchid: ID, $from: String, $to: String) {
+    getDashboardSummary(branchid: $branchid, from: $from, to: $to) {
+      from
+      to
+      sales { amount count }
+      salesReturns { amount count }
+      purchases { amount count }
+      purchaseReturns { amount count }
+      expenses { amount count }
+      cashIn
+      cashOut
+      profit
+      costMissing
+      salesOrders { pendingNow pending converted }
+      purchaseOrders { pendingNow pending converted }
+      products
+      currentStock
+      lowStock
+      purchasedIn
+      soldOut
+      transferredOut
+      transfers
+      parties
+      staffActive
+      staffInactive
+      monthlyTarget
+      attendance { date present halfDay leave absent late }
+      leaves { pending approved rejected pendingInRange }
+      months {
+        month sales salesCount units netSales cogs salesReturns returnsNet returnCogs
+        purchases purchaseReturns orders expenses expensesNet profit
+      }
+      days { date sales count units }
+      categories { id name sales orders }
+      salesmen { id name sales orders }
+    }
+  }
+`;

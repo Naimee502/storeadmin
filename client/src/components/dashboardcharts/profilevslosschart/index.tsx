@@ -1,99 +1,35 @@
 import React, { useMemo } from "react";
 import { Bar } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Tooltip,
-  Legend,
-  Title,
-} from "chart.js";
+import { ChartCard, monthLabel, allZero, money } from "..";
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend, Title);
-
-interface TransactionEntry {
-  debit: number;
-  credit: number;
-  ledgerid: { id: string; ledgername: string };
-  productserviceid?: string | null;
-  variantid?: string | null;
-  remarks?: string | null;
-}
-
-interface Transaction {
-  id: string;
-  transactiondate: string;
-  entries: TransactionEntry[];
-  source: { docmodel: string; docid: string };
-  totaldebit: number;
-  totalcredit: number;
+interface Month {
+  month: string;
+  netSales: number;
+  returnsNet: number;
+  cogs: number;
+  returnCogs: number;
+  expensesNet: number;
+  profit: number;
 }
 
 export interface ProfitLossChartProps {
-  transactions?: Transaction[];
+  months: Month[];
+  profit: number;
+  costMissing: number;
+  loading?: boolean;
 }
 
-const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ transactions = [] }) => {
+const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ months, profit, costMissing, loading }) => {
   const { chartData, chartOptions } = useMemo(() => {
-    const getMonthYear = (timestamp: string) => {
-      let ts = Number(timestamp);
-      if (ts < 1e12) ts = ts * 1000;
-      const date = new Date(ts);
-      return date.toLocaleString("default", { month: "short", year: "numeric" });
-    };
-
-    const monthlyData: Record<string, { revenue: number; expense: number }> = {};
-
-    transactions.forEach((trx) => {
-      const monthYear = getMonthYear(trx.transactiondate);
-
-      if (!monthlyData[monthYear]) monthlyData[monthYear] = { revenue: 0, expense: 0 };
-
-      (trx.entries || []).forEach((entry) => {
-        const docmodel = trx.source?.docmodel;
-        const ledgername = entry.ledgerid?.ledgername || "";
-
-        if (docmodel === "SalesInvoice") {
-          if (entry.credit > 0) monthlyData[monthYear].revenue += entry.credit;
-          if (entry.debit > 0 && ledgername.includes("Commission")) {
-            monthlyData[monthYear].revenue -= entry.debit;
-          }
-        }
-
-        if (docmodel === "PurchaseInvoice") {
-          if (entry.debit > 0) monthlyData[monthYear].expense += entry.debit;
-        }
-        if (
-          ledgername.includes("Commission") ||
-          ledgername.includes("Tax") ||
-          ledgername.includes("Expense")
-        ) {
-          monthlyData[monthYear].expense += entry.debit;
-        }
-      });
-    });
-
-    const sortedMonths = Object.keys(monthlyData).sort((a, b) => {
-      const [aMonth, aYear] = a.split(" ");
-      const [bMonth, bYear] = b.split(" ");
-      return new Date(`${aMonth} 1, ${aYear}`).getTime() - new Date(`${bMonth} 1, ${bYear}`).getTime();
-    });
-
-    const profitLoss = sortedMonths.map((m) => monthlyData[m].revenue - monthlyData[m].expense);
-
+    const values = months.map((m) => m.profit);
     const data = {
-      labels: sortedMonths,
+      labels: months.map((m) => monthLabel(m.month)),
       datasets: [
         {
-          label: "Net Balance (₹)",
-          data: profitLoss,
-          backgroundColor: profitLoss.map((v) =>
-            v >= 0 ? "rgba(16, 185, 129, 0.7)" : "rgba(239, 68, 68, 0.7)"
-          ),
-          borderColor: profitLoss.map((v) =>
-            v >= 0 ? "rgba(5, 150, 105, 1)" : "rgba(220, 38, 38, 1)"
-          ),
+          label: "Profit (₹)",
+          data: values,
+          backgroundColor: values.map((v) => (v >= 0 ? "rgba(16, 185, 129, 0.7)" : "rgba(239, 68, 68, 0.7)")),
+          borderColor: values.map((v) => (v >= 0 ? "rgba(5, 150, 105, 1)" : "rgba(220, 38, 38, 1)")),
           borderWidth: 1,
         },
       ],
@@ -103,35 +39,52 @@ const ProfitLossChart: React.FC<ProfitLossChartProps> = ({ transactions = [] }) 
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { position: "top" as const, labels: { font: { size: 10 } } },
+        legend: { display: false },
         tooltip: {
           callbacks: {
-            label: function (context: any) {
-              const val = context.parsed.y;
-              return `₹ ${val.toLocaleString()}`;
+            label: (c: any) => {
+              const m = months[c.dataIndex];
+              return [
+                `Net sales: ${money(m.netSales)}`,
+                `Returns: −${money(m.returnsNet)}`,
+                `Cost of goods: −${money(m.cogs - m.returnCogs)}`,
+                `Expenses: −${money(m.expensesNet)}`,
+                `Profit: ${money(m.profit)}`,
+              ];
             },
           },
         },
       },
       scales: {
-        y: { beginAtZero: true, ticks: { font: { size: 10 } }, title: { display: true, text: "Amount (₹)", font: { size: 10 } } },
+        y: { ticks: { font: { size: 10 } }, title: { display: true, text: "Amount (₹)", font: { size: 10 } } },
         x: { ticks: { font: { size: 10 } } },
       },
     };
 
     return { chartData: data, chartOptions: options };
-  }, [transactions]);
+  }, [months]);
 
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-3 font-sans flex flex-col justify-between h-64 sm:h-72">
-      <div>
-        <h3 className="text-[12px] font-semibold text-slate-900">Profit vs Loss Trend</h3>
-        <p className="text-[10.5px] text-slate-500 mb-1">Monthly ledger net cashflow summary</p>
-      </div>
-      <div className="flex-1 min-h-[150px]">
-        <Bar data={chartData} options={chartOptions} />
-      </div>
-    </div>
+    <ChartCard
+      title="Profit vs Loss Trend"
+      subtitle="Sales − returns − cost of goods − expenses (GST excluded)"
+      right={
+        !loading && (
+          <span className={`text-[11px] font-semibold whitespace-nowrap ${profit >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+            {money(profit)}
+          </span>
+        )
+      }
+      loading={loading}
+      empty={allZero(months.flatMap((m) => [m.netSales, m.returnsNet, m.cogs, m.expensesNet]))}
+      footer={
+        costMissing > 0 && !loading ? (
+          <p className="pt-1 text-[10.5px] text-amber-600">{costMissing} items have no purchase rate, their cost is taken as 0</p>
+        ) : null
+      }
+    >
+      <Bar data={chartData} options={chartOptions} />
+    </ChartCard>
   );
 };
 
