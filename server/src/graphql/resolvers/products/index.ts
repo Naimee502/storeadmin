@@ -234,7 +234,7 @@ async function variantStockOf(productId: any, adminId: any, branchId: any, varia
 }
 
 /** Per-variant stock lookup for a set of products, in one aggregate. */
-async function stockLookup(products: any[], adminId: any, branchId: any) {
+export async function stockLookup(products: any[], adminId: any, branchId: any) {
   // Stock for every variant on this page in ONE aggregate, instead of one
   // (or two) getStockDetails() aggregates per variant — that was an N+1
   // that grew with the catalogue. Numbers are the same as before:
@@ -427,7 +427,7 @@ async function categoryFilterClause(filters: ColumnFilter[] | null | undefined, 
 }
 
 /** Products with a variant below its minimum stock, same rule as the list page. */
-async function lowStockProductIds(query: any, tenant: any) {
+export async function lowStockProductIds(query: any, tenant: any) {
   const rows: any[] = await ProductService.find(query)
     .select("_id isservice productvariants._id productvariants.minimumstock")
     .lean();

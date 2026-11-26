@@ -4,6 +4,7 @@ import { assertModuleOn } from "../../../utils/modulegate";
 import { notCleared } from "../../../utils/listquery";
 import { findInsights } from "../../../utils/insightfinder";
 import { salesmanScorecard } from "../../../utils/scorecard";
+import { dashboardSummary } from "../../../utils/dashboard";
 import { isActionAllowed } from "../../../utils/permissiongate";
 
 const isoOf = (d: any) => (d ? new Date(d).toISOString() : null);
@@ -80,6 +81,11 @@ export const insightResolvers = {
       });
       if (!allowed) return [];
       return salesmanScorecard(scope, Number(days) || 30);
+    },
+
+    getDashboardSummary: async (_: any, { branchid, from, to }: any, context: any) => {
+      const scope = await requireBackofficeTenant(context, { requestedBranchId: branchid });
+      return dashboardSummary(scope, context, { from, to });
     },
   },
 

@@ -54,10 +54,111 @@ export const insightTypeDefs = gql`
     changePercent: Int
   }
 
+  type DashboardTotal {
+    amount: Float!
+    count: Int!
+  }
+
+  type DashboardOrders {
+    "Open now, whatever their date."
+    pendingNow: Int!
+    pending: Int!
+    converted: Int!
+  }
+
+  type DashboardAttendance {
+    date: String!
+    present: Int!
+    halfDay: Int!
+    leave: Int!
+    absent: Int!
+    late: Int!
+  }
+
+  type DashboardLeaves {
+    "Waiting for approval now, whatever their date."
+    pending: Int!
+    approved: Int!
+    rejected: Int!
+    pendingInRange: Int!
+  }
+
+  type DashboardMonth {
+    "YYYY-MM"
+    month: String!
+    sales: Float!
+    salesCount: Int!
+    units: Float!
+    "Sales without GST."
+    netSales: Float!
+    "Cost of goods sold at the current purchase rate."
+    cogs: Float!
+    salesReturns: Float!
+    returnsNet: Float!
+    returnCogs: Float!
+    purchases: Float!
+    purchaseReturns: Float!
+    orders: Float!
+    expenses: Float!
+    expensesNet: Float!
+    "netSales - returnsNet - cogs + returnCogs - expensesNet"
+    profit: Float!
+  }
+
+  type DashboardDay {
+    date: String!
+    sales: Float!
+    count: Int!
+    units: Float!
+  }
+
+  type DashboardShare {
+    id: ID
+    name: String!
+    sales: Float!
+    orders: Float!
+  }
+
+  type DashboardSummary {
+    from: String!
+    to: String!
+    sales: DashboardTotal!
+    salesReturns: DashboardTotal!
+    purchases: DashboardTotal!
+    purchaseReturns: DashboardTotal!
+    expenses: DashboardTotal!
+    cashIn: Float!
+    cashOut: Float!
+    profit: Float!
+    "Items sold without a purchase rate; their cost is taken as 0."
+    costMissing: Int!
+    salesOrders: DashboardOrders!
+    purchaseOrders: DashboardOrders!
+    products: Int!
+    currentStock: Float!
+    lowStock: Int!
+    purchasedIn: Float!
+    soldOut: Float!
+    transferredOut: Float!
+    transfers: Int!
+    parties: Int!
+    staffActive: Int!
+    staffInactive: Int!
+    monthlyTarget: Float!
+    attendance: DashboardAttendance!
+    leaves: DashboardLeaves!
+    months: [DashboardMonth!]!
+    days: [DashboardDay!]!
+    categories: [DashboardShare!]!
+    salesmen: [DashboardShare!]!
+  }
+
   extend type Query {
     getBusinessPulse(kind: String, limit: Int): BusinessPulse!
     "How each salesman did over the last N days. A staff login only sees its own row."
     getSalesmanScorecard(days: Int): [SalesmanRow!]!
+    "Home dashboard totals for a date range (YYYY-MM-DD); defaults to the current financial year."
+    getDashboardSummary(branchid: ID, from: String, to: String): DashboardSummary!
   }
 
   extend type Mutation {
