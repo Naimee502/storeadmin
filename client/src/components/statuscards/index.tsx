@@ -18,6 +18,7 @@ import {
 } from "react-icons/fa";
 import { useAppSelector } from "../../redux/hooks";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
+import { todayYMD } from "../../utils/helper";
 
 interface StatsCardsProps {
   summary?: any;
@@ -51,6 +52,13 @@ const StatsCards: React.FC<StatsCardsProps> = ({ summary, loading }) => {
     if (!s.from || !s.to) return path;
     return `${path}?${new URLSearchParams({ tab, from: s.from, to: s.to }).toString()}`;
   };
+  // Pending orders are counted whatever their date, so the report opens on every date with Status = Active.
+  const pendingReport = (module: string, path: string, tab: string, fallback: string) => {
+    if (!isAllowed(module)) return fallback;
+    const today = todayYMD();
+    const to = s.to && s.to > today ? s.to : today;
+    return `${path}?${new URLSearchParams({ tab, from: "2000-01-01", to, status: "active" }).toString()}`;
+  };
 
   const rawStats = [
     // Financial
@@ -61,8 +69,8 @@ const StatsCards: React.FC<StatsCardsProps> = ({ summary, loading }) => {
     { moduleId: "salesinvoice", category: "financial", label: "Gross Profit", value: show(money(profit)), sub: "Sales − cost − expenses", icon: <FaChartLine />, path: report("reports.analytical", "/reports/analytical", "Gross Profit", "/reports/analytical"), color: profit >= 0 ? "text-emerald-600" : "text-rose-600", bgIcon: profit >= 0 ? "bg-emerald-50" : "bg-rose-50", borderHover: profit >= 0 ? "hover:border-emerald-400" : "hover:border-rose-400" },
 
     // Orders & Returns
-    { moduleId: "salesorder", category: "orders", label: "Pending SO", value: show(so.pendingNow ?? 0), sub: `${(so.pending ?? 0) + (so.converted ?? 0)} in period`, icon: <FaClipboardList />, path: "/salesorder", color: "text-amber-600", bgIcon: "bg-amber-50", borderHover: "hover:border-amber-400" },
-    { moduleId: "purchaseorder", category: "orders", label: "Pending PO", value: show(po.pendingNow ?? 0), sub: `${(po.pending ?? 0) + (po.converted ?? 0)} in period`, icon: <FaClipboardList />, path: "/purchaseorder", color: "text-purple-600", bgIcon: "bg-purple-50", borderHover: "hover:border-purple-400" },
+    { moduleId: "salesorder", category: "orders", label: "Pending SO", value: show(so.pendingNow ?? 0), sub: `${(so.pending ?? 0) + (so.converted ?? 0)} in period`, icon: <FaClipboardList />, path: pendingReport("reports.sales", "/reports/sales", "Sales Order", "/salesorder"), color: "text-amber-600", bgIcon: "bg-amber-50", borderHover: "hover:border-amber-400" },
+    { moduleId: "purchaseorder", category: "orders", label: "Pending PO", value: show(po.pendingNow ?? 0), sub: `${(po.pending ?? 0) + (po.converted ?? 0)} in period`, icon: <FaClipboardList />, path: pendingReport("reports.purchase", "/reports/purchase", "Purchase Order", "/purchaseorder"), color: "text-purple-600", bgIcon: "bg-purple-50", borderHover: "hover:border-purple-400" },
     { moduleId: "salesreturn", category: "orders", label: "Sales Returns", value: show(money(s.salesReturns?.amount)), sub: `${s.salesReturns?.count ?? 0} Cr Notes`, icon: <FaUndoAlt />, path: report("reports.sales", "/reports/sales", "Sales Return (CN)", "/salesreturn"), color: "text-rose-600", bgIcon: "bg-rose-50", borderHover: "hover:border-rose-400" },
     { moduleId: "purchasereturn", category: "orders", label: "Purchase Returns", value: show(money(s.purchaseReturns?.amount)), sub: `${s.purchaseReturns?.count ?? 0} Dr Notes`, icon: <FaUndoAlt />, path: report("reports.purchase", "/reports/purchase", "Purchase Return (DN)", "/purchasereturn"), color: "text-cyan-600", bgIcon: "bg-cyan-50", borderHover: "hover:border-cyan-400" },
 

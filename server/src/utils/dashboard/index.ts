@@ -119,8 +119,9 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   const piMatch = { ...live, billdate: textIn };
   const srMatch = { adminid, ...own, status: true, returndate: textIn };
   const prMatch = { adminid, ...own, status: true, returndate: textIn };
-  const soLive = { ...live };
-  const poLive = { ...live };
+  // Same rule as the order reports: an order cancelled either way is not live.
+  const soLive = { ...live, orderStatus: { $ne: "cancelled" } };
+  const poLive = { ...live, orderStatus: { $ne: "cancelled" } };
   const trMatch: any = { admin: adminid, status: true, transferdate: textIn };
   if (branchid) trMatch.frombranchid = branchid;
   if (own.createdby_id) trMatch.createdby_id = own.createdby_id;

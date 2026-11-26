@@ -24,7 +24,7 @@ export const normalizeToYMD = (date: Date | string | null | undefined): string |
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** Report opened from a dashboard tile: ?tab=…&from=YYYY-MM-DD&to=YYYY-MM-DD. */
+/** Report opened from a dashboard tile: ?tab=…&from=YYYY-MM-DD&to=YYYY-MM-DD&status=active (order stage). */
 export const reportLink = (tabIds: string[]) => {
   const q = new URLSearchParams(window.location.search);
   const ymd = /^\d{4}-\d{2}-\d{2}$/;
@@ -32,7 +32,8 @@ export const reportLink = (tabIds: string[]) => {
   const from = q.get("from") || "";
   const to = q.get("to") || "";
   const range = ymd.test(from) && ymd.test(to) && from <= to ? { fromDate: from, toDate: to } : null;
-  return { tab: tabIds.includes(tab) ? tab : null, range };
+  const status = ["active", "converted", "cancelled"].includes(q.get("status") || "") ? q.get("status") : null;
+  return { tab: tabIds.includes(tab) ? tab : null, range, status };
 };
 
 // Today as local "YYYY-MM-DD"; toISOString() would give yesterday before 5:30am IST.

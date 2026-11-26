@@ -62,8 +62,8 @@ const PurchaseReports: React.FC = () => {
   // Default last 30 days — set up front so the first fetch is already ranged.
   const [link] = useState(() => reportLink(reportTabs.map((t) => t.id)));
   const [activeTab, setActiveTab] = useState(link.tab || reportTabs[0].id);
-  const [filters, setFilters] = useState<{ [key: string]: any }>(() => link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() });
-  const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>(() => link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() });
+  const [filters, setFilters] = useState<{ [key: string]: any }>(() => ({ ...(link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() }), ...(link.status ? { orderStatus: link.status } : {}) }));
+  const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>(() => ({ ...(link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() }), ...(link.status ? { orderStatus: link.status } : {}) }));
 
   // Scope (same derivation as the purchase hooks)
   const { type, admin, branch, staff } = useAppSelector((state) => state.auth);

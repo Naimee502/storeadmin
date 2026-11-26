@@ -126,7 +126,7 @@ const SalesReports: React.FC = () => {
 
   // Linked range, else last 30 days
   useEffect(() => {
-    const range = link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() };
+    const range = { ...(link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() }), ...(link.status ? { orderStatus: link.status } : {}) };
     setFilters(range);
     setAppliedFilters(range);
     // eslint-disable-next-line react-hooks/exhaustive-deps
