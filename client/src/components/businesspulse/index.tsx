@@ -24,6 +24,8 @@ const KINDS: Record<string, { label: string; icon: React.ReactNode; color: strin
 };
 const money = (n: any) => `₹${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 const iconBtn = "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800";
+// Evidence rows that carry a quantity, not rupees.
+const QTY_LABELS = ["In stock", "Made", "Pending"];
 
 const BusinessPulse: React.FC = () => {
   const navigate = useNavigate();
@@ -32,7 +34,6 @@ const BusinessPulse: React.FC = () => {
   const allowed = selectIsModuleAllowed(fullState, "reports.pulse");
   const canSee = (kind: string) => selectIsModuleAllowed(fullState, KINDS[kind]?.needs || "");
   const [kind, setKind] = useState("all");
-  const [open, setOpen] = useState("");
 
   // A kind tab loads that kind's own cards, not just the first ones of all kinds.
   const { data, loading } = useQuery(GET_BUSINESS_PULSE, {
@@ -80,7 +81,7 @@ const BusinessPulse: React.FC = () => {
     onClick: (_: any, els: any[]) => { if (els?.length) setKind(shown[els[0].index]); },
     onHover: (e: any, els: any[]) => { if (e?.native?.target) e.native.target.style.cursor = els?.length ? "pointer" : "default"; },
     plugins: {
-      legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } },
+      legend: { display: false },
       tooltip: { callbacks: { label: (c: any) => ` ${money(c.parsed)}` } },
     },
   };
@@ -103,7 +104,6 @@ const BusinessPulse: React.FC = () => {
       dispatch(showMessage({ message: e?.message || "Scan failed.", type: "error" }));
     }
   };
-  const stop = (e: React.MouseEvent) => e.stopPropagation();
 
   return (
     <div className="flex h-80 flex-col rounded-lg border border-slate-200 bg-white p-2.5 font-sans">
@@ -149,12 +149,22 @@ const BusinessPulse: React.FC = () => {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 gap-2 pt-2">
-          <div className="relative w-2/5 shrink-0">
-            <Doughnut data={chartData} options={chartOptions} />
-            {/* Centre label sits above the legend, so it is nudged up. */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 bottom-10 flex flex-col items-center justify-center">
-              <span className="text-[13px] font-semibold text-slate-900">{money(atStake)}</span>
-              <span className="text-[10px] text-slate-500">at stake</span>
+          <div className="flex w-[150px] shrink-0 flex-col items-center gap-1.5">
+            <div className="relative h-[120px] w-[120px]">
+              <Doughnut data={chartData} options={chartOptions} />
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-[12px] font-semibold text-slate-900">{money(atStake)}</span>
+                <span className="text-[9.5px] text-slate-500">at stake</span>
+              </div>
+            </div>
+            <div className="w-full space-y-0.5 overflow-y-auto">
+              {shown.map((k) => (
+                <button key={k} type="button" onClick={() => setKind(k)} className="flex w-full items-center gap-1 rounded px-1 text-left text-[10.5px] hover:bg-slate-50">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: KINDS[k].hex }} />
+                  <span className="min-w-0 flex-1 truncate text-slate-600">{KINDS[k].label}</span>
+                  <span className="shrink-0 font-medium text-slate-800">{money(values[k])}</span>
+                </button>
+              ))}
             </div>
           </div>
           <div className="min-w-0 flex-1 overflow-y-auto pr-0.5">
@@ -163,17 +173,16 @@ const BusinessPulse: React.FC = () => {
             ) : (
               insights.map((i: any) => {
                 const k = KINDS[i.kind];
-                const isOpen = open === i.id;
                 return (
                   <div key={i.id} className="border-b border-slate-100 last:border-0">
-                    <div className="flex cursor-pointer items-center gap-1.5 py-1.5 hover:bg-slate-50" onClick={() => setOpen(isOpen ? "" : i.id)}>
+                    <div className="flex items-center gap-1.5 pt-1.5">
                       <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded ${k?.bg} ${k?.color}`}>{k?.icon}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[12px] font-semibold text-slate-900">{i.name}</p>
                         <p className="truncate text-[10.5px] text-slate-500">{i.title}</p>
                       </div>
                       <span className="shrink-0 text-[11.5px] font-semibold text-slate-700">{money(i.value)}</span>
-                      <div className="flex shrink-0 items-center gap-0.5" onClick={stop}>
+                      <div className="flex shrink-0 items-center gap-0.5">
                         {i.mobile && <a href={`tel:${i.mobile}`} title="Call" className={iconBtn}><Phone size={11} /></a>}
                         {i.mobile && (
                           <a href={waLink(i.mobile, i.draftmessage)} target="_blank" rel="noreferrer" title="WhatsApp" className={iconBtn}>
@@ -190,8 +199,8 @@ const BusinessPulse: React.FC = () => {
                         <button type="button" title="Not relevant" className={iconBtn} onClick={() => act(i.id, "dismissed")}><X size={11} /></button>
                       </div>
                     </div>
-                    {isOpen && (
-                      <div className="mb-1.5 ml-7 rounded border border-slate-100 bg-slate-50 px-2 py-1">
+                    {(i.reason || i.evidence?.length > 0) && (
+                      <div className="mb-1.5 ml-7 mt-1 rounded border border-slate-100 bg-slate-50 px-2 py-1">
                         {(i.mobile || i.city) && <p className="text-[10px] text-slate-400">{[i.mobile, i.city].filter(Boolean).join(" · ")}</p>}
                         <p className="text-[10.5px] leading-snug text-slate-600">{i.reason}</p>
                         {(i.evidence || []).map((e: any, n: number) => (
@@ -200,7 +209,11 @@ const BusinessPulse: React.FC = () => {
                               {e.label}
                               {e.detail ? <span className="text-slate-400"> · {e.detail}</span> : null}
                             </span>
-                            {e.amount != null && <span className="shrink-0 font-medium text-slate-700">{money(e.amount)}</span>}
+                            {e.amount != null && (
+                              <span className="shrink-0 font-medium text-slate-700">
+                                {QTY_LABELS.includes(e.label) ? Number(e.amount).toLocaleString("en-IN") : money(e.amount)}
+                              </span>
+                            )}
                           </div>
                         ))}
                       </div>
