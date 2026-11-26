@@ -28,6 +28,9 @@ const reportTabsObj = [
     { id: "Expense Notes", label: "Expense Notes", icon: <FaReceipt className="text-[12px] text-rose-600" /> },
 ];
 
+// Statement tabs (one block, not a list).
+const STATEMENTS = ["Profit & Loss", "Balance Sheet", "Balance Sheet (Corrected)", "Cash Flow Statement"];
+
 const AccountingFinanceReports: React.FC = () => {
     const [link] = useState(() => reportLink(reportTabsObj.map((t) => t.id)));
     const [activeTab, setActiveTab] = useState(link.tab || reportTabsObj[0].id);
@@ -906,6 +909,9 @@ const AccountingFinanceReports: React.FC = () => {
                     exportFileName={exportFileName}
                     /* Cash flow rows are already subtotals; a column sum would count them twice. */
                     showTotals={activeTab !== "Cash Flow Statement" && activeTab !== "Profit & Loss"}
+                    // Statements read top to bottom: all lines on one page, so Net Profit is never on page 2.
+                    key={STATEMENTS.includes(activeTab) ? `stmt:${activeTab}` : "list"}
+                    defaultEntriesPerPage={STATEMENTS.includes(activeTab) ? 100 : 10}
                     netTotal={netTotal}
                     pdfSubtitle={pdfSubtitle}
                 />
