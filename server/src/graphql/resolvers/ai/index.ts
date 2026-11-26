@@ -26,6 +26,7 @@ import { StockMove } from "../../../models/stockmove";
 import { SalesOrder } from "../../../models/salesorder";
 import { Payment } from "../../../models/payments";
 import { stockLookup } from "../products";
+import { isLowStock } from "../../../utils/dashboard";
 import { leadQuery, followupQuery, stagesOf, nextLeadNumber, formatLead, LEAD_POPULATE } from "../lead";
 
 const DAY = 86400000;
@@ -473,18 +474,24 @@ async function agentTools(scope: any, business = false): Promise<AiTool[]> {
     },
     {
       name: "low_stock",
-      description: "Items below their minimum stock now, with stock in hand, the minimum and how many short.",
+      description: "Items low on stock now (below minimum, or at / below the reorder level), with stock in hand, minimum and reorder level.",
       parameters: { type: "object", properties: { limit: { type: "integer" } } },
       run: async (a) => {
-        const products: any[] = await ProductService.find({ adminid: scope.adminid, status: true, isservice: { $ne: true }, "productvariants.minimumstock": { $gt: 0 } })
-          .select("name productvariants._id productvariants.name productvariants.minimumstock").lean();
+        const products: any[] = await ProductService.find({
+          adminid: scope.adminid, status: true, isservice: { $ne: true },
+          $or: [{ "productvariants.minimumstock": { $gt: 0 } }, { "productvariants.reorderlevel": { $gt: 0 } }],
+        }).select("name productvariants._id productvariants.name productvariants.minimumstock productvariants.reorderlevel").lean();
         const stockFor = await stockLookup(products, oid(scope.adminid), scope.branchid ? oid(scope.branchid) : undefined);
         const rows: any[] = [];
         for (const p of products) {
           for (const v of p.productvariants || []) {
-            const min = Number(v.minimumstock) || 0;
             const have = Number(stockFor(p._id, v._id).currentstock) || 0;
-            if (min > 0 && have < min) rows.push({ item: v.name && v.name !== p.name ? `${p.name} - ${v.name}` : p.name, inStock: have, minimum: min, short: min - have });
+            if (!isLowStock(have, v)) continue;
+            const min = Number(v.minimumstock) || 0;
+            rows.push({
+              item: v.name && v.name !== p.name ? `${p.name} - ${v.name}` : p.name,
+              inStock: have, minimum: min || null, reorderLevel: Number(v.reorderlevel) || null, short: Math.max(min - have, 0),
+            });
           }
         }
         return rows.sort((x, y) => y.short - x.short).slice(0, Math.min(Number(a?.limit) || 15, 40));

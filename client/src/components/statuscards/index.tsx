@@ -77,7 +77,7 @@ const StatsCards: React.FC<StatsCardsProps> = ({ summary, loading }) => {
     // Inventory & Stock
     { moduleId: "products", category: "inventory", label: "Total Products", value: show(s.products ?? 0), sub: "Catalog Items", icon: <FaArchive />, path: "/products", color: "text-emerald-600", bgIcon: "bg-emerald-50", borderHover: "hover:border-emerald-400" },
     { moduleId: "products", category: "inventory", label: "Stock Units", value: show(qty(s.currentStock)), sub: "Total Stock Qty", icon: <FaBoxes />, path: report("reports.stock", "/reports/stock", "Current Stock", "/products"), color: "text-blue-600", bgIcon: "bg-blue-50", borderHover: "hover:border-blue-400" },
-    { moduleId: "products", category: "inventory", label: "Low Stock Alert", value: show(s.lowStock ?? 0), sub: "Products Below Minimum", icon: <FaExclamationTriangle />, path: "/products?filter=lowstock", color: "text-rose-600", bgIcon: "bg-rose-50", borderHover: "hover:border-rose-400" },
+    { moduleId: "products", category: "inventory", label: "Low Stock Alert", value: show(s.lowStock ?? 0), sub: "Items Below Minimum", icon: <FaExclamationTriangle />, path: report("reports.stock", "/reports/stock", "Low Stock", "/products?filter=lowstock"), color: "text-rose-600", bgIcon: "bg-rose-50", borderHover: "hover:border-rose-400" },
     { moduleId: "transferstock", category: "inventory", label: "Stock Transfers", value: show(qty(s.transferredOut)), sub: `${s.transfers ?? 0} Shipments`, icon: <FaExchangeAlt />, path: report("reports.stock", "/reports/stock", "Stock Transfers", "/transferstock"), color: "text-orange-600", bgIcon: "bg-orange-50", borderHover: "hover:border-orange-400" },
 
     // HR & Operations

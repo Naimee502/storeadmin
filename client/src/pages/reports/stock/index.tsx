@@ -103,7 +103,14 @@ const StockReports: React.FC = () => {
   );
   }, [allProducts, deletedProducts]);
 
-  const lowStock = currentStock.filter((s: any) => s.currentStock <= (s.reorderLevel || 0));
+  // Below minimum, or at / below the reorder level; active products only (same rule as the dashboard tile).
+  const deletedSet = useMemo(() => new Set(deletedProducts.map((d: any) => d.id)), [deletedProducts]);
+  const lowStock = currentStock.filter((s: any) => {
+    if (deletedSet.has(s.productId)) return false;
+    const min = Number(s.minimumStock) || 0;
+    const reorder = Number(s.reorderLevel) || 0;
+    return (min > 0 && s.currentStock < min) || (reorder > 0 && s.currentStock <= reorder);
+  });
   const stockValuation = currentStock;
 
   const stockTransfers = useMemo(() => {

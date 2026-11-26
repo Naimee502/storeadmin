@@ -16,7 +16,7 @@ import { Attendance, LeaveRequest } from "../../models/attendance";
 import { convertToBaseUnit } from "../unitconversation";
 import { istDate } from "../ist";
 import { TenantError, type TenantScope } from "../tenant";
-import { buildProductListQuery, stockLookup, lowStockProductIds } from "../../graphql/resolvers/products";
+import { buildProductListQuery, stockLookup } from "../../graphql/resolvers/products";
 import { hiddenReturnedInvoiceIds as hiddenSalesIds } from "../../graphql/resolvers/salesinvoice";
 import { hiddenReturnedInvoiceIds as hiddenPurchaseIds } from "../../graphql/resolvers/purchaseinvoice";
 
@@ -26,6 +26,13 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 const num = (v: any) => Number(v) || 0;
 const key = (...parts: any[]) => parts.map((p) => (p ? String(p) : "")).join(":");
+
+/** Low stock, same rule as Stock Reports > Low Stock: below minimum, or at / below the reorder level. */
+export const isLowStock = (stock: number, v: any) => {
+  const min = Number(v?.minimumstock) || 0;
+  const reorder = Number(v?.reorderlevel) || 0;
+  return (min > 0 && stock < min) || (reorder > 0 && stock <= reorder);
+};
 
 /** Current Indian financial year as YYYY-MM-DD bounds. */
 export const currentFy = () => {
@@ -336,15 +343,18 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
 
   // Stock as it is now, the same way the products list counts it.
   const { query: productQuery, tenant } = await buildProductListQuery({ branchid: branchid ? String(branchid) : undefined }, context);
-  const [productCount, stockRows, lowIds] = await Promise.all([
+  const [productCount, stockRows] = await Promise.all([
     ProductService.countDocuments(productQuery),
-    ProductService.find(productQuery).select("_id isservice productvariants._id").lean(),
-    lowStockProductIds(productQuery, tenant),
+    ProductService.find(productQuery).select("_id isservice productvariants._id productvariants.minimumstock productvariants.reorderlevel").lean(),
   ]);
   const goods = (stockRows as any[]).filter((p) => !p.isservice && p.productvariants?.length);
   const stockFor = await stockLookup(goods, tenant.adminid, tenant.branchid);
   const currentStock = goods.reduce(
     (s, p) => s + p.productvariants.reduce((vs: number, v: any) => vs + num(stockFor(p._id, v._id).currentstock), 0),
+    0
+  );
+  const lowStock = goods.reduce(
+    (n, p) => n + p.productvariants.filter((v: any) => isLowStock(num(stockFor(p._id, v._id).currentstock), v)).length,
     0
   );
 
@@ -388,7 +398,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
     purchaseOrders: { pendingNow: poPendingNow, pending: isTrue(poPeriod, false), converted: isTrue(poPeriod, true) },
     products: productCount,
     currentStock: r2(currentStock),
-    lowStock: lowIds.length,
+    lowStock,
     purchasedIn: r2(purchasedIn),
     soldOut: r2(soldOut),
     transferredOut: r2(transferredOut),

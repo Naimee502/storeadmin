@@ -427,7 +427,7 @@ async function categoryFilterClause(filters: ColumnFilter[] | null | undefined, 
 }
 
 /** Products with a variant below its minimum stock, same rule as the list page. */
-export async function lowStockProductIds(query: any, tenant: any) {
+async function lowStockProductIds(query: any, tenant: any) {
   const rows: any[] = await ProductService.find(query)
     .select("_id isservice productvariants._id productvariants.minimumstock")
     .lean();
