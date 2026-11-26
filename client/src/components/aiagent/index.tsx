@@ -13,11 +13,12 @@ const CRM_STARTERS = [
 ];
 
 const BUSINESS_STARTERS = [
+  "Kitne orders pending hain, sabse purane kaun se?",
+  "Is hafte kitna collection aaya, cash aur UPI alag?",
+  "Kis kis ko payment reminder bhejna chahiye?",
+  "કયો માલ minimum stock થી ઓછો છે?",
   "Is mahine ka sale kitna hua, pichle mahine se kitna farak?",
-  "કોના કેટલા પૈસા બાકી છે?",
-  "Kaun sa salesman achha perform kar raha he?",
-  "Which items are about to run out?",
-];
+]
 
 const STEP_LABEL: Record<string, string> = {
   crm_summary: "CRM summary",
@@ -94,7 +95,7 @@ const AiAgent = ({ compact = false, scope = "crm" }: { compact?: boolean; scope?
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-[13px] font-semibold text-slate-900">{scope === "business" ? "Business Assistant" : "CRM Assistant"}</h3>
-          <p className="truncate text-[11px] text-slate-500">Asks your own data. It prepares; you send.</p>
+          <p className="truncate text-[11px] text-slate-500">{scope === "business" ? "Orders, collection, stock and sales, from your own data." : "Asks your own data. It prepares; you send."}</p>
         </div>
         <select value={lang} onChange={(e) => changeLang(e.target.value as AiLang)} aria-label="Answer language"
           className="h-6 shrink-0 rounded border border-slate-200 bg-white px-1 text-[11px] text-slate-600">
