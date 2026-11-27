@@ -40,6 +40,9 @@ function getPurchaseRate(variant: IProductVariant, overrideRate?: number): numbe
   return rate;
 }
 
+/** Stock quantity to 3 decimals; fractional Kg / Ltr sums otherwise pile up float noise (206.39999). */
+export const roundQty = (n: any) => Math.round((Number(n) || 0) * 1000) / 1000;
+
 export async function manageStock(params: StockManagerParams, attempt = 0): Promise<any> {
   const {
     adminId,
@@ -146,6 +149,7 @@ export async function manageStock(params: StockManagerParams, attempt = 0): Prom
     default:
       throw new Error(`Unknown stock action: ${action}`);
   }
+  stock.currentstock = roundQty(stock.currentstock);
 
   if (isMovement) {
     const prevAvg = Number(stock.averagecost) > 0 ? Number(stock.averagecost) : rate;
@@ -230,9 +234,9 @@ export async function getStockDetails(
   ]);
 
   return {
-    openingstock: result[0]?.openingstock || 0,
-    closingstock: result[0]?.closingstock || 0,
-    currentstock: result[0]?.currentstock || 0,
+    openingstock: roundQty(result[0]?.openingstock),
+    closingstock: roundQty(result[0]?.closingstock),
+    currentstock: roundQty(result[0]?.currentstock),
     openingstockamount: result[0]?.openingstockamount || 0,
     currentstockamount: result[0]?.currentstockamount || 0,
     closingstockamount: result[0]?.closingstockamount || 0,

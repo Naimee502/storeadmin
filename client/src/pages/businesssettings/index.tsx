@@ -790,8 +790,7 @@ const ModulesTab: React.FC<{ adminId?: string; dispatch: any }> = ({
   useEffect(() => { setKindId(targetAdmin?.businesskind || ""); }, [targetAdmin?.businesskind]);
   const profile = withKind(BUSINESS_PROFILES.find((p) => p.id === profileId), kindId);
   const starter = starterMasters(profile);
-  const starterText = [starter.units.length && `units ${starter.units.map((u) => u.name).join(", ")}`,
-    starter.categories.length && `categories ${starter.categories.join(", ")}`].filter(Boolean).join("; ");
+  const starterText = starter.units.map((u) => u.name).join(", ");
   const addStarter = async () => {
     try {
       const { data } = await addStarterMasters({ variables: { adminid: adminId, starter } });
@@ -916,7 +915,7 @@ const ModulesTab: React.FC<{ adminId?: string; dispatch: any }> = ({
         )}
         {starterText && (
           <div className="flex flex-wrap items-center gap-2 border-t border-indigo-100 pt-2 text-[12px] text-slate-700">
-            <span>Starter masters: {starterText}.</span>
+            <span>Starter units: {starterText}.</span>
             <Button variant="outline" onClick={addStarter} disabled={addingStarter}>Add Starter Masters</Button>
             <span className="text-[11px] text-slate-500">Only names the business does not have yet are added.</span>
           </div>

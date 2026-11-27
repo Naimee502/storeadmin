@@ -39,7 +39,7 @@ export default function SalesmanCatalog() {
   // the rest of the catalogue (and, before the resolver was sorted, WHICH rows
   // came back could change between loads).
   const { data } = useQuery(GET_PRODUCTS, {
-    variables: { adminid },
+    variables: { adminid, allMyBranches: true },
     skip: !adminid,
   });
 

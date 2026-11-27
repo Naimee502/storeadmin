@@ -15,6 +15,7 @@ import { billNumberGuard, nextMainBillNumber } from "../../utils/billnumber";
 import { ProductBranchStock, writeStockRow } from "../productbranchstock";
 import { moveOf } from "../stockmove";
 import { ProductService } from "../products";
+import { sellerState } from "../../utils/branchwise";
 import { convertToBaseUnit } from "../../utils/unitconversation";
 import { applyInvoiceToPartyStock } from "../../utils/partystock";
 import { Transaction } from "../transactions";
@@ -220,7 +221,7 @@ salesReturnSchema.statics.adjustStockAndTransactions = async function (oldRet: a
   if (!customer?.ledgerid) throw new Error("❌ Customer ledger missing!");
 
   const settings: any = await AdminSettings.getOrCreateForAdmin(newRet.adminid);
-  const companyState = settings?.companyState || "gujarat";
+  const companyState = await sellerState(settings, newRet.adminid, newRet.branchid);
   const partyState = customer?.state || "gujarat";
   const isIgst = companyState.toLowerCase() !== partyState.toLowerCase() && partyState !== "default";
 

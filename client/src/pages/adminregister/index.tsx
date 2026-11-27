@@ -97,7 +97,7 @@ const AdminRegister = () => {
             ...(businesskind ? { businesskind } : {}),
             allowedmodules: preset ? profileModules(preset) : allModules,
             ...(preset?.fields ? { formfields: preset.fields } : {}),
-            ...(addStarter && (starter.units.length || starter.categories.length) ? { starter } : {}),
+            ...(addStarter && starter.units.length ? { starter } : {}),
           },
         },
       });
@@ -248,11 +248,10 @@ const AdminRegister = () => {
             {preset && (
               <div className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-[12px] text-slate-600 space-y-1">
                 <div>{preset.note}</div>
-                {(starter.units.length > 0 || starter.categories.length > 0) && (
+                {starter.units.length > 0 && (
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input type="checkbox" className="mt-0.5 h-3.5 w-3.5" checked={addStarter} onChange={(e) => setAddStarter(e.target.checked)} />
-                    <span>Add starter masters: {[starter.units.length && `units ${starter.units.map((u) => u.name).join(", ")}`,
-                      starter.categories.length && `categories ${starter.categories.join(", ")}`].filter(Boolean).join("; ")}</span>
+                    <span>Add starter units: {starter.units.map((u) => u.name).join(", ")}</span>
                   </label>
                 )}
               </div>

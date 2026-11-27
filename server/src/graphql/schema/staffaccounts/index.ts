@@ -43,6 +43,8 @@ export const staffAccountTypeDefs = gql`
     id: ID!
     admin: Admin
     branchid: Branch
+    "Other branches this staff member works for (branch-wise masters)."
+    branchids: [ID!]
     accountgroupid: AccountGroup
     ledgerid: AccountLedger
     staffcode: String
@@ -70,6 +72,7 @@ export const staffAccountTypeDefs = gql`
   input StaffAccountInput {
     admin: ID
     branchid: ID
+    branchids: [ID!]
     accountgroupid: ID
     name: String
     mobile: String

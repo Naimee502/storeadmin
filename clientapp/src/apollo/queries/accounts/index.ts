@@ -1,9 +1,9 @@
 import { gql } from '@apollo/client';
 
 export const GET_PRODUCTS = gql`
-  query GetProducts($adminid: ID!, $limit: Int, $offset: Int, $name_contains: String, $categoryid: ID, $instockfirst: Boolean) {
+  query GetProducts($adminid: ID!, $limit: Int, $offset: Int, $name_contains: String, $categoryid: ID, $instockfirst: Boolean, $allMyBranches: Boolean) {
     getProductServices(
-      filter: { adminid: $adminid, name_contains: $name_contains, categoryid: $categoryid, instockfirst: $instockfirst }
+      filter: { adminid: $adminid, name_contains: $name_contains, categoryid: $categoryid, instockfirst: $instockfirst, allMyBranches: $allMyBranches }
       limit: $limit
       offset: $offset
     ) {
@@ -498,6 +498,7 @@ export const GET_ADMIN_SETTINGS = gql`
   query GetAdminSettings($adminid: ID!) {
     getAdminSettings(adminid: $adminid) {
       id
+      branchWiseMasters
       onlineBookingAllowed
       bookingOn
       deliveryMode

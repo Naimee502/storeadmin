@@ -69,7 +69,7 @@ import { batchResolvers } from "./batches";
 import { withBatches } from "../../utils/batches";
 import { serialResolvers } from "./serials";
 import { jewelleryResolvers, withJewellery } from "./jewellery";
-import { withBranchMasters } from "../../utils/branchwise";
+import { withBranchMasters, withSplitOrders } from "../../utils/branchwise";
 import { restaurantResolvers } from "./restaurant";
 import { withSerials } from "../../utils/serials";
 import { withRxNotify } from "../../utils/clinic";
@@ -141,7 +141,7 @@ const guarded = guardResolvers([
     withOfflineWrites(priceListResolvers, { model: PriceList, typename: "PriceList", tenant: "adminid", add: "createPriceList", edit: "updatePriceList", del: "deletePriceList" }),
     { model: PriceAssignment, typename: "PriceAssignment", tenant: "adminid", add: "createPriceAssignment", edit: "updatePriceAssignment", del: "deletePriceAssignment" }
   ),
-  withOfflineActions(withBatches(withLoyalty(salesOrderResolvers, "SalesOrder"), "SalesOrder", ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered"]), SalesOrder, ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered", "assignOrderDeliveryBoy"]),
+  withSplitOrders(withOfflineActions(withBatches(withLoyalty(salesOrderResolvers, "SalesOrder"), "SalesOrder", ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered"]), SalesOrder, ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered", "assignOrderDeliveryBoy"])),
   withSupplierNotify(withOfflineActions(purchaseOrderResolvers, PurchaseOrder, ["confirmPurchaseOrder", "markPurchaseOrderReceived"])),
   withOfflineWrites(
     withOfflineWrites(attendanceResolvers, { model: Holiday, typename: "Holiday", tenant: "adminid", add: "addHoliday", edit: "editHoliday", del: "deleteHoliday" }),

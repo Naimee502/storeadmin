@@ -34,6 +34,7 @@ import { useAccessRolesQuery, useDepartmentsQuery } from "../../graphql/hooks/ac
 import { selectModuleActions } from "../../redux/slices/permissions";
 import { useServerTable, useServerPaging } from "../../hooks/useservertable";
 import { fieldOn } from "../../hooks/useformmode";
+import { useBranchWise } from "../../hooks/usebranchwise";
 
 // Columns the server can filter (Seq Number is per page).
 const SERVER_FILTER_KEYS = ["name", "mobile", "email", "salary", "commission", "target", "accountgroupname", "role", "status"];
@@ -42,6 +43,7 @@ const EMPTY_DOCTOR = { isdoctor: false, specialization: "", qualification: "", r
 
 type FormValues = {
   branchid: string;
+  branchids: string[];
   accountgroupid: string;
   name: string;
   mobile: string;
@@ -138,8 +140,10 @@ const StaffAccounts = () => {
   const deliveryMode = useAppSelector((s: any) => s.adminsettings.settings?.deliveryMode);
   const { data: roleData } = useAccessRolesQuery(false);
 
+  const bw = useBranchWise();
   const [formValues, setFormValues] = useState<FormValues>({
     branchid: branchId || "",
+    branchids: [],
     accountgroupid: "",
     name: "",
     mobile: "",
@@ -212,6 +216,7 @@ const StaffAccounts = () => {
   const handleEdit = useCallback((row: any) => {
     setFormValues({
       branchid: row.branchid?.id || branchId || "",
+      branchids: row.branchids || [],
       accountgroupid: row.accountgroupid?.id || "",
       name: row.name || "",
       mobile: row.mobile || "",
@@ -271,6 +276,7 @@ const StaffAccounts = () => {
     // main payload
     const payload: any = {
       branchid: formValues.branchid || branchId || null,
+      ...(bw.pickBranch ? { branchids: formValues.branchids.filter((x) => x !== formValues.branchid) } : {}),
       accountgroupid: formValues.accountgroupid,
       name: formValues.name,
       mobile: formValues.mobile,
@@ -327,12 +333,13 @@ const StaffAccounts = () => {
     }
 
     dispatch(hideLoading());
-  }, [formValues, selectedFile, isEditing, editingId, doctor, wasDoctor, clinicOn]);
+  }, [formValues, selectedFile, isEditing, editingId, doctor, wasDoctor, clinicOn, bw.pickBranch]);
 
   // Empty form with the staff account group pre-filled.
   function resetForm() {
     setFormValues({
       branchid: branchId || "",
+      branchids: [],
       accountgroupid: staffAccountGroupId,
       name: "",
       mobile: "",
@@ -597,6 +604,19 @@ const StaffAccounts = () => {
               searchable
               placeholder="No role"
             />
+
+            {bw.pickBranch && isFieldEnabled("branchids") && (
+              <FormField
+                label="Also Works For Branches"
+                name="branchids"
+                type="multiselect"
+                value={formValues.branchids}
+                onChange={(e) => handleFormChange("branchids", e.target.value)}
+                options={bw.branchOptions.slice(1).filter((o) => o.value !== formValues.branchid)}
+                searchable
+                placeholder="Home branch only"
+              />
+            )}
 
             {/* Assigned Channels (Only for Salesman) */}
             {isFieldEnabled("assignedChannels") && formValues.role === "salesman" && (

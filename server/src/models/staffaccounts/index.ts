@@ -31,6 +31,8 @@ const staffAccountSchema = new mongoose.Schema(
     // Optional: department and access role (its permissions sit between branch and staff).
     departmentid: { type: mongoose.Schema.Types.ObjectId, ref: "Department" },
     accessroleid: { type: mongoose.Schema.Types.ObjectId, ref: "AccessRole" },
+    // Other branches this staff member works for (branch-wise masters); unset = home branch only.
+    branchids: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Branch" }], default: undefined },
 
     assignedChannels: [
       { type: mongoose.Schema.Types.ObjectId, ref: "Channel" }

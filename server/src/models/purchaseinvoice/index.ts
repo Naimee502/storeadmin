@@ -4,6 +4,7 @@ import { billNumberGuard, nextMainBillNumber } from "../../utils/billnumber";
 import { ProductBranchStock, writeStockRow } from "../productbranchstock";
 import { moveOf } from "../stockmove";
 import { ProductService } from "../products";
+import { sellerState } from "../../utils/branchwise";
 import { convertToBaseUnit } from "../../utils/unitconversation";
 import { Transaction } from "../transactions";
 import { Payment } from "../payments";
@@ -24,7 +25,7 @@ export async function purchaseIgstLedger(adminid: any, branchid: any, partyacc: 
   const party: any = partyacc ? await Account.findById(partyacc).select("state").lean() : null;
   // Same rule as sales: a party with no state counts as Gujarat.
   const theirs = String(party?.state || "gujarat").toLowerCase();
-  if (theirs === "default" || theirs === String(settings.companyState || "gujarat").toLowerCase()) return null;
+  if (theirs === "default" || theirs === String(await sellerState(settings, adminid, branchid)).toLowerCase()) return null;
   const igst: any = await AccountLedger.findOne({ ledgername: "Input IGST", admin: adminid }).select("_id").lean();
   if (igst) return igst._id;
   const acc: any = await getOrCreateAccount("Input IGST", "assets", adminid, branchid);

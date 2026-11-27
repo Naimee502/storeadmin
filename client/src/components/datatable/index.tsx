@@ -28,6 +28,7 @@ import FormField from "../formfiled";
 import FormSwitch from "../formswitch";
 import Button from "../button";
 import { splitPartyLabel } from "../../utils/partylabel";
+import { fieldOn } from "../../hooks/useformmode";
 
 /** Listing state (search, filters, page) kept per tab and per table in sessionStorage. */
 const tableStateKey = (title: string) =>
@@ -162,6 +163,8 @@ interface DataTableProps {
     /** Server-driven paging: the parent fetches one page and owns page/size/search. */
     serverPaging?: ServerPaging;
     formFields?: FormField[];
+    /** Form permissions for the inline form; fields switched off are not shown. */
+    formRules?: { perms?: Record<string, any>; mode: "add" | "edit" };
     formValues?: { [key: string]: any };
     formErrors?: { [key: string]: string };
     onFormChange?: (name: string, value: any) => void;
@@ -226,7 +229,8 @@ const DataTable: React.FC<DataTableProps> = ({
     onExport,
     isLoading = false,
     serverPaging,
-    formFields,
+    formFields: allFormFields,
+    formRules,
     formValues,
     formErrors,
     onFormChange,
@@ -237,6 +241,7 @@ const DataTable: React.FC<DataTableProps> = ({
     toolbarActions,
     compact = true,
 }) => {
+    const formFields = formRules && allFormFields ? allFormFields.filter((f) => fieldOn(formRules.perms, f.name, formRules.mode)) : allFormFields;
     const tableId = useId();
     useEffect(() => {
         if (!compact) return;

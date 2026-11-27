@@ -39,10 +39,13 @@ const Branches = () => {
     { label: "Status", key: "status" },
   ];
 
+  // The automatic Main branch has no login, so its placeholder email / mobile are not shown.
   const tableData = branchList.map((branch: any, index: any) => ({
     ...branch,
     seqNo: table.offset + index + 1,
-    name: branch.branchname,
+    name: branch.isMain ? `${branch.branchname} (Default)` : branch.branchname,
+    email: branch.isMain ? "-" : branch.email,
+    mobile: branch.isMain ? "-" : branch.mobile,
     status: branch.status ? "Active" : "Inactive",
   }));
 

@@ -71,18 +71,17 @@ const SubCategories = () => {
 
   // Form state; the optional image is the app's sub-category tile.
   const bw = useBranchWise();
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.subcategories);
   const [formValues, setFormValues] = useState<{
     subcategoryname: string;
     status: boolean;
     category: string;
     image: string;
-    branchid: string;
   }>({
     subcategoryname: "",
     status: true,
     category: "",
     image: "",
-    branchid: bw.defaultBranch,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -139,7 +138,6 @@ const SubCategories = () => {
       status: row.status === "Active",
       category: row.category?.id || "",
       image: row.image || "",
-      branchid: row.branchid || "",
     });
     setSelectedFile(null);
     previousImageUrl.current = row.image || "";
@@ -183,7 +181,7 @@ const SubCategories = () => {
               status: formValues.status,
               admin: adminId,
               category: formValues.category,
-              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
+              ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
             },
           },
         });
@@ -202,7 +200,7 @@ const SubCategories = () => {
               status: formValues.status,
               admin: adminId,
               category: formValues.category,
-              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
+              ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
             },
           },
         });
@@ -219,7 +217,7 @@ const SubCategories = () => {
       if (replaced && replaced !== uploadedUrl) void deleteImages([replaced]);
 
       await refetch();
-      setFormValues({ subcategoryname: "", status: true, category: "", image: "", branchid: bw.defaultBranch });
+      setFormValues({ subcategoryname: "", status: true, category: "", image: "" });
       setSelectedFile(null);
       setIsEditing(false);
       setEditingId(null);
@@ -382,8 +380,8 @@ const SubCategories = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
-            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             {
               name: "category",
               label: "Category",

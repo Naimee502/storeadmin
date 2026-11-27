@@ -1,4 +1,5 @@
 import { ProductService } from "../../../models/products";
+import { branchSeller, withBranchGst } from "../../../utils/branchwise";
 import { sortLinesByCategory } from "../../../utils/linesort";
 import { SalesInvoice } from "../../../models/salesinvoice";
 import { AdminSettings } from "../../../models/adminsettings";
@@ -385,7 +386,7 @@ async function gstDoc(kind: "invoice" | "challan", id: string, context: any, mod
     Admin.findById(doc.adminid).select("companyName address mobile").lean(),
     doc.branchid ? Branch.findById(doc.branchid).select("address city pincode").lean() : null,
   ]);
-  return { doc, seller: sellerOf(settings, admin, branch) };
+  return { doc, seller: sellerOf(withBranchGst(settings, await branchSeller(doc.adminid, doc.branchid)), admin, branch) };
 }
 
 const exportOf = ({ payload, check }: any) => ({

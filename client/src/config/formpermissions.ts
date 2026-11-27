@@ -15,7 +15,14 @@ export type FormConfig = {
   sections: FormSectionConfig[];
 };
 
+const masterForm = (moduleId: string, label: string, extra: FormFieldConfig[] = []): FormConfig => ({
+  moduleId, label, sections: [{ id: "details", label: "Details", fields: extra }],
+});
+
 export const FORM_PERMISSIONS_CONFIG: FormConfig[] = [
+  masterForm("categories", "Category Form", [{ id: "image", label: "Image" }]),
+  masterForm("subcategories", "Sub Category Form", [{ id: "image", label: "Image" }]),
+  masterForm("units", "Unit Form", [{ id: "uqc", label: "GST Unit (UQC)" }]),
   {
     moduleId: "accounts", // Party Accounts
     label: "Party Account Fields",
@@ -99,6 +106,7 @@ export const FORM_PERMISSIONS_CONFIG: FormConfig[] = [
           { id: "target", label: "Target Amount" },
           { id: "address", label: "Address" },
           { id: "assignedChannels", label: "Assigned Channels" },
+          { id: "branchids", label: "Also Works For Branches" },
           { id: "profilepicture", label: "Profile Picture" },
           { id: "status", label: "Status" },
         ],

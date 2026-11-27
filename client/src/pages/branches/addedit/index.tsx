@@ -11,6 +11,8 @@ import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { showMessage } from "../../../redux/slices/message";
 import { useImageUpload } from "../../../graphql/hooks/uploads";
 import { FormRules } from "../../../hooks/useformmode";
+import { useBranchWise } from "../../../hooks/usebranchwise";
+import { stateOptions } from "../../../utils/constants";
 
 const AddEditBranch = () => {
   const { id } = useParams<{ id?: string }>();
@@ -20,6 +22,9 @@ const AddEditBranch = () => {
   const { admin } = useAppSelector((state) => state.auth);
 
   const { data } = useBranchByIDQuery(id || "");
+  // The automatic Main branch has no login: no email, mobile or password to edit.
+  const isMain = !!data?.getBranch?.isMain;
+  const bw = useBranchWise();
 
   useEffect(() => {
     if (isEdit && data?.getBranch) {
@@ -36,6 +41,9 @@ const AddEditBranch = () => {
         pincode: branch.pincode || "",
         phone: branch.phone || "",
         email: branch.email || "",
+        gstin: branch.gstin || "",
+        state: branch.state || "",
+        legalName: branch.legalName || "",
         status: branch.status ?? true,
         admin: branch.admin?.id || "",
       });
@@ -57,6 +65,9 @@ const AddEditBranch = () => {
     pincode: "",
     phone: "",
     email: "",
+    gstin: "",
+    state: "",
+    legalName: "",
     status: true,
     admin: "",
   });
@@ -79,8 +90,8 @@ const AddEditBranch = () => {
   const validate = () => {
     const newErrors: { [key: string]: string } = {};
     if (!formData.branchname.trim()) newErrors.branchname = "Branch name is required";
-    if (!formData.mobile.trim()) newErrors.mobile = "Mobile number is required";
-    if (!formData.email.trim()) newErrors.email = "Email is required";
+    if (!isMain && !formData.mobile.trim()) newErrors.mobile = "Mobile number is required";
+    if (!isMain && !formData.email.trim()) newErrors.email = "Email is required";
     if (!isEdit && !formData.password.trim()) newErrors.password = "Password is required";
     return newErrors;
   };
@@ -122,8 +133,7 @@ const AddEditBranch = () => {
 
     const payload = {
       branchname: formData.branchname,
-      mobile: formData.mobile,
-      password: formData.password,
+      ...(isMain ? {} : { mobile: formData.mobile, password: formData.password, email: formData.email }),
       logo: formData.logo,
       imageurl: uploadedUrl,
       location: formData.location,
@@ -131,8 +141,8 @@ const AddEditBranch = () => {
       city: formData.city,
       pincode: formData.pincode,
       phone: formData.phone,
-      email: formData.email,
       status: formData.status,
+      ...(bw.on ? { gstin: formData.gstin.trim(), state: formData.state, legalName: formData.legalName.trim() } : {}),
       admin: admin?.id
     };
 
@@ -177,9 +187,9 @@ const AddEditBranch = () => {
           <div className="space-y-3">
             <FormSection title="Branch details" cols={3}>
               <FormField label="Branch Name" name="branchname" required value={formData.branchname} onChange={handleChange} icon={<FaStore />} placeholder="e.g. Tragad" error={errors.branchname} />
-              <FormField label="Mobile Number" name="mobile" required value={formData.mobile} onChange={handleChange} icon={<FaMobileAlt />} placeholder="10-digit mobile" error={errors.mobile} />
-              <FormField label="Email" name="email" type="email" required value={formData.email} onChange={handleChange} icon={<FaEnvelope />} placeholder="branch@email.com" error={errors.email} />
-              <FormField label="Password" name="password" type="password" required={!isEdit} value={formData.password} onChange={handleChange} icon={<FaLock />} placeholder={isEdit ? "Leave blank to keep it" : "Login password"} error={errors.password} noAutofill />
+              {!isMain && <FormField label="Mobile Number" name="mobile" required value={formData.mobile} onChange={handleChange} icon={<FaMobileAlt />} placeholder="10-digit mobile" error={errors.mobile} />}
+              {!isMain && <FormField label="Email" name="email" type="email" required value={formData.email} onChange={handleChange} icon={<FaEnvelope />} placeholder="branch@email.com" error={errors.email} />}
+              {!isMain && <FormField label="Password" name="password" type="password" required={!isEdit} value={formData.password} onChange={handleChange} icon={<FaLock />} placeholder={isEdit ? "Leave blank to keep it" : "Login password"} error={errors.password} noAutofill />}
               <FormField label="Location" name="location" value={formData.location} onChange={handleChange} icon={<FaMapMarkerAlt />} placeholder="Area / locality" />
               <FormField label="Phone Number" name="phone" type="tel" value={formData.phone} onChange={handleChange} icon={<FaPhone />} placeholder="Landline (optional)" />
             </FormSection>
@@ -191,6 +201,16 @@ const AddEditBranch = () => {
               <FormField label="City" name="city" value={formData.city} onChange={handleChange} icon={<FaCity />} placeholder="City" />
               <FormField label="Pincode" name="pincode" value={formData.pincode} onChange={handleChange} icon={<FaLocationArrow />} placeholder="6 digits" />
             </FormSection>
+
+            {bw.on && (
+              <FormSection title="GST (leave GSTIN empty to use the business GSTIN)" cols={3}>
+                <FormField label="GSTIN" name="gstin" value={formData.gstin} placeholder="e.g. 24ABCDE1234F1Z5"
+                  onChange={(e: any) => setFormData((prev) => ({ ...prev, gstin: e.target.value.toUpperCase().replace(/\s/g, "") }))} />
+                <FormField label="Legal Name" name="legalName" value={formData.legalName} onChange={handleChange} placeholder="As on GST certificate" />
+                <FormField label="State" type="select" name="state" value={formData.state} options={stateOptions} searchable
+                  onChange={(e: any) => setFormData((prev) => ({ ...prev, state: e.target.value }))} />
+              </FormSection>
+            )}
           </div>
 
           {/* Side panel: logo + status */}

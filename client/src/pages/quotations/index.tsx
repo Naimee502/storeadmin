@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBranchHeader } from "../../hooks/usebranchwise";
 import { useNavigate } from "react-router";
 import DataTable from "../../components/datatable";
 import StatusDropdown from "../../components/statusdropdown";
@@ -137,6 +138,7 @@ const Quotations = () => {
   const orderOn = useAppSelector((s) => selectIsModuleBusinessEnabled(s, "salesorder"));
   const settings = useAppSelector((s: any) => s.adminsettings.settings);
   const company = useCompany();
+  const header = useBranchHeader();
   const table = useServerTable("quotations", SERVER_FILTER_KEYS);
   const { items, total, loading, refetch } = useQuotationsPageQuery(table.variables);
   const serverPaging = useServerPaging(table, total, loading);
@@ -237,7 +239,7 @@ const Quotations = () => {
               dispatch(showMessage({ message: e?.message || "Failed to delete.", type: "error" }));
             }
           }}
-          onPrint={(row) => printQuotation(row.raw, company, settings, productData?.getProductServices || [], categoryData?.getCategories || [])}
+          onPrint={(row) => { const h = header(company, settings, row.raw.branchid); printQuotation(row.raw, h.company, h.settings, productData?.getProductServices || [], categoryData?.getCategories || []); }}
           onWhatsApp={(row) => window.open(quotationWhatsApp(row.raw, company), "_blank")}
           onShowDeleted={() => navigate("/quotations/deletedentries")}
           isLoading={loading}

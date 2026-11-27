@@ -31,6 +31,24 @@ export const branchWiseScope = async (context: any) => {
 /** List filter: own branch + shared (no branch) when on and a branch is chosen; otherwise nothing. */
 export const branchFilter = (on: boolean, branchid?: any) => (on && branchid ? { branchid: { $in: [oid(branchid), null] } } : {});
 
+/** A branch with its own GSTIN is its own seller, only with the switch on. */
+export const branchSeller = async (adminid: any, branchid: any): Promise<any> => {
+  if (!oid(branchid) || !(await branchWiseOn(adminid))) return null;
+  const b: any = await Branch.findOne({ _id: oid(branchid), admin: adminid }).select("gstin state legalName address city pincode").lean();
+  return b?.gstin ? b : null;
+};
+
+/** Seller state for CGST+SGST vs IGST: the branch's when it has its own GSTIN, else the business's. */
+export const sellerState = async (settings: any, adminid: any, branchid: any): Promise<string> =>
+  (await branchSeller(adminid, branchid))?.state || settings?.companyState || "gujarat";
+
+/** GST profile as seen by one branch; unchanged when the branch has no GSTIN. */
+export const withBranchGst = (doc: any, b: any) => {
+  if (!b) return doc;
+  const settings = typeof doc?.toObject === "function" ? doc.toObject() : doc;
+  return { ...settings, gstin: b.gstin, companyState: b.state || settings?.companyState, legalName: b.legalName || settings?.legalName, tradeName: b.legalName || settings?.tradeName, gstAddress: b.address || settings?.gstAddress, gstCity: b.city || settings?.gstCity, gstPincode: b.pincode || settings?.gstPincode };
+};
+
 export const branchScopeOf = async (context: any) => {
   const { on, scope } = await branchWiseScope(context);
   return branchFilter(on, scope?.branchid);
@@ -78,4 +96,59 @@ export const withBranchMasters = (map: any, cfg: { model: any; add: string; edit
   wrap(cfg.del, async (args, context) => { await guardRow(context, args?.id); });
   wrap(cfg.reset, async (args, context) => { await guardRow(context, args?.id); });
   return { ...map, Mutation: M };
+};
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * One cart, one Sales Order per branch: lines go to their item's own branch (when the caller may use it),
+ * the rest to the order's branch. Totals and discount are split by each branch's share of line amounts.
+ * Every order still goes through addSalesOrder (stock, loyalty, charges, notifications).
+ */
+export const withSplitOrders = (map: any) => {
+  if (!map?.Mutation?.addSalesOrder) return map;
+  const add = map.Mutation.addSalesOrder;
+  const addSalesOrdersByBranch = async (parent: any, { input }: any, context: any, info: any) => {
+    const { on, scope } = await branchWiseScope(context);
+    const lines: any[] = input?.productservice || [];
+    const home = String(input?.branchid || scope?.branchid || "");
+    if (!on || !scope || !lines.length) return [await add(parent, { input }, context, info)];
+    const allowed = new Set((scope.branchids?.length ? scope.branchids : scope.branchPinned ? [scope.branchid] : []).map(String));
+    const owner = !scope.branchPinned;
+    const { ProductService } = await import("../models/products");
+    const ids = lines.map((l) => oid(l.productserviceid)).filter(Boolean);
+    const items: any[] = await ProductService.find({ _id: { $in: ids }, adminid: scope.adminid }).select("branchid").lean();
+    const branchOf = new Map(items.map((p) => [String(p._id), p.branchid ? String(p.branchid) : ""]));
+    const groups = new Map<string, any[]>();
+    for (const l of lines) {
+      const b = branchOf.get(String(l.productserviceid)) || "";
+      const to = b && (owner || allowed.has(b)) ? b : home;
+      groups.set(to, [...(groups.get(to) || []), l]);
+    }
+    if (groups.size === 1) {
+      const [only] = groups.keys();
+      return [await add(parent, { input: { ...input, branchid: only || input.branchid } }, context, info)];
+    }
+    if (Number(input.loyaltyredeempoints) > 0) throw new TenantError("Points can be used on an order of one branch only.", "BAD_USER_INPUT");
+    const sum = (ls: any[]) => ls.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+    const all = sum(lines) || 1;
+    const fields = ["subtotal", "totaldiscount", "totalgst", "totalamount"];
+    const done: Record<string, number> = Object.fromEntries(fields.map((f) => [f, 0]));
+    const out: any[] = [];
+    const entries = Array.from(groups.entries());
+    for (const [i, [branchid, ls]] of entries.entries()) {
+      const last = i === entries.length - 1;
+      const share = sum(ls) / all;
+      const part: any = { ...input, branchid, productservice: ls };
+      for (const f of fields) {
+        part[f] = last ? r2(Number(input[f] || 0) - done[f]) : r2(Number(input[f] || 0) * share);
+        done[f] += part[f];
+      }
+      if (input.invoicediscounttype !== "percentage" && Number(input.invoicediscount) > 0) part.invoicediscount = r2(Number(input.invoicediscount) * share);
+      if (input.clientRequestId) part.clientRequestId = `${input.clientRequestId}:${branchid}`;
+      out.push(await add(parent, { input: part }, context, info));
+    }
+    return out;
+  };
+  return { ...map, Mutation: { ...map.Mutation, addSalesOrdersByBranch } };
 };

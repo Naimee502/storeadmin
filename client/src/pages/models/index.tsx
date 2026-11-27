@@ -31,7 +31,8 @@ const Models = () => {
   const isLoading = useAppSelector((state) => state.loader.isLoading);
   
   const bw = useBranchWise();
-  const [formValues, setFormValues] = useState({ modelname: "", status: true, branchid: bw.defaultBranch });
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.models);
+  const [formValues, setFormValues] = useState({ modelname: "", status: true });
   const [formErrors, setFormErrors] = useState<{ modelname?: string }>({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -50,7 +51,7 @@ const Models = () => {
   };
 
   const handleEdit = (row: any) => {
-    setFormValues({ modelname: row.modelname, status: row.status === "Active", branchid: row.branchid || "" });
+    setFormValues({ modelname: row.modelname, status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -66,7 +67,7 @@ const Models = () => {
             input: {
               modelname: formValues.modelname,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -77,7 +78,7 @@ const Models = () => {
             input: {
               modelname: formValues.modelname,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -85,7 +86,7 @@ const Models = () => {
       }
 
       await refetch();
-      setFormValues({ modelname: "", status: true, branchid: bw.defaultBranch });
+      setFormValues({ modelname: "", status: true });
       setIsEditing(false);
       setEditingId(null);
     } catch (error: any) {
@@ -209,8 +210,8 @@ const Models = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
-            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "modelname", label: "Model Name", type: "text", placeholder: "Enter model name" },
           ]}
           formValues={formValues}

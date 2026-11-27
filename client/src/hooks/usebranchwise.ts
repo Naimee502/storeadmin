@@ -27,3 +27,32 @@ export function useBranchWise() {
     nameOf,
   };
 }
+
+/** Print header for a document's branch with the switch on: its address, phone and own GSTIN; else the business. */
+export function useBranchHeader() {
+  const on = useAppSelector((s: any) => s.adminsettings?.settings?.branchWiseMasters === true);
+  const own = useAppSelector((s: any) => s.auth?.branch);
+  const { data } = useBranchesQuery();
+  const byId = useMemo(() => {
+    const m = new Map<string, any>((data?.getBranches || []).map((b: any) => [String(b.id), b]));
+    if (own?.id && !m.has(String(own.id))) m.set(String(own.id), own);
+    return m;
+  }, [data, own]);
+  return useCallback(
+    (company: any, settings: any, branchid?: any) => {
+      const b = on && branchid ? byId.get(String(branchid?.id || branchid)) : null;
+      if (!b || b.isMain) return { company, settings };
+      return {
+        company: {
+          ...company,
+          companyName: b.legalName || company?.companyName,
+          address: [b.branchname, b.address].filter(Boolean).join(", ") || company?.address,
+          city: b.city || company?.city,
+          mobile: b.phone || b.mobile || company?.mobile,
+        },
+        settings: b.gstin ? { ...settings, gstin: b.gstin, companyState: b.state || settings?.companyState } : settings,
+      };
+    },
+    [on, byId],
+  );
+}

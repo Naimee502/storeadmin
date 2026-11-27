@@ -1,4 +1,7 @@
+import { Types } from "mongoose";
 import { StaffAccount } from "../../../models/staffaccounts";
+import { Branch } from "../../../models/branches";
+import { forgetStaffBranches } from "../../../utils/tenant";
 import { Account } from "../../../models/accounts";
 import { generateTokens, sendRefreshToken } from "../../../utils/auth";
 import { enforceLoginOtp } from "../../../utils/loginotp";
@@ -62,6 +65,15 @@ function buildStaffQuery(filter: any): any {
 }
 
 // Populated refs carry only what any client asks for (id + label).
+/** Only the owner sets other branches, and only branches of the same business. */
+const cleanBranchIds = async (input: any, context: any, adminid: any) => {
+  if (input?.branchids === undefined) return;
+  if (context?.user?.type !== "admin") { delete input.branchids; return; }
+  const ids = (Array.isArray(input.branchids) ? input.branchids : []).filter((x: any) => Types.ObjectId.isValid(String(x)));
+  const own = ids.length ? await Branch.find({ _id: { $in: ids }, admin: adminid }).select("_id").lean() : [];
+  input.branchids = own.map((b: any) => b._id);
+};
+
 export const withStaffListRefs = (q: any) => q
   .populate({ path: "admin", select: "name email" })
   .populate({ path: "branchid", select: "branchname" })
@@ -258,9 +270,10 @@ export const staffAccountResolvers = {
     // ✅ Add Staff (ANY ROLE: staff/salesman/deliveryboy)
     // Main ledger auto-created in schema hook
     // ==========================================
-    addStaffAccount: async (_: any, { input }: any) => {
+    addStaffAccount: async (_: any, { input }: any, context: any) => {
       try {
         await assertStaffEmailFree(input?.email, input?.role || "staff");
+        await cleanBranchIds(input, context, input?.admin);
         const created = new StaffAccount(input);
         await created.save(); // triggers pre-save hooks
 
@@ -279,7 +292,12 @@ export const staffAccountResolvers = {
     // ==========================================
     // ✅ Edit Staff Account (password optional)
     // ==========================================
-    editStaffAccount: async (_: any, { id, input }: any) => {
+    editStaffAccount: async (_: any, { id, input }: any, context: any) => {
+      if (input?.branchids !== undefined) {
+        const cur: any = await StaffAccount.findById(id).select("admin").lean();
+        await cleanBranchIds(input, context, cur?.admin);
+        forgetStaffBranches(id);
+      }
       // If password is empty string or null → remove it so it doesn’t overwrite
       if (input.password === "" || input.password === null) {
         delete input.password;

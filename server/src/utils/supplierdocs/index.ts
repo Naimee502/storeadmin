@@ -9,6 +9,7 @@ import { PurchaseInvoice } from "../../models/purchaseinvoice";
 import { getInvoiceOutstanding } from "../allocation";
 import { pushNotification } from "../../models/notifications";
 import { TenantError } from "../tenant";
+import { branchWiseOn } from "../branchwise";
 
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 const PRINT_SECRET = () => `${process.env.JWT_ACCESS_SECRET}:supplier-print`;
@@ -151,13 +152,16 @@ export const supplierPrintHtml = async (token: string): Promise<string | null> =
   try { t = jwt.verify(token, PRINT_SECRET()); } catch { return null; }
   const d: any = await loadSupplierDoc(t.kind, t.id, t.p, t.a).catch(() => null);
   if (!d) return null;
-  const [admin, st, party, branch]: any[] = await Promise.all([
+  const [admin, st, party, branch, wise]: any[] = await Promise.all([
     Admin.findById(t.a).select("companyName address mobile").lean(),
     AdminSettings.findOne({ adminid: t.a }).lean(),
     Account.findById(t.p).select("name mobile city state gstnumber").lean(),
-    d.branchid ? Branch.findById(d.branchid).select("address city phone mobile").lean() : null,
+    d.branchid ? Branch.findById(d.branchid).select("branchname address city phone mobile isMain gstin state legalName").lean() : null,
+    branchWiseOn(t.a),
   ]);
-  const s: any = st || {};
+  // Branch-wise: the document's branch is the header, and its own GSTIN when it has one.
+  const own = wise && branch && !branch.isMain ? branch : null;
+  const s: any = own?.gstin ? { ...(st || {}), gstin: own.gstin, companyState: own.state || st?.companyState } : st || {};
   const isOrder = t.kind === "order";
   const title = isOrder ? "PURCHASE ORDER" : "TAX INVOICE";
   const docNo = `${isOrder ? "PO" : "INV"}-${d.billnumber || ""}`;
@@ -176,7 +180,7 @@ export const supplierPrintHtml = async (token: string): Promise<string | null> =
   const roundOff = d.roundoff || 0;
   const grandTotal = taxableTotal + totalGST - computedInvDisc + chargesTotal + roundOff;
 
-  const companyName = admin?.companyName || "---";
+  const companyName = own?.legalName || admin?.companyName || "---";
   const showTerms = s.printShowTermsAndConditions !== false;
   const terms = String(s.printTermsAndConditions || DEFAULT_TERMS).split("\n").map((l) => l.trim()).filter(Boolean);
   const showHsn = s.printShowHsnColumn !== false;
@@ -221,7 +225,7 @@ export const supplierPrintHtml = async (token: string): Promise<string | null> =
     + `<div class="inv-totals-row grand"><span>Grand Total</span><span>${f2(grandTotal)}</span></div>`;
 
   const header = s.printShowCompanyHeader !== false
-    ? `<div class="inv-company"><p class="inv-company-name">${esc(companyName)}</p><div class="inv-company-addr">${esc(admin?.address || branch?.address || "---")}<br/>${esc([branch?.city, admin?.mobile || branch?.phone || branch?.mobile].filter(Boolean).join(" - "))}${s.gstin ? `<br/>GSTIN: ${esc(s.gstin)}` : ""}</div></div>`
+    ? `<div class="inv-company"><p class="inv-company-name">${esc(companyName)}</p><div class="inv-company-addr">${esc((own ? [own.branchname, own.address].filter(Boolean).join(", ") : "") || admin?.address || branch?.address || "---")}<br/>${esc([branch?.city, (own && (own.phone || own.mobile)) || admin?.mobile || branch?.phone || branch?.mobile].filter(Boolean).join(" - "))}${s.gstin ? `<br/>GSTIN: ${esc(s.gstin)}` : ""}</div></div>`
     : "";
   const footer = `<div class="inv-footer">${showTerms ? `<div class="inv-terms"><strong>Terms &amp; Condition :</strong><br/>${terms.map(esc).join("<br/>")}</div>` : ""}<div class="inv-sign${showTerms ? "" : " standalone"}">${s.printShowCompanyNameInSignature !== false ? `<div><strong>For, ${esc(companyName)}</strong></div>` : ""}<div>Authorised Signatory</div></div></div>`;
 

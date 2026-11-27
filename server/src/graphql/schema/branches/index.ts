@@ -37,6 +37,9 @@ export const branchTypeDefs = gql`
     admin: Admin  
     allowedmodules: [String]
     isMain: Boolean
+    gstin: String
+    state: String
+    legalName: String
   }
 
   input BranchInput {
@@ -54,6 +57,9 @@ export const branchTypeDefs = gql`
     status: Boolean
     admin: ID  
     allowedmodules: [String]
+    gstin: String
+    state: String
+    legalName: String
   }
 
   type LoginBranchResponse {

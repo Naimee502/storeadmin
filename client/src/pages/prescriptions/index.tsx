@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { useBranchHeader } from "../../hooks/usebranchwise";
 import DataTable from "../../components/datatable";
 import HomeLayout from "../../layouts/home";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -57,6 +58,7 @@ const Prescriptions = () => {
   const actions = useAppSelector((s) => selectModuleActions(s, "prescriptions"));
   const settings = useAppSelector((s: any) => s.adminsettings.settings);
   const company = useCompany();
+  const header = useBranchHeader();
   const table = useServerTable("prescriptions", SERVER_FILTER_KEYS);
   const { items, total, loading, refetch } = usePrescriptionsPageQuery(table.variables);
   const serverPaging = useServerPaging(table, total, loading);
@@ -104,7 +106,7 @@ const Prescriptions = () => {
           showExport={false}
           onAdd={() => navigate("/prescriptions/addedit")}
           onEdit={(row) => navigate(`/prescriptions/addedit/${row.id}`)}
-          onPrint={(row) => printPrescription(row.raw, company, settings)}
+          onPrint={(row) => { const h = header(company, settings, row.raw.branchid); printPrescription(row.raw, h.company, h.settings); }}
           onDelete={async (row) => {
             if (!window.confirm(`Delete ${row.rxnumber}?`)) return;
             try {

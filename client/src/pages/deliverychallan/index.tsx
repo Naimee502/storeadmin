@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBranchHeader } from "../../hooks/usebranchwise";
 import { useNavigate } from "react-router";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { selectIsModuleBusinessEnabled, selectModuleActions } from "../../redux/slices/permissions";
@@ -79,6 +80,7 @@ const DeliveryChallans = () => {
   const actions = useAppSelector((s) => selectModuleActions(s, "deliverychallan"));
   const invoiceOn = useAppSelector((s) => selectIsModuleBusinessEnabled(s, "salesinvoice"));
   const company = useCompany();
+  const header = useBranchHeader();
   const settings = useAppSelector((s: any) => s.adminsettings.settings);
   const table = useServerTable("deliverychallan", SERVER_FILTER_KEYS);
   const { items, total, loading, refetch } = useDeliveryChallansPageQuery(table.variables);
@@ -223,7 +225,7 @@ const DeliveryChallans = () => {
               <button
                 type="button"
                 className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700"
-                onClick={() => { printChallan(printing, company, { copies, showRate }, settings); setPrinting(null); }}
+                onClick={() => { const h = header(company, settings, printing.branchid); printChallan(printing, h.company, { copies, showRate }, h.settings); setPrinting(null); }}
               >
                 Print
               </button>

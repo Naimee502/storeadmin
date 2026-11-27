@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useBranchHeader } from "../../../hooks/usebranchwise";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import FormField from "../../../components/formfiled";
@@ -34,6 +35,7 @@ const AddEditPrescription = () => {
   const auth = useAppSelector((s: any) => s.auth);
   const settings = useAppSelector((s: any) => s.adminsettings.settings);
   const company = useCompany();
+  const header = useBranchHeader();
   const { addPrescription, editPrescription } = useServiceMutations();
   const { data: own } = usePrescriptionByIdQuery(id);
   const { data: accountData } = useAccountsLiteQuery();
@@ -108,7 +110,7 @@ const AddEditPrescription = () => {
         ? (await editPrescription({ variables: { id, input, expectedUpdatedAt: own?.getPrescriptionById?.updatedAt } }))?.data?.editPrescription
         : (await addPrescription({ variables: { input } }))?.data?.addPrescription;
       dispatch(showMessage({ message: `${rxNo(r)} saved.`, type: "success" }));
-      if (r && window.confirm("Print this prescription now?")) printPrescription(r, company, settings);
+      if (r && window.confirm("Print this prescription now?")) { const h = header(company, settings, r.branchid); printPrescription(r, h.company, h.settings); }
       navigate("/prescriptions");
     } catch (err: any) {
       dispatch(showMessage({ message: err?.message || "Could not save the prescription.", type: "error" }));

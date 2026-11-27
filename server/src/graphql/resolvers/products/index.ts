@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import { ProductService, cleanJewel } from "../../../models/products";
-import { getStockDetails, manageStock } from "../../../utils/stockmanager";
+import { getStockDetails, manageStock, roundQty } from "../../../utils/stockmanager";
 import { Branch } from "../../../models/branches";
 import { ProductBranchStock } from "../../../models/productbranchstock";
 import { BatchStock } from "../../../models/batch";
@@ -194,7 +194,11 @@ export async function buildProductListQuery(filter: any, context: any) {
   // Branch-aware visibility: a product shows in a branch if it was created
   // there (product.branchid) OR it has any stock record in that branch
   // (e.g. received via a stock transfer).
-  if (tenant.branchid) {
+  const myBranches: any[] = filter.allMyBranches && (tenant as any).branchids?.length ? (tenant as any).branchids : [];
+  if (myBranches.length) {
+    const stockProductIds = await ProductBranchStock.find({ branchid: { $in: myBranches }, currentstock: { $ne: 0 } }).distinct("productid");
+    query.$or = [{ branchid: { $in: myBranches } }, { _id: { $in: stockProductIds } }, { branchid: null }];
+  } else if (tenant.branchid) {
     const branchFilterId = tenant.branchid;
     // Branch-wise on: every product has a zero stock row in every branch, so only stock on hand counts there.
     const wise = await branchWiseOn(tenant.adminid);
@@ -261,9 +265,9 @@ export async function stockLookup(products: any[], adminId: any, branchId: any) 
     closingstockamount: { $sum: "$closingstockamount" },
   };
   const toStock = (r: any) => ({
-    openingstock: r?.openingstock || 0,
-    closingstock: r?.closingstock || 0,
-    currentstock: r?.currentstock || 0,
+    openingstock: roundQty(r?.openingstock),
+    closingstock: roundQty(r?.closingstock),
+    currentstock: roundQty(r?.currentstock),
     openingstockamount: r?.openingstockamount || 0,
     currentstockamount: r?.currentstockamount || 0,
     closingstockamount: r?.closingstockamount || 0,
@@ -514,7 +518,9 @@ export const productServiceResolvers = {
           products = await productsQuery.exec();
         }
 
-        return await mapProductsWithStock(products, tenant, isPublic);
+        // All my branches: each item's stock across branches (items live in their own branch).
+        const stockScope = filter.allMyBranches && (tenant as any).branchids?.length ? { ...tenant, branchid: undefined } : tenant;
+        return await mapProductsWithStock(products, stockScope, isPublic);
 
       } catch (err) {
         console.error("❌ Error in getProductServices:", err);

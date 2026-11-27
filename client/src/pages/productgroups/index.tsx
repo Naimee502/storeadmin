@@ -32,7 +32,8 @@ const ProductGroups = () => {
 
 
   const bw = useBranchWise();
-  const [formValues, setFormValues] = useState({ productgroupname: "", status: true, branchid: bw.defaultBranch });
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.productgroups);
+  const [formValues, setFormValues] = useState({ productgroupname: "", status: true });
   const [formErrors, setFormErrors] = useState<{ productgroupname?: string }>({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -51,7 +52,7 @@ const ProductGroups = () => {
   };
 
   const handleEdit = (row: any) => {
-    setFormValues({ productgroupname: row.productgroupname, status: row.status === "Active", branchid: row.branchid || "" });
+    setFormValues({ productgroupname: row.productgroupname, status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -67,7 +68,7 @@ const ProductGroups = () => {
             input: {
               productgroupname: formValues.productgroupname,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -78,7 +79,7 @@ const ProductGroups = () => {
             input: {
               productgroupname: formValues.productgroupname,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -86,7 +87,7 @@ const ProductGroups = () => {
       }
 
       await refetch();
-      setFormValues({ productgroupname: "", status: true, branchid: bw.defaultBranch });
+      setFormValues({ productgroupname: "", status: true });
       setIsEditing(false);
       setEditingId(null);
     } catch (error: any) {
@@ -210,8 +211,8 @@ const ProductGroups = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
-            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "productgroupname", label: "Product Group Name", type: "text", placeholder: "Enter product group name" },
           ]}
           formValues={formValues}

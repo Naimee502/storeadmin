@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBranchHeader } from "../../hooks/usebranchwise";
 import { useNavigate } from "react-router";
 import DataTable from "../../components/datatable";
 import FormField from "../../components/formfiled";
@@ -143,6 +144,7 @@ const Tailoring = () => {
   const invoiceOn = useAppSelector((s) => selectIsModuleBusinessEnabled(s, "salesinvoice"));
   const settings = useAppSelector((s: any) => s.adminsettings.settings);
   const company = useCompany();
+  const header = useBranchHeader();
   const [tab, setTab] = useState<"orders" | "measurements">("orders");
   const table = useServerTable("tailoring", SERVER_FILTER_KEYS);
   const { items, total, loading, refetch } = useTailorOrdersPageQuery(table.variables);
@@ -222,7 +224,7 @@ const Tailoring = () => {
             showView={false} showImport={false} showExport={false}
             onAdd={() => navigate("/tailoring/addedit")}
             onEdit={(row: any) => navigate(`/tailoring/addedit/${row.id}`)}
-            onPrint={(row: any) => printTailorSlip(row.raw, company, settings)}
+            onPrint={(row: any) => { const h = header(company, settings, row.raw.branchid); printTailorSlip(row.raw, h.company, h.settings); }}
             onDelete={async (row: any) => {
               if (!window.confirm(`Delete ${row.billnumber}?`)) return;
               try {

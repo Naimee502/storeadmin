@@ -36,6 +36,13 @@ export function useShowProductStock(): boolean {
   return (data as any)?.getAdminSettings?.displayStockOnWebsite !== false;
 }
 
+/** Branch-wise masters on: a salesman's cart becomes one order per branch. */
+export function useBranchWiseOrders(): boolean {
+  const adminid = useSelector((s: RootState) => s.tenant.adminId) ?? '';
+  const { data } = useQuery(GET_ADMIN_SETTINGS, { variables: { adminid }, skip: !adminid, fetchPolicy: 'cache-and-network' });
+  return (data as any)?.getAdminSettings?.branchWiseMasters === true;
+}
+
 /**
  * Settings -> General -> "Product Image Download". Shows the download button
  * on the Product Detail photo. Defaults to true (server default) so tenants

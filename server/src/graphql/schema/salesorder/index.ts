@@ -213,6 +213,8 @@ export const salesOrderTypeDefs = gql`
 
   extend type Mutation {
     addSalesOrder(input: SalesOrderInput!): SalesOrder!
+    "One cart split into one Sales Order per branch (branch-wise masters on); otherwise one order, as addSalesOrder."
+    addSalesOrdersByBranch(input: SalesOrderInput!): [SalesOrder!]!
     "expectedUpdatedAt: optional; when it differs from the stored updatedAt the edit fails with CONFLICT."
     editSalesOrder(id: ID!, input: SalesOrderInput!, expectedUpdatedAt: String): SalesOrder!
     deleteSalesOrder(id: ID!, expectedUpdatedAt: String): Boolean!

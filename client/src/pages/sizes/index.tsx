@@ -31,7 +31,8 @@ const Sizes = () => {
   const isLoading = useAppSelector((state) => state.loader.isLoading);
 
   const bw = useBranchWise();
-  const [formValues, setFormValues] = useState({ sizename: "", status: true, branchid: bw.defaultBranch });
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.sizes);
+  const [formValues, setFormValues] = useState({ sizename: "", status: true });
   const [formErrors, setFormErrors] = useState<{ sizename?: string }>({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -50,7 +51,7 @@ const Sizes = () => {
   };
 
   const handleEdit = (row: any) => {
-    setFormValues({ sizename: row.sizename, status: row.status === "Active", branchid: row.branchid || "" });
+    setFormValues({ sizename: row.sizename, status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -66,7 +67,7 @@ const Sizes = () => {
             input: {
               sizename: formValues.sizename,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -77,7 +78,7 @@ const Sizes = () => {
             input: {
               sizename: formValues.sizename,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -85,7 +86,7 @@ const Sizes = () => {
       }
 
       await refetch();
-      setFormValues({ sizename: "", status: true, branchid: bw.defaultBranch });
+      setFormValues({ sizename: "", status: true });
       setIsEditing(false);
       setEditingId(null);
     } catch (error) {
@@ -209,8 +210,8 @@ const Sizes = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
-            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "sizename", label: "Size Name", type: "text", placeholder: "Enter size name" },
           ]}
           formValues={formValues}

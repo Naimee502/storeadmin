@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useBranchHeader } from "../../../hooks/usebranchwise";
 import { useNavigate, useParams } from "react-router";
 import { Plus, Trash2 } from "lucide-react";
 import FormField from "../../../components/formfiled";
@@ -30,6 +31,7 @@ const AddEditTailorOrder = () => {
   const branchId = useServiceBranch();
   const settings = useAppSelector((s: any) => s.adminsettings.settings);
   const company = useCompany();
+  const header = useBranchHeader();
   const { addTailorOrder, editTailorOrder } = useServiceMutations();
   const { data: own } = useTailorOrderByIdQuery(id);
   const { data: accountData } = useAccountsLiteQuery();
@@ -110,7 +112,7 @@ const AddEditTailorOrder = () => {
         ? (await editTailorOrder({ variables: { id, input, expectedUpdatedAt: own?.getTailorOrderById?.updatedAt } }))?.data?.editTailorOrder
         : (await addTailorOrder({ variables: { input } }))?.data?.addTailorOrder;
       dispatch(showMessage({ message: `${tailorNo(r)} saved.`, type: "success" }));
-      if (r && window.confirm("Print the order slip now?")) printTailorSlip(r, company, settings);
+      if (r && window.confirm("Print the order slip now?")) { const h = header(company, settings, r.branchid); printTailorSlip(r, h.company, h.settings); }
       navigate("/tailoring");
     } catch (err: any) {
       dispatch(showMessage({ message: err?.message || "Could not save the order.", type: "error" }));

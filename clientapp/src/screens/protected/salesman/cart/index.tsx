@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useSalesmanOrderDiscount } from '../../../../apollo/hooks/adminsettings';
+import { useBranchWiseOrders, useSalesmanOrderDiscount } from '../../../../apollo/hooks/adminsettings';
+import { offline } from '../../../../apollo/client';
 import { View, Text, StyleSheet, StatusBar, Alert, Modal, Pressable, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -9,7 +10,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { COLORS, FONTS, useTheme, IMG } from '../../../../config';
 import { BackHeader, AppImage, DynamicFlashList } from '../../../../components';
-import { ADD_SALES_ORDER } from '../../../../apollo/mutations/accounts';
+import { ADD_SALES_ORDER, ADD_SALES_ORDERS_BY_BRANCH } from '../../../../apollo/mutations/accounts';
 import { MARK_VISIT } from '../../../../apollo/mutations/tracking';
 import { getCurrentLatLng, getRecentFix, localYMD } from '../../../../utils/geo';
 import { formatINR } from '../../../../utils';
@@ -35,6 +36,8 @@ export default function SalesmanCart() {
   const { blocked: punchBlocked } = usePunchGate();
 
   const [addSalesOrder] = useMutation(ADD_SALES_ORDER);
+  const [addSalesOrdersByBranch] = useMutation(ADD_SALES_ORDERS_BY_BRANCH);
+  const branchWise = useBranchWiseOrders();
   const [markVisit] = useMutation(MARK_VISIT);
 
   const subtotal      = cartItems.reduce((s, i) => s + i.qty * i.rate, 0);
@@ -92,7 +95,8 @@ export default function SalesmanCart() {
         onPress: async () => {
           setPlacing(true);
           try {
-            const { data: orderRes } = await addSalesOrder({
+            const split = branchWise && offline.getState().online;
+            const { data: orderRes } = await (split ? addSalesOrdersByBranch : addSalesOrder)({
               variables: {
                 input: {
                   adminid,
@@ -101,6 +105,7 @@ export default function SalesmanCart() {
                   salesmenid:      user?.id,
                   routeid:         routeId || undefined,
                   ordersource:     'app',
+                  ...(split ? { clientRequestId: `cart-${user?.id}-${Date.now()}` } : {}),
                   paymenttype:     'cash',
                   billdate:        localYMD(),
                   billtype:        'order',
@@ -132,7 +137,8 @@ export default function SalesmanCart() {
 
             // Record the productive call (visited + order) in the background —
             // the order is already saved, so the confirmation never waits on GPS.
-            const orderId = (orderRes as any)?.addSalesOrder?.id;
+            const placed: any[] = split ? (orderRes as any)?.addSalesOrdersByBranch || [] : [(orderRes as any)?.addSalesOrder].filter(Boolean);
+            const orderId = placed[0]?.id;
             (async () => {
               try {
                 const here = getRecentFix(60000) ?? await getCurrentLatLng({ timeoutMs: 6000 });
@@ -159,7 +165,7 @@ export default function SalesmanCart() {
             })();
 
             dispatch(clearCart());
-            Alert.alert('Order Placed!', `Order for ${partyName} has been submitted.`, [
+            Alert.alert('Order Placed!', placed.length > 1 ? `${placed.length} orders for ${partyName} have been submitted, one per branch.` : `Order for ${partyName} has been submitted.`, [
               {
                 text: 'OK',
                 // Cart lives in the outer stack; the tabs are nested under

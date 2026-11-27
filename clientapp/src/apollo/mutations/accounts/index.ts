@@ -70,6 +70,18 @@ export const ADD_SALES_ORDER = gql`
   }
 `;
 
+// One cart, one order per branch (branch-wise masters); online only, offline uses ADD_SALES_ORDER.
+export const ADD_SALES_ORDERS_BY_BRANCH = gql`
+  mutation AddSalesOrdersByBranch($input: SalesOrderInput!) {
+    addSalesOrdersByBranch(input: $input) {
+      id
+      billnumber
+      totalamount
+      cancelStatus
+    }
+  }
+`;
+
 export const EDIT_SALES_ORDER = gql`
   mutation EditSalesOrder($id: ID!, $input: SalesOrderInput!) {
     editSalesOrder(id: $id, input: $input) {

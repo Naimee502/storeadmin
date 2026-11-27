@@ -217,6 +217,8 @@ export const productServiceTypeDefs = gql`
   }
 
   input ProductServiceFilterInput {
+    "Salesman app with branch-wise masters: items of every branch the staff member works for."
+    allMyBranches: Boolean
     adminid: ID
     vendorid: ID
     branchid: ID

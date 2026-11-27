@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import { Branch } from "../../models/branches";
 import { StaffAccount } from "../../models/staffaccounts";
 import { Account } from "../../models/accounts";
+import { AdminSettings } from "../../models/adminsettings";
 
 /**
  * Tenant resolution.
@@ -42,6 +43,8 @@ export interface TenantScope {
   userId?: Types.ObjectId;
   /** True when the user cannot choose a branch (branch + staff logins). */
   branchPinned: boolean;
+  /** Staff with branch-wise masters on: home branch plus the other branches they work for. */
+  branchids?: Types.ObjectId[];
 }
 
 export class TenantError extends Error {
@@ -92,6 +95,22 @@ const toObjectId = (value: any): Types.ObjectId | undefined => {
   const str = String(raw);
   return Types.ObjectId.isValid(str) ? new Types.ObjectId(str) : undefined;
 };
+
+// Other branches a staff member works for; only with branch-wise masters on.
+const extraCache = new Map<string, { ids: string[]; at: number }>();
+const staffExtraBranches = async (staffId: string, adminid: Types.ObjectId): Promise<string[]> => {
+  const hit = extraCache.get(staffId);
+  if (hit && Date.now() - hit.at < 30_000) return hit.ids;
+  const [s, st]: any[] = await Promise.all([
+    StaffAccount.findById(staffId).select("branchids").lean(),
+    AdminSettings.findOne({ adminid }).select("branchWiseMasters").lean(),
+  ]);
+  const ids = st?.branchWiseMasters === true ? (s?.branchids || []).map(String) : [];
+  if (extraCache.size > 5000) extraCache.clear();
+  extraCache.set(staffId, { ids, at: Date.now() });
+  return ids;
+};
+export const forgetStaffBranches = (staffId: any) => extraCache.delete(String(staffId || ""));
 
 /** Resolve which admin owns a branch / staff / party login. */
 const lookupOwner = async (
@@ -219,14 +238,17 @@ export const resolveTenant = async (
   // Branch resolution.
   let branchid: Types.ObjectId | undefined;
 
+  let branchids: Types.ObjectId[] | undefined;
   if (pinnedBranchId) {
     // Branch and staff logins work in their own branch only. A different
     // branchid in the request is a mismatch, not a preference.
     const asked = toObjectId(askedBranchId);
-    if (asked && !asked.equals(pinnedBranchId)) {
+    const extra = type === "staff" && adminid ? await staffExtraBranches(String(userId), adminid) : [];
+    if (extra.length) branchids = [pinnedBranchId, ...extra.map((x) => new Types.ObjectId(x)).filter((x) => !x.equals(pinnedBranchId))];
+    if (asked && !asked.equals(pinnedBranchId) && !branchids?.some((x) => x.equals(asked))) {
       throw new TenantError("You do not have access to that branch.");
     }
-    branchid = pinnedBranchId;
+    branchid = asked && branchids?.some((x) => x.equals(asked)) ? asked : pinnedBranchId;
   } else {
     // Admins genuinely switch branches from the header dropdown, so the
     // requested branch is honoured — after confirming they own it.
@@ -245,6 +267,7 @@ export const resolveTenant = async (
     userType: type as TenantScope["userType"],
     userId,
     branchPinned: !!pinnedBranchId,
+    ...(branchids ? { branchids } : {}),
   };
 };
 

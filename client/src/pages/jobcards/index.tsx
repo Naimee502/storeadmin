@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { useBranchHeader } from "../../hooks/usebranchwise";
 import DataTable from "../../components/datatable";
 import StatusDropdown, { BilledChip } from "../../components/statusdropdown";
 import HomeLayout from "../../layouts/home";
@@ -68,6 +69,7 @@ const JobCards = () => {
   const invoiceOn = useAppSelector((s) => selectIsModuleBusinessEnabled(s, "salesinvoice"));
   const settings = useAppSelector((s: any) => s.adminsettings.settings);
   const company = useCompany();
+  const header = useBranchHeader();
   const table = useServerTable("jobcards", SERVER_FILTER_KEYS);
   const { items, total, loading, refetch } = useJobCardsPageQuery(table.variables);
   const serverPaging = useServerPaging(table, total, loading);
@@ -151,7 +153,7 @@ const JobCards = () => {
           showExport={false}
           onAdd={() => navigate("/jobcards/addedit")}
           onEdit={(row) => navigate(`/jobcards/addedit/${row.id}`)}
-          onPrint={(row) => printJobSheet(row.raw, company, settings)}
+          onPrint={(row) => { const h = header(company, settings, row.raw.branchid); printJobSheet(row.raw, h.company, h.settings); }}
           onDelete={async (row) => {
             if (!window.confirm(`Delete ${row.billnumber}? Its spares go back to stock.`)) return;
             try {

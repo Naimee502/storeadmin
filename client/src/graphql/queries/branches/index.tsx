@@ -7,6 +7,9 @@ export const GET_BRANCHES = gql`
       branchcode
       branchname
       isMain
+      gstin
+      state
+      legalName
       mobile
       password
       logo
@@ -74,6 +77,10 @@ export const GET_BRANCHES_PAGE = gql`
       total
       items {
         id
+        isMain
+      gstin
+      state
+      legalName
         branchcode
         branchname
         mobile
@@ -134,6 +141,10 @@ export const GET_BRANCH_BY_ID = gql`
   query GetBranchById($id: ID!, $adminId: ID) {
     getBranch(id: $id, adminId: $adminId) {
       id
+      isMain
+      gstin
+      state
+      legalName
       branchcode
       branchname
       mobile

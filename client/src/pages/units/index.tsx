@@ -32,7 +32,8 @@ const Units = () => {
   const isLoading = useAppSelector((state) => state.loader.isLoading);
 
   const bw = useBranchWise();
-  const [formValues, setFormValues] = useState({ unitname: "", uqc: "", status: true, branchid: bw.defaultBranch });
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.units);
+  const [formValues, setFormValues] = useState({ unitname: "", uqc: "", status: true });
   const [formErrors, setFormErrors] = useState({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -51,7 +52,7 @@ const Units = () => {
   };
 
   const handleEdit = (row) => {
-    setFormValues({ unitname: row.unitname, uqc: row.uqc || "", status: row.status === "Active", branchid: row.branchid || "" });
+    setFormValues({ unitname: row.unitname, uqc: row.uqc || "", status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -64,20 +65,20 @@ const Units = () => {
         await editUnitMutation({
           variables: {
             id: editingId,
-            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}) },
+            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}) },
           },
         });
         dispatch(showMessage({ message: "Unit updated successfully.", type: "success" }));
       } else {
         await addUnitMutation({
           variables: {
-            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}) },
+            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}) },
           },
         });
         dispatch(showMessage({ message: "Unit added successfully.", type: "success" }));
       }
       await refetch();
-      setFormValues({ unitname: "", uqc: "", status: true, branchid: bw.defaultBranch });
+      setFormValues({ unitname: "", uqc: "", status: true });
       setIsEditing(false);
       setEditingId(null);
     } catch (error) {
@@ -201,8 +202,8 @@ const Units = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
-            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "unitname", label: "Unit Name", type: "text", placeholder: "Enter unit name" },
             // GST unit code for e-Invoice / e-Way Bill.
             { name: "uqc", label: "GST Unit (UQC)", type: "select", options: UQC_OPTIONS, searchable: true },

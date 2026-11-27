@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useAppSelector } from "../../redux/hooks";
 import { buildInvoicePdfModel } from "./model";
+import { useBranchHeader } from "../../hooks/usebranchwise";
 import type { PdfInvoice, PdfOptions } from "./model";
 
 export type { PdfInvoice, PdfOptions } from "./model";
@@ -9,6 +10,7 @@ export type { PdfInvoice, PdfOptions } from "./model";
 export const useInvoicePdf = () => {
   const auth = useAppSelector((state) => state.auth);
   const { settings } = useAppSelector((state: any) => state.adminsettings);
+  const branchHeader = useBranchHeader();
 
   return useCallback(
     async (invoice: PdfInvoice, opts?: PdfOptions): Promise<Blob> => {
@@ -28,20 +30,21 @@ export const useInvoicePdf = () => {
               ? (auth as any).staff?.admin
               : null;
 
+      const h = branchHeader(null, settings, (invoice as any).branchid);
       const model = buildInvoicePdfModel(
         invoice,
-        settings,
+        h.settings,
         {
-          name: adminInfo?.companyName,
-          address: adminInfo?.address || branch?.address,
-          city: branch?.city,
-          mobile: adminInfo?.mobile || branch?.phone || branch?.mobile,
+          name: h.company?.companyName || adminInfo?.companyName,
+          address: h.company?.address || adminInfo?.address || branch?.address,
+          city: h.company ? h.company.city : branch?.city,
+          mobile: h.company?.mobile || adminInfo?.mobile || branch?.phone || branch?.mobile,
         },
         opts
       );
 
       return pdf(<InvoiceDocument model={model} />).toBlob();
     },
-    [auth, settings]
+    [auth, settings, branchHeader]
   );
 };

@@ -31,6 +31,7 @@ export const GET_STAFF = gql`
         id
         ledgername
       }
+      branchids
       branchid {
         id
         branchname
@@ -71,6 +72,7 @@ export const GET_STAFF_LIST = gql`
         id
         accountgroupname
       }
+      branchids
       branchid {
         id
         branchname
@@ -114,6 +116,7 @@ export const GET_STAFF_PAGE = gql`
           id
           accountgroupname
         }
+        branchids
         branchid {
           id
           branchname
@@ -150,6 +153,7 @@ export const GET_DELETED_STAFF = gql`
         id
         ledgername
       }
+      branchids
       branchid {
         id
         branchname
@@ -197,6 +201,7 @@ export const GET_STAFF_BY_ID = gql`
         id
         ledgername
       }
+      branchids
       branchid {
         id
         branchname

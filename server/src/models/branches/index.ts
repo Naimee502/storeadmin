@@ -42,6 +42,11 @@ const branchSchema = new mongoose.Schema({
 
   // Made automatically for a business with no branch; it cannot sign in.
   isMain: { type: Boolean },
+
+  // Own GST registration; empty = the business GSTIN is used.
+  gstin: { type: String, uppercase: true, trim: true },
+  state: { type: String },
+  legalName: { type: String },
 }, { timestamps: true });
 
 branchSchema.index({ admin: 1, branchcode: 1 }, { unique: true });
@@ -61,6 +66,9 @@ branchSchema.pre('save', async function (next) {
     if (exists && exists._id.toString() !== this._id.toString()) {
       throw new Error(`Branch with this mobile or email already exists for this admin.`);
     }
+
+    // An unused automatic Main steps aside first, so the first real branch is #BRC0001.
+    if (this.isNew && !(this as any).isMain && !this.branchcode) await retireUnusedMain(this.admin);
 
     // Auto-generate branch code
     if (!this.branchcode) {
@@ -83,54 +91,54 @@ branchSchema.pre('save', async function (next) {
   }
 });
 
-// Helper to safely get purchase rate
-const getPurchaseRate = (variant: any) => {
-  if (variant?.unitprices?.length > 0) {
-    return variant.unitprices[0].purchaserate || 0;
-  }
-  return 0;
-};
+// A new branch gets a zero stock row for each of its own business's products (only once, never on edits).
+branchSchema.pre("save", function (next) {
+  (this as any).$locals.wasNew = this.isNew;
+  next();
+});
 
-// Hook to auto-create branch product stocks
-branchSchema.post("save", async function (doc) {
+branchSchema.post("save", async function (doc: any) {
+  if (!doc.$locals?.wasNew || !doc.admin) return;
   try {
-    const branchId = doc._id;
-
-    // Fetch all products (excluding services)
-    const allProducts = await ProductService.find({ isservice: false }).lean();
-    const branchProducts: any[] = [];
-
-    for (const product of allProducts) {
-      if (Array.isArray(product.productvariants) && product.productvariants.length > 0) {
-        for (const variant of product.productvariants) {
-          const purchaseRate = getPurchaseRate(variant);
-          const openingStock = 0; // You are initializing all new branches with zero stock
-
-          branchProducts.push({
-            admin: product.adminid,
-            branchid: branchId,
-            productid: product._id,
-            variantid: variant._id, // Each subdoc already has an ObjectId
-            openingstock: openingStock,
-            openingstockamount: openingStock * purchaseRate,
-            currentstock: openingStock,
-            currentstockamount: openingStock * purchaseRate,
-            closingstock: openingStock,
-            closingstockamount: openingStock * purchaseRate,
-            minimumstock: variant.reorderlevel ?? 0,
-          });
-        }
-      }
-    }
-
-    if (branchProducts.length > 0) {
-      await ProductBranchStock.insertMany(branchProducts);
-      console.log(`✅ Initialized ${branchProducts.length} product stocks for branch ${branchId}`);
-    }
+    const products: any[] = await ProductService.find({ adminid: doc.admin, isservice: false })
+      .select("_id productvariants._id productvariants.reorderlevel").lean();
+    const ops = products.flatMap((p) => (p.productvariants || []).map((v: any) => ({
+      updateOne: {
+        filter: { productid: p._id, variantid: v._id, branchid: doc._id },
+        update: { $setOnInsert: {
+          adminid: doc.admin, productid: p._id, variantid: v._id, branchid: doc._id,
+          openingstock: 0, openingstockamount: 0, currentstock: 0, currentstockamount: 0,
+          closingstock: 0, closingstockamount: 0, minimumstock: v.reorderlevel ?? 0,
+        } },
+        upsert: true,
+      },
+    })));
+    if (ops.length) await ProductBranchStock.bulkWrite(ops, { ordered: false });
   } catch (error) {
-    console.error("❌ Error initializing branch product stocks:", error);
+    console.error("Branch stock rows not created:", error);
   }
 });
+
+// Documents and masters that tie data to a branch; a Main branch with none of them is unused.
+const BRANCH_DATA_MODELS = [
+  "SalesInvoice", "SalesOrder", "SalesReturn", "PurchaseInvoice", "PurchaseOrder", "PurchaseReturn", "DeliveryChallan",
+  "Quotation", "Payment", "Transaction", "ExpenseNote", "StockMove", "StockAdjustment", "ProductService", "StaffAccount",
+  "Account", "Appointment", "JobCard", "ProductionEntry", "WorkOrder",
+];
+
+/** The first real branch replaces the automatic Main branch when Main was never used. */
+const retireUnusedMain = async (admin: any) => {
+  const Branch = mongoose.model("Branch");
+  const main: any = await Branch.findOne({ admin, isMain: true, status: true }).select("_id").lean();
+  if (!main) return;
+  for (const name of BRANCH_DATA_MODELS) {
+    const model: any = mongoose.models[name];
+    if (model?.schema?.path("branchid") && (await model.exists({ branchid: main._id }))) return;
+  }
+  const transfer: any = mongoose.models.TransferStock;
+  if (transfer && (await transfer.exists({ $or: [{ frombranchid: main._id }, { tobranchid: main._id }] }))) return;
+  await Branch.updateOne({ _id: main._id }, { $set: { status: false, branchcode: "MAIN" } });
+};
 
 
 branchSchema.plugin(hashPasswordPlugin);
@@ -144,7 +152,8 @@ export const ensureMainBranch = async (admin: any) => {
   const id = String(admin._id);
   try {
     await Branch.create({
-      admin: admin._id, branchname: "Main", isMain: true, status: true,
+      // MAIN is outside the #BRC series, so the first real branch is #BRC0001.
+      admin: admin._id, branchname: "Main", branchcode: "MAIN", isMain: true, status: true,
       email: `main.${id}@branch.invalid`, mobile: `main-${id}`,
       password: hashPassword(crypto.randomBytes(24).toString("hex")),
       logo: "", imageurl: "", location: "", address: admin.address || "", city: "", pincode: "", phone: "",

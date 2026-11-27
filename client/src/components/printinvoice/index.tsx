@@ -1,4 +1,5 @@
 import React, { forwardRef, useImperativeHandle, useRef } from "react";
+import { useBranchHeader } from "../../hooks/usebranchwise";
 import QRCode from "qrcode";
 import { toWords } from "number-to-words";
 import { useAppSelector } from "../../redux/hooks";
@@ -112,11 +113,13 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
           : auth.type === "staff"
             ? auth.staff?.admin
             : null;
-    const companyName = adminInfo?.companyName;
-    const companyAddress = adminInfo?.address || branch?.address;
-    const companyMobile = adminInfo?.mobile || branch?.phone || branch?.mobile;
-
-    const { settings } = useAppSelector((state: any) => state.adminsettings);
+    const { settings: baseSettings } = useAppSelector((state: any) => state.adminsettings);
+    const header = useBranchHeader()(null, baseSettings, (invoice as any).branchid);
+    const settings = header.settings;
+    const companyName = header.company?.companyName || adminInfo?.companyName;
+    const companyAddress = header.company?.address || adminInfo?.address || branch?.address;
+    const companyMobile = header.company?.mobile || adminInfo?.mobile || branch?.phone || branch?.mobile;
+    const companyCity = header.company ? header.company.city : branch?.city;
 
     const products = invoice.productservice || [];
 
@@ -385,7 +388,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
               <div className="inv-company-addr">
                 {companyAddress || "---"}
                 <br />
-                {[branch?.city, companyMobile].filter(Boolean).join(" - ")}
+                {[companyCity, companyMobile].filter(Boolean).join(" - ")}
                 {settings?.gstin && (
                   <>
                     <br />

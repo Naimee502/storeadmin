@@ -48,11 +48,11 @@ const Categories = () => {
 
   // Form state for add/edit
   const bw = useBranchWise();
-  const [formValues, setFormValues] = useState<{ categoryname: string; status: boolean; image: string; branchid: string }>({
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.categories);
+  const [formValues, setFormValues] = useState<{ categoryname: string; status: boolean; image: string}>({
     categoryname: "",
     status: true,
     image: "",
-    branchid: bw.defaultBranch,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -142,7 +142,6 @@ const Categories = () => {
       categoryname: row.categoryname,
       status: row.status === "Active",
       image: row.image || "",
-      branchid: row.branchid || "",
     });
     setSelectedFile(null);
     previousImageUrl.current = row.image || "";
@@ -187,7 +186,7 @@ const Categories = () => {
               image: uploadedUrl || "",
               status: formValues.status,
               admin: adminId,
-              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
+              ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
             },
           },
         });
@@ -201,7 +200,7 @@ const Categories = () => {
               image: uploadedUrl || "",
               status: formValues.status,
               admin: adminId,
-              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
+              ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
             },
           },
         });
@@ -214,7 +213,7 @@ const Categories = () => {
       if (replaced && replaced !== uploadedUrl) void deleteImages([replaced]);
 
       await refetch();
-      setFormValues({ categoryname: "", status: true, image: "", branchid: bw.defaultBranch });
+      setFormValues({ categoryname: "", status: true, image: "" });
       setSelectedFile(null);
       setIsEditing(false);
       setEditingId(null);
@@ -343,8 +342,8 @@ const Categories = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
-            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             {
               name: "categoryname",
               label: "Category Name",

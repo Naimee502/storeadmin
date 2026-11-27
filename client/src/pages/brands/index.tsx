@@ -31,7 +31,8 @@ const Brands = () => {
   const isLoading = useAppSelector((state) => state.loader.isLoading);
 
   const bw = useBranchWise();
-  const [formValues, setFormValues] = useState({ brandname: "", status: true, branchid: bw.defaultBranch });
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.brands);
+  const [formValues, setFormValues] = useState({ brandname: "", status: true });
   const [formErrors, setFormErrors] = useState<{ brandname?: string }>({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -50,7 +51,7 @@ const Brands = () => {
   };
 
   const handleEdit = (row: any) => {
-    setFormValues({ brandname: row.brandname, status: row.status === "Active", branchid: row.branchid || "" });
+    setFormValues({ brandname: row.brandname, status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -66,7 +67,7 @@ const Brands = () => {
             input: {
               brandname: formValues.brandname,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -77,7 +78,7 @@ const Brands = () => {
             input: {
               brandname: formValues.brandname,
               status: formValues.status,
-              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });
@@ -85,7 +86,7 @@ const Brands = () => {
       }
 
       await refetch();
-      setFormValues({ brandname: "", status: true, branchid: bw.defaultBranch });
+      setFormValues({ brandname: "", status: true });
       setIsEditing(false);
       setEditingId(null);
     } catch (error: any) {
@@ -209,8 +210,8 @@ const Brands = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
-            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "brandname", label: "Brand Name", type: "text", placeholder: "Enter brand name" },
           ]}
           formValues={formValues}

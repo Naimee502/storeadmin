@@ -4,6 +4,7 @@ import { billNumberGuard, nextMainBillNumber } from "../../utils/billnumber";
 import { ProductBranchStock, writeStockRow } from "../productbranchstock";
 import { moveOf } from "../stockmove";
 import { ProductService } from "../products";
+import { sellerState } from "../../utils/branchwise";
 import { convertToBaseUnit } from "../../utils/unitconversation";
 import { Transaction } from "../transactions";
 import { Payment } from "../payments";
@@ -201,7 +202,7 @@ export async function buildSalesInvoiceJournal(newInv: any) {
   const customer = await Account.findById(newInv.partyacc).select("ledgerid state");
   if (!customer?.ledgerid) throw new Error("❌ Customer ledger missing!");
 
-  const companyState = settings?.companyState || "gujarat";
+  const companyState = await sellerState(settings, newInv.adminid, newInv.branchid);
   const partyState = customer?.state || "gujarat";
   const isIgst = companyState.toLowerCase() !== partyState.toLowerCase() && partyState !== "default";
 
@@ -494,7 +495,7 @@ salesInvoiceSchema.statics.adjustStockAndTransactions = async function (oldInv: 
   const customer = await Account.findById(newInv.partyacc).select("ledgerid state");
   if (!customer?.ledgerid) throw new Error("❌ Customer ledger missing!");
 
-  const companyState = settings?.companyState || "gujarat";
+  const companyState = await sellerState(settings, newInv.adminid, newInv.branchid);
   const partyState = customer?.state || "gujarat";
   const isIgst = companyState.toLowerCase() !== partyState.toLowerCase() && partyState !== "default";
   
