@@ -7,6 +7,7 @@ export const GET_SIZES = gql`
       sizecode
       sizename
       status
+      branchid
       admin {
         id
         name
@@ -24,6 +25,7 @@ export const GET_SIZES_LIST = gql`
       sizecode
       sizename
       status
+      branchid
     }
   }
 `;
@@ -35,6 +37,7 @@ export const GET_DELETED_SIZES = gql`
       sizecode
       sizename
       status
+      branchid
       admin {
         id
         name
@@ -51,6 +54,7 @@ export const GET_SIZE_BY_ID = gql`
       sizecode
       sizename
       status
+      branchid
       admin {
         id
         name
@@ -76,6 +80,7 @@ export const GET_SIZES_PAGE = gql`
         sizecode
         sizename
         status
+        branchid
       }
     }
   }

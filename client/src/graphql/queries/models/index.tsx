@@ -7,6 +7,7 @@ export const GET_MODELS = gql`
       modelcode
       modelname
       status
+      branchid
       admin {
         id
         name
@@ -24,6 +25,7 @@ export const GET_MODELS_LIST = gql`
       modelcode
       modelname
       status
+      branchid
     }
   }
 `;
@@ -35,6 +37,7 @@ export const GET_DELETED_MODELS = gql`
       modelcode
       modelname
       status
+      branchid
       admin {
         id
         name
@@ -51,6 +54,7 @@ export const GET_MODEL_BY_ID = gql`
       modelcode
       modelname
       status
+      branchid
       admin {
         id
         name
@@ -76,6 +80,7 @@ export const GET_MODELS_PAGE = gql`
         modelcode
         modelname
         status
+        branchid
       }
     }
   }

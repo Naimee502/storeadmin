@@ -9,6 +9,7 @@ export const GET_UNITS = gql`
       unitname
       uqc
       status
+      branchid
       admin {
         id
         name
@@ -27,6 +28,7 @@ export const GET_UNITS_LIST = gql`
       unitname
       uqc
       status
+      branchid
     }
   }
 `;
@@ -39,6 +41,7 @@ export const GET_DELETED_UNITS = gql`
       unitname
       uqc
       status
+      branchid
       admin {
         id
         name
@@ -56,6 +59,7 @@ export const GET_UNIT_BY_ID = gql`
       unitname
       uqc
       status
+      branchid
       admin {
         id
         name
@@ -82,6 +86,7 @@ export const GET_UNITS_PAGE = gql`
         unitname
         uqc
         status
+        branchid
       }
     }
   }

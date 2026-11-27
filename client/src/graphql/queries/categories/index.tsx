@@ -8,6 +8,7 @@ export const GET_CATEGORIES = gql`
       categoryname
       image
       status
+      branchid
       sortorder
       specdefs { key label type options print required }
       admin {
@@ -28,6 +29,7 @@ export const GET_CATEGORIES_LIST = gql`
       categoryname
       image
       status
+      branchid
       specdefs { key label type options print required }
     }
   }
@@ -41,6 +43,7 @@ export const GET_DELETED_CATEGORIES = gql`
       categoryname
       image
       status
+      branchid
       admin {
         id
         name
@@ -58,6 +61,7 @@ export const GET_CATEGORY_BY_ID = gql`
       categoryname
       image
       status
+      branchid
       admin {
         id
         name

@@ -10,6 +10,7 @@ import { showLoading, hideLoading } from "../../redux/slices/loader";
 import { showMessage } from "../../redux/slices/message";
 import { useServerTable, useServerPaging } from "../../hooks/useservertable";
 import { selectModuleActions } from "../../redux/slices/permissions";
+import { useBranchWise } from "../../hooks/usebranchwise";
 
 // Columns the server can filter (Seq Number is not one).
 const SERVER_FILTER_KEYS = ["modelcode", "modelname", "status"];
@@ -29,7 +30,8 @@ const Models = () => {
   const { addModelMutation, editModelMutation, deleteModelMutation } = useModelMutations();
   const isLoading = useAppSelector((state) => state.loader.isLoading);
   
-  const [formValues, setFormValues] = useState({ modelname: "", status: true });
+  const bw = useBranchWise();
+  const [formValues, setFormValues] = useState({ modelname: "", status: true, branchid: bw.defaultBranch });
   const [formErrors, setFormErrors] = useState<{ modelname?: string }>({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -48,7 +50,7 @@ const Models = () => {
   };
 
   const handleEdit = (row: any) => {
-    setFormValues({ modelname: row.modelname, status: row.status === "Active" });
+    setFormValues({ modelname: row.modelname, status: row.status === "Active", branchid: row.branchid || "" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -64,7 +66,7 @@ const Models = () => {
             input: {
               modelname: formValues.modelname,
               status: formValues.status,
-              admin: adminId
+              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
             },
           },
         });
@@ -75,7 +77,7 @@ const Models = () => {
             input: {
               modelname: formValues.modelname,
               status: formValues.status,
-              admin: adminId
+              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
             },
           },
         });
@@ -83,7 +85,7 @@ const Models = () => {
       }
 
       await refetch();
-      setFormValues({ modelname: "", status: true });
+      setFormValues({ modelname: "", status: true, branchid: bw.defaultBranch });
       setIsEditing(false);
       setEditingId(null);
     } catch (error: any) {
@@ -102,6 +104,7 @@ const Models = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Model Code", key: "modelcode" },
     { label: "Model Name", key: "modelname" },
+    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -109,6 +112,7 @@ const Models = () => {
     ...model,
     seqNo: table.offset + index + 1,
     status: model.status ? "Active" : "Inactive",
+    branchname: bw.nameOf(model.branchid),
   }));
 
   const handleExport = async () => {
@@ -206,6 +210,7 @@ const Models = () => {
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
           formFields={[
+            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "modelname", label: "Model Name", type: "text", placeholder: "Enter model name" },
           ]}
           formValues={formValues}

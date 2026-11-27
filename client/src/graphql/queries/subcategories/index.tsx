@@ -8,6 +8,7 @@ export const GET_SUBCATEGORIES = gql`
       subcategoryname
       image
       status
+      branchid
       sortorder
       category {
         id
@@ -32,6 +33,7 @@ export const GET_SUBCATEGORIES_LIST = gql`
       subcategoryname
       image
       status
+      branchid
       category {
         id
         categorycode
@@ -49,6 +51,7 @@ export const GET_DELETED_SUBCATEGORIES = gql`
       subcategoryname
       image
       status
+      branchid
       category {
         id
         categorycode
@@ -71,6 +74,7 @@ export const GET_SUBCATEGORY_BY_ID = gql`
       subcategoryname
       image
       status
+      branchid
       category {
         id
         categorycode

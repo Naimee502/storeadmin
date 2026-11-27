@@ -1,4 +1,5 @@
 import { normalizeDomain, isValidDomain, clearCustomDomainCache } from "../../../utils/customdomain";
+import { forgetBranchWise } from "../../../utils/branchwise";
 import { AdminSettings } from "../../../models/adminsettings";
 import { encryptSecret } from "../../../utils/secret";
 import { clearBusinessMailer, getBusinessSmtp, sendTestMail } from "../../../utils/mail";
@@ -199,6 +200,7 @@ export const adminSettingsResolvers = {
       { adminid, input }: { adminid: string; input: any }
     ) => {
       const doc = await AdminSettings.getOrCreateForAdmin(adminid);
+      if (input && "branchWiseMasters" in input) forgetBranchWise(adminid);
       const $set: any = {};
       const $unset: any = {};
       Object.keys(input || {}).forEach((k) => {

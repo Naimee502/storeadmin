@@ -15,6 +15,8 @@ export const brandTypeDefs = gql`
   }
 
   type Brand {
+    "Branch it belongs to; empty = shared by all branches."
+    branchid: ID
 
     "ISO date"
 
@@ -27,6 +29,7 @@ export const brandTypeDefs = gql`
   }
 
   input BrandInput {
+    branchid: ID
 
     "Set by offline sync so a retried save returns the same document."
 

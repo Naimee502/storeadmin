@@ -15,6 +15,8 @@ export const productGroupTypeDefs = gql`
   }
 
   type ProductGroup {
+    "Branch it belongs to; empty = shared by all branches."
+    branchid: ID
 
     "ISO date"
 
@@ -27,6 +29,7 @@ export const productGroupTypeDefs = gql`
   }
 
   input ProductGroupInput {
+    branchid: ID
 
     "Set by offline sync so a retried save returns the same document."
 

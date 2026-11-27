@@ -1,5 +1,6 @@
 import { Model } from "../../../models/models";
 import { containsRx, textMatch, pageWindow, activeFilters, notCleared } from "../../../utils/listquery";
+import { branchScopeOf } from "../../../utils/branchwise";
 
 // Status text exactly as the list shows it.
 const STATUS_TEXT = { $cond: ["$status", "Active", "Inactive"] };
@@ -25,10 +26,12 @@ export const modelResolvers = {
     // Models list page: one page, newest first (the old list reversed).
     getModelsPage: async (
       _: any,
-      { adminId, page, pageSize, search, columnFilters }: { adminId?: string; page?: number; pageSize?: number; search?: string; columnFilters?: any[] }
+      { adminId, page, pageSize, search, columnFilters }: { adminId?: string; page?: number; pageSize?: number; search?: string; columnFilters?: any[] },
+      context?: any
     ) => {
       const base: any = { status: true };
       if (adminId) base.admin = adminId;
+      Object.assign(base, await branchScopeOf(context));
       const query = { $and: [base, ...listClauses(search, columnFilters)] };
       const { skip, limit } = pageWindow(page, pageSize);
       const [total, items] = await Promise.all([
@@ -39,16 +42,18 @@ export const modelResolvers = {
     },
 
     // Get all active models, optionally filtered by admin
-    getModels: async (_: any, { adminId }: { adminId?: string }) => {
+    getModels: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const filter: any = { status: true };
       if (adminId) filter.admin = adminId;
+      Object.assign(filter, await branchScopeOf(context));
       return await Model.find(filter).sort({ createdAt: 1, _id: 1 }).populate("admin", "name email"); // list: clients only read admin id/name/email
     },
 
     // Get all soft-deleted models, optionally filtered by admin
-    getDeletedModels: async (_: any, { adminId }: { adminId?: string }) => {
+    getDeletedModels: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const filter: any = { status: false, ...notCleared };
       if (adminId) filter.admin = adminId;
+      Object.assign(filter, await branchScopeOf(context));
       return await Model.find(filter).sort({ createdAt: 1, _id: 1 }).populate("admin");
     },
 

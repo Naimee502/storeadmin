@@ -60,6 +60,7 @@ import { buildExpenseNoteQuery, formatExpense, listPopulatePaths as expenseRefs 
 import { buildTransactionQuery, formatTransaction } from "../transactions";
 import { withStaffListRefs } from "../staffaccounts";
 import { BRANCH_LIST_ADMIN_FIELDS } from "../branches";
+import { branchFilter, branchWiseOn } from "../../../utils/branchwise";
 import { formatRule, populate as chargeRuleRefs } from "../chargerule";
 import { formatSettings } from "../adminsettings";
 
@@ -102,6 +103,15 @@ const master = (model: any, extra: any[] = []): SyncCollection => ({
   model,
   tenant: "admin",
   find: (f) => model.find(f).populate([ADMIN_REF, ...extra]).lean(),
+});
+
+// Branch-wise masters: a branch device keeps its own and the shared rows only.
+const branchMaster = (model: any, extra: any[] = []): SyncCollection => ({
+  ...master(model, extra),
+  scope: async (ctx) => {
+    const s = await syncScope(ctx);
+    return { admin: ctx.adminid, ...branchFilter(await branchWiseOn(ctx.adminid), s.branchid) };
+  },
 });
 
 // Settings records keyed by adminid, read as stored.
@@ -229,13 +239,13 @@ export const SYNC_COLLECTIONS: Record<string, SyncCollection> = {
     { path: "accountgroupid", select: "accountgroupname" },
     { path: "branchid", select: "branchname" },
   ]),
-  unit: master(Unit),
-  category: master(Category),
-  subcategory: master(SubCategory, [{ path: "category", select: "categorycode categoryname" }]),
-  brand: master(Brand),
-  model: master(Model),
-  size: master(Size),
-  productgroup: master(ProductGroup),
+  unit: branchMaster(Unit),
+  category: branchMaster(Category),
+  subcategory: branchMaster(SubCategory, [{ path: "category", select: "categorycode categoryname" }]),
+  brand: branchMaster(Brand),
+  model: branchMaster(Model),
+  size: branchMaster(Size),
+  productgroup: branchMaster(ProductGroup),
   accountgroup: master(AccountGroup),
   channel: master(Channel),
   salesroute: plain(SalesRoute),

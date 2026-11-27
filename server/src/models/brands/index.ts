@@ -11,6 +11,8 @@ const brandSchema = new mongoose.Schema(
       ref: 'Admin',
       required: true
     },
+    // Owning branch with branch-wise masters on; unset = shared.
+    branchid: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch' },
   },
   { timestamps: true }
 );

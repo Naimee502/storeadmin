@@ -33,6 +33,7 @@ interface AdminSettings {
   showPartyLiveLocation?: boolean;
   deleteInvoiceFromInsideOnly?: boolean;
   offlineBilling?: boolean | null;
+  branchWiseMasters?: boolean | null;
 }
 
 interface AdminSettingsState {

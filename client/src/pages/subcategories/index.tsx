@@ -14,6 +14,7 @@ import { showMessage } from "../../redux/slices/message";
 import { useCategoriesListQuery } from "../../graphql/hooks/categories";
 import { useImageUpload } from "../../graphql/hooks/uploads";
 import { selectModuleActions } from "../../redux/slices/permissions";
+import { useBranchWise } from "../../hooks/usebranchwise";
 import CategoryReorder from "../../components/categoryreorder";
 import { useReorderSubCategories } from "../../graphql/hooks/subcategories";
 import { FaSort } from "react-icons/fa";
@@ -69,16 +70,19 @@ const SubCategories = () => {
   const isLoading = useAppSelector((state) => state.loader.isLoading);
 
   // Form state; the optional image is the app's sub-category tile.
+  const bw = useBranchWise();
   const [formValues, setFormValues] = useState<{
     subcategoryname: string;
     status: boolean;
     category: string;
     image: string;
+    branchid: string;
   }>({
     subcategoryname: "",
     status: true,
     category: "",
     image: "",
+    branchid: bw.defaultBranch,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -135,6 +139,7 @@ const SubCategories = () => {
       status: row.status === "Active",
       category: row.category?.id || "",
       image: row.image || "",
+      branchid: row.branchid || "",
     });
     setSelectedFile(null);
     previousImageUrl.current = row.image || "";
@@ -178,6 +183,7 @@ const SubCategories = () => {
               status: formValues.status,
               admin: adminId,
               category: formValues.category,
+              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
             },
           },
         });
@@ -196,6 +202,7 @@ const SubCategories = () => {
               status: formValues.status,
               admin: adminId,
               category: formValues.category,
+              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
             },
           },
         });
@@ -212,7 +219,7 @@ const SubCategories = () => {
       if (replaced && replaced !== uploadedUrl) void deleteImages([replaced]);
 
       await refetch();
-      setFormValues({ subcategoryname: "", status: true, category: "", image: "" });
+      setFormValues({ subcategoryname: "", status: true, category: "", image: "", branchid: bw.defaultBranch });
       setSelectedFile(null);
       setIsEditing(false);
       setEditingId(null);
@@ -245,6 +252,7 @@ const SubCategories = () => {
     { label: "SubCategory Code", key: "subcategorycode" },
     { label: "SubCategory Name", key: "subcategoryname" },
     { label: "Category", key: "categoryName" },
+    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -259,6 +267,7 @@ const SubCategories = () => {
     ...sub,
     seqNo: index + 1,
     status: sub.status ? "Active" : "Inactive",
+    branchname: bw.nameOf(sub.branchid),
     categoryName: sub.category?.categoryname || "-",
   }));
 
@@ -374,6 +383,7 @@ const SubCategories = () => {
           defaultEntriesPerPage={10}
           isLoading={isLoading}
           formFields={[
+            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             {
               name: "category",
               label: "Category",

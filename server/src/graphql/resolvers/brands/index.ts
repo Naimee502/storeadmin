@@ -1,5 +1,6 @@
 import { Brand } from "../../../models/brands";
 import { containsRx, textMatch, pageWindow, activeFilters, notCleared } from "../../../utils/listquery";
+import { branchScopeOf } from "../../../utils/branchwise";
 
 // Status text exactly as the list shows it.
 const STATUS_TEXT = { $cond: ["$status", "Active", "Inactive"] };
@@ -25,10 +26,12 @@ export const brandResolvers = {
     // Brands list page: one page, newest first (the old list reversed).
     getBrandsPage: async (
       _: any,
-      { adminId, page, pageSize, search, columnFilters }: { adminId?: string; page?: number; pageSize?: number; search?: string; columnFilters?: any[] }
+      { adminId, page, pageSize, search, columnFilters }: { adminId?: string; page?: number; pageSize?: number; search?: string; columnFilters?: any[] },
+      context?: any
     ) => {
       const base: any = { status: true };
       if (adminId) base.admin = adminId;
+      Object.assign(base, await branchScopeOf(context));
       const query = { $and: [base, ...listClauses(search, columnFilters)] };
       const { skip, limit } = pageWindow(page, pageSize);
       const [total, items] = await Promise.all([
@@ -39,9 +42,10 @@ export const brandResolvers = {
     },
 
     // Get all active brands for optional admin
-    getBrands: async (_: any, { adminId }: { adminId?: string }) => {
+    getBrands: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const query: any = { status: true };
       if (adminId) query.admin = adminId;
+      Object.assign(query, await branchScopeOf(context));
       return await Brand.find(query).sort({ createdAt: 1, _id: 1 }).populate("admin", "name email"); // list: clients only read admin id/name/email
     },
 
@@ -53,9 +57,10 @@ export const brandResolvers = {
     },
 
     // Get all deleted brands for optional admin
-    getDeletedBrands: async (_: any, { adminId }: { adminId?: string }) => {
+    getDeletedBrands: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const query: any = { status: false, ...notCleared };
       if (adminId) query.admin = adminId;
+      Object.assign(query, await branchScopeOf(context));
       return await Brand.find(query).sort({ createdAt: 1, _id: 1 }).populate("admin"); // ✅ FIXED
     },
   },

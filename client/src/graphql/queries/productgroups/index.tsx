@@ -8,6 +8,7 @@ export const GET_PRODUCTGROUPS = gql`
       productgroupcode
       productgroupname
       status
+      branchid
       admin {
         id
         name
@@ -25,6 +26,7 @@ export const GET_PRODUCTGROUPS_LIST = gql`
       productgroupcode
       productgroupname
       status
+      branchid
     }
   }
 `;
@@ -36,6 +38,7 @@ export const GET_DELETED_PRODUCTGROUPS = gql`
       productgroupcode
       productgroupname
       status
+      branchid
       admin {
         id
         name
@@ -52,6 +55,7 @@ export const GET_PRODUCTGROUP_BY_ID = gql`
       productgroupcode
       productgroupname
       status
+      branchid
       admin {
         id
         name
@@ -77,6 +81,7 @@ export const GET_PRODUCTGROUPS_PAGE = gql`
         productgroupcode
         productgroupname
         status
+        branchid
       }
     }
   }

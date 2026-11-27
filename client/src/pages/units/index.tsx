@@ -11,6 +11,7 @@ import { showLoading, hideLoading } from "../../redux/slices/loader";
 import { showMessage } from "../../redux/slices/message";
 import { useServerTable, useServerPaging } from "../../hooks/useservertable";
 import { selectModuleActions } from "../../redux/slices/permissions";
+import { useBranchWise } from "../../hooks/usebranchwise";
 
 // Columns the server can filter (Seq Number is not one).
 const SERVER_FILTER_KEYS = ["unitcode", "unitname", "status"];
@@ -30,7 +31,8 @@ const Units = () => {
   const { addUnitMutation, editUnitMutation, deleteUnitMutation } = useUnitMutations();
   const isLoading = useAppSelector((state) => state.loader.isLoading);
 
-  const [formValues, setFormValues] = useState({ unitname: "", uqc: "", status: true });
+  const bw = useBranchWise();
+  const [formValues, setFormValues] = useState({ unitname: "", uqc: "", status: true, branchid: bw.defaultBranch });
   const [formErrors, setFormErrors] = useState({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -49,7 +51,7 @@ const Units = () => {
   };
 
   const handleEdit = (row) => {
-    setFormValues({ unitname: row.unitname, uqc: row.uqc || "", status: row.status === "Active" });
+    setFormValues({ unitname: row.unitname, uqc: row.uqc || "", status: row.status === "Active", branchid: row.branchid || "" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -62,20 +64,20 @@ const Units = () => {
         await editUnitMutation({
           variables: {
             id: editingId,
-            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId },
+            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}) },
           },
         });
         dispatch(showMessage({ message: "Unit updated successfully.", type: "success" }));
       } else {
         await addUnitMutation({
           variables: {
-            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId },
+            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}) },
           },
         });
         dispatch(showMessage({ message: "Unit added successfully.", type: "success" }));
       }
       await refetch();
-      setFormValues({ unitname: "", uqc: "", status: true });
+      setFormValues({ unitname: "", uqc: "", status: true, branchid: bw.defaultBranch });
       setIsEditing(false);
       setEditingId(null);
     } catch (error) {
@@ -95,6 +97,7 @@ const Units = () => {
     { label: "Unit Code", key: "unitcode" },
     { label: "Unit Name", key: "unitname" },
     { label: "GST Unit", key: "uqc" },
+    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -102,6 +105,7 @@ const Units = () => {
     ...unit,
     seqNo: table.offset + index + 1,
     status: unit.status ? "Active" : "Inactive",
+    branchname: bw.nameOf(unit.branchid),
   }));
 
   const handleExport = async () => {
@@ -198,6 +202,7 @@ const Units = () => {
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
           formFields={[
+            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "unitname", label: "Unit Name", type: "text", placeholder: "Enter unit name" },
             // GST unit code for e-Invoice / e-Way Bill.
             { name: "uqc", label: "GST Unit (UQC)", type: "select", options: UQC_OPTIONS, searchable: true },

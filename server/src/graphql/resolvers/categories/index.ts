@@ -1,5 +1,6 @@
 import { Category } from "../../../models/categories";
 import { notCleared } from "../../../utils/listquery";
+import { branchScopeOf } from "../../../utils/branchwise";
 
 // Storefront order: explicit position first, then (for rows saved before
 // sortorder existed) creation time — the order they were already shown in.
@@ -15,9 +16,10 @@ const nextSortOrder = async (admin: any) => {
 
 export const categoryResolvers = {
   Query: {
-    getCategories: async (_: any, { adminId }: { adminId?: string }) => {
+    getCategories: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const query: any = { status: true };
       if (adminId) query.admin = adminId;
+      Object.assign(query, await branchScopeOf(context));
 
       // admin { id name email } is all any client asks of this query.
       return await Category.find(query).sort(DISPLAY_ORDER).populate("admin", "name email");
@@ -30,9 +32,10 @@ export const categoryResolvers = {
       return await Category.findOne(query).populate("admin");
     },
 
-    getDeletedCategories: async (_: any, { adminId }: { adminId?: string }) => {
+    getDeletedCategories: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const query: any = { status: false, ...notCleared };
       if (adminId) query.admin = adminId;
+      Object.assign(query, await branchScopeOf(context));
 
       return await Category.find(query).sort({ createdAt: 1, _id: 1 }).populate("admin");
     },

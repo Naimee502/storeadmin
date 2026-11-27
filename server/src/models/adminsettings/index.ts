@@ -286,6 +286,9 @@ const adminSettingsSchema = new mongoose.Schema(
        ============================================================ */
     enablePaymentDiscountCommission: { type: Boolean, default: false },
 
+    // Masters and products belong to a branch (or are shared); unset = off, as before.
+    branchWiseMasters: { type: Boolean },
+
     /* Party Statement shows when the party last paid (date, amount, ref and
        how many days ago). Off by default — a one-click need for some
        businesses, noise for the rest. */

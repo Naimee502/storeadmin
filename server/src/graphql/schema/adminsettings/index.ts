@@ -116,6 +116,8 @@ export const adminSettingsTypeDefs = gql`
     offlineBilling: Boolean
     requirePartyApproval: Boolean
     enablePaymentDiscountCommission: Boolean
+    "Masters and products belong to a branch or are shared by all branches."
+    branchWiseMasters: Boolean
     showLastPaymentOnStatement: Boolean
     deleteInvoiceFromInsideOnly: Boolean
     paymentAutoSettlement: String
@@ -420,6 +422,8 @@ export const adminSettingsTypeDefs = gql`
     offlineBilling: Boolean
     requirePartyApproval: Boolean
     enablePaymentDiscountCommission: Boolean
+    "Masters and products belong to a branch or are shared by all branches."
+    branchWiseMasters: Boolean
     showLastPaymentOnStatement: Boolean
     deleteInvoiceFromInsideOnly: Boolean
     paymentAutoSettlement: String

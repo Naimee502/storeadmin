@@ -35,6 +35,8 @@ export const categoryTypeDefs = gql`
   }
 
   type Category {
+    "Branch it belongs to; empty = shared by all branches."
+    branchid: ID
 
     "ISO date"
 
@@ -50,6 +52,7 @@ export const categoryTypeDefs = gql`
   }
 
   input CategoryInput {
+    branchid: ID
 
     "Set by offline sync so a retried save returns the same document."
 

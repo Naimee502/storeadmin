@@ -91,6 +91,7 @@ export const MODULE_SWITCHES: ModuleSwitch[] = [
     module: "salesorder", key: "deliveryMode", label: "Deliver via Delivery Boy", hint: "Off: the salesman delivers on his route.",
     value: (s) => s?.deliveryMode === "deliveryboy", patch: (v) => ({ deliveryMode: v ? "deliveryboy" : "salesman" }),
   },
+  flag("products", "branchWiseMasters", "Branch-wise masters and products", "Each branch keeps its own categories, sizes, units and items; ones with no branch are shared by all branches."),
   flag("accounts", "partyManagesDownline", "Party manages downline", "A channel party handles its sub-parties' orders and payments."),
   flag("accounts", "directPartyOrdersOnly", "Company sees direct-party orders only", "Sales Orders shows only orders of your direct parties; sub-party orders are handled by their parent party.", false, (s) => !!s?.partyManagesDownline),
   flag("accounts", "trackPartyStock", "Track party stock", "Each party gets its own stock, moved by invoices to it and by its own conversions.", false, (s) => !!s?.partyManagesDownline),

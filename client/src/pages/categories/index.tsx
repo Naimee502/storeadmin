@@ -12,6 +12,7 @@ import { useImageUpload } from "../../graphql/hooks/uploads";
 import { showLoading, hideLoading } from "../../redux/slices/loader";
 import { showMessage } from "../../redux/slices/message";
 import { selectModuleActions } from "../../redux/slices/permissions";
+import { useBranchWise } from "../../hooks/usebranchwise";
 import { SpecDefEditor, type SpecDef } from "../../components/customfields";
 
 const Categories = () => {
@@ -46,10 +47,12 @@ const Categories = () => {
   };
 
   // Form state for add/edit
-  const [formValues, setFormValues] = useState<{ categoryname: string; status: boolean; image: string }>({
+  const bw = useBranchWise();
+  const [formValues, setFormValues] = useState<{ categoryname: string; status: boolean; image: string; branchid: string }>({
     categoryname: "",
     status: true,
     image: "",
+    branchid: bw.defaultBranch,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
@@ -139,6 +142,7 @@ const Categories = () => {
       categoryname: row.categoryname,
       status: row.status === "Active",
       image: row.image || "",
+      branchid: row.branchid || "",
     });
     setSelectedFile(null);
     previousImageUrl.current = row.image || "";
@@ -182,7 +186,8 @@ const Categories = () => {
               categoryname: formValues.categoryname,
               image: uploadedUrl || "",
               status: formValues.status,
-              admin: adminId
+              admin: adminId,
+              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
             },
           },
         });
@@ -195,7 +200,8 @@ const Categories = () => {
               categoryname: formValues.categoryname,
               image: uploadedUrl || "",
               status: formValues.status,
-              admin: adminId
+              admin: adminId,
+              ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {}),
             },
           },
         });
@@ -208,7 +214,7 @@ const Categories = () => {
       if (replaced && replaced !== uploadedUrl) void deleteImages([replaced]);
 
       await refetch();
-      setFormValues({ categoryname: "", status: true, image: "" });
+      setFormValues({ categoryname: "", status: true, image: "", branchid: bw.defaultBranch });
       setSelectedFile(null);
       setIsEditing(false);
       setEditingId(null);
@@ -227,6 +233,7 @@ const Categories = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Category Code", key: "categorycode" },
     { label: "Category Name", key: "categoryname" },
+    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -235,6 +242,7 @@ const Categories = () => {
     ...cat,
     seqNo: index + 1,
     status: cat.status ? "Active" : "Inactive",
+    branchname: bw.nameOf(cat.branchid),
   }));
 
   const handleExport = () => {
@@ -336,6 +344,7 @@ const Categories = () => {
           defaultEntriesPerPage={10}
           isLoading={isLoading}
           formFields={[
+            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             {
               name: "categoryname",
               label: "Category Name",

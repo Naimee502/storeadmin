@@ -1,5 +1,6 @@
 import { ProductGroup } from "../../../models/productgroups";
 import { containsRx, textMatch, pageWindow, activeFilters, notCleared } from "../../../utils/listquery";
+import { branchScopeOf } from "../../../utils/branchwise";
 
 // Status text exactly as the list shows it.
 const STATUS_TEXT = { $cond: ["$status", "Active", "Inactive"] };
@@ -25,10 +26,12 @@ export const productGroupResolvers = {
     // Product Groups list page: one page, newest first (the old list reversed).
     getProductGroupsPage: async (
       _: any,
-      { adminId, page, pageSize, search, columnFilters }: { adminId?: string; page?: number; pageSize?: number; search?: string; columnFilters?: any[] }
+      { adminId, page, pageSize, search, columnFilters }: { adminId?: string; page?: number; pageSize?: number; search?: string; columnFilters?: any[] },
+      context?: any
     ) => {
       const base: any = { status: true };
       if (adminId) base.admin = adminId;
+      Object.assign(base, await branchScopeOf(context));
       const query = { $and: [base, ...listClauses(search, columnFilters)] };
       const { skip, limit } = pageWindow(page, pageSize);
       const [total, items] = await Promise.all([
@@ -39,17 +42,19 @@ export const productGroupResolvers = {
     },
 
     // Get all active product groups, optionally filtered by admin
-    getProductGroups: async (_: any, { adminId }: { adminId?: string }) => {
+    getProductGroups: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const filter: any = { status: true };
       if (adminId) filter.admin = adminId;
+      Object.assign(filter, await branchScopeOf(context));
       // Clients only ever request admin { id name email } on this list.
       return await ProductGroup.find(filter).sort({ createdAt: 1, _id: 1 }).populate("admin", "name email");
     },
 
     // Get all soft-deleted product groups, optionally filtered by admin
-    getDeletedProductGroups: async (_: any, { adminId }: { adminId?: string }) => {
+    getDeletedProductGroups: async (_: any, { adminId }: { adminId?: string }, context?: any) => {
       const filter: any = { status: false, ...notCleared };
       if (adminId) filter.admin = adminId;
+      Object.assign(filter, await branchScopeOf(context));
       return await ProductGroup.find(filter).sort({ createdAt: 1, _id: 1 }).populate("admin");
     },
 

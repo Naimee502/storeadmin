@@ -15,6 +15,8 @@ export const modelTypeDefs = gql`
   }
 
   type Model {
+    "Branch it belongs to; empty = shared by all branches."
+    branchid: ID
 
     "ISO date"
 
@@ -27,6 +29,7 @@ export const modelTypeDefs = gql`
   }
 
   input ModelInput {
+    branchid: ID
 
     "Set by offline sync so a retried save returns the same document."
 

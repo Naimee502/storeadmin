@@ -34,6 +34,7 @@ const SETTINGS_FIELDS = `
   trackPartyStock
   requirePartyApproval
   enablePaymentDiscountCommission
+  branchWiseMasters
   showLastPaymentOnStatement
   deleteInvoiceFromInsideOnly
   paymentAutoSettlement

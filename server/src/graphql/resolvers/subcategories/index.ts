@@ -1,5 +1,6 @@
 import { SubCategory } from "../../../models/subcategories";
 import { notCleared } from "../../../utils/listquery";
+import { branchScopeOf } from "../../../utils/branchwise";
 
 // Display order: explicit position, then (rows saved before sortorder
 // existed) creation time — the order they already showed in.
@@ -15,9 +16,10 @@ const endOfCategory = async (admin: any, category: any) => {
 
 export const subCategoryResolvers = {
   Query: {
-    getSubCategories: async (_: any, { adminId, categoryId }: { adminId?: string; categoryId?: string }) => {
+    getSubCategories: async (_: any, { adminId, categoryId }: { adminId?: string; categoryId?: string }, context?: any) => {
       const query: any = { status: true };
       if (adminId) query.admin = adminId;
+      Object.assign(query, await branchScopeOf(context));
       if (categoryId) query.category = categoryId;
 
       // admin { id name email } and category { id categorycode categoryname }
@@ -35,9 +37,10 @@ export const subCategoryResolvers = {
       return await SubCategory.findOne(query).populate("admin").populate("category");
     },
 
-    getDeletedSubCategories: async (_: any, { adminId, categoryId }: { adminId?: string; categoryId?: string }) => {
+    getDeletedSubCategories: async (_: any, { adminId, categoryId }: { adminId?: string; categoryId?: string }, context?: any) => {
       const query: any = { status: false, ...notCleared };
       if (adminId) query.admin = adminId;
+      Object.assign(query, await branchScopeOf(context));
       if (categoryId) query.category = categoryId;
 
       return await SubCategory.find(query).sort({ createdAt: 1, _id: 1 }).populate("admin").populate("category");

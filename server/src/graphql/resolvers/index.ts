@@ -69,6 +69,7 @@ import { batchResolvers } from "./batches";
 import { withBatches } from "../../utils/batches";
 import { serialResolvers } from "./serials";
 import { jewelleryResolvers, withJewellery } from "./jewellery";
+import { withBranchMasters } from "../../utils/branchwise";
 import { restaurantResolvers } from "./restaurant";
 import { withSerials } from "../../utils/serials";
 import { withRxNotify } from "../../utils/clinic";
@@ -109,16 +110,16 @@ const guarded = guardResolvers([
   hidePasswords,
   stockMoveResolvers,
   branchResolvers,
-  withOfflineWrites(categoryResolvers, { model: Category, typename: "Category", tenant: "admin", add: "addCategory", edit: "editCategory", del: "deleteCategory", isoUpdatedAt: true }),
-  withOfflineWrites(subCategoryResolvers, { model: SubCategory, typename: "SubCategory", tenant: "admin", add: "addSubCategory", edit: "editSubCategory", del: "deleteSubCategory", isoUpdatedAt: true }),
-  withOfflineWrites(sizeResolvers, { model: Size, typename: "Size", tenant: "admin", add: "addSize", edit: "editSize", del: "deleteSize", isoUpdatedAt: true }),
-  withOfflineWrites(brandResolvers, { model: Brand, typename: "Brand", tenant: "admin", add: "addBrand", edit: "editBrand", del: "deleteBrand", isoUpdatedAt: true }),
-  withOfflineWrites(modelResolvers, { model: Model, typename: "Model", tenant: "admin", add: "addModel", edit: "editModel", del: "deleteModel", isoUpdatedAt: true }),
-  withOfflineWrites(productGroupResolvers, { model: ProductGroup, typename: "ProductGroup", tenant: "admin", add: "addProductGroup", edit: "editProductGroup", del: "deleteProductGroup", isoUpdatedAt: true }),
+  withBranchMasters(withOfflineWrites(categoryResolvers, { model: Category, typename: "Category", tenant: "admin", add: "addCategory", edit: "editCategory", del: "deleteCategory", isoUpdatedAt: true }), { model: Category, add: "addCategory", edit: "editCategory", del: "deleteCategory", reset: "resetCategory" }),
+  withBranchMasters(withOfflineWrites(subCategoryResolvers, { model: SubCategory, typename: "SubCategory", tenant: "admin", add: "addSubCategory", edit: "editSubCategory", del: "deleteSubCategory", isoUpdatedAt: true }), { model: SubCategory, add: "addSubCategory", edit: "editSubCategory", del: "deleteSubCategory", reset: "resetSubCategory" }),
+  withBranchMasters(withOfflineWrites(sizeResolvers, { model: Size, typename: "Size", tenant: "admin", add: "addSize", edit: "editSize", del: "deleteSize", isoUpdatedAt: true }), { model: Size, add: "addSize", edit: "editSize", del: "deleteSize", reset: "resetSize" }),
+  withBranchMasters(withOfflineWrites(brandResolvers, { model: Brand, typename: "Brand", tenant: "admin", add: "addBrand", edit: "editBrand", del: "deleteBrand", isoUpdatedAt: true }), { model: Brand, add: "addBrand", edit: "editBrand", del: "deleteBrand", reset: "resetBrand" }),
+  withBranchMasters(withOfflineWrites(modelResolvers, { model: Model, typename: "Model", tenant: "admin", add: "addModel", edit: "editModel", del: "deleteModel", isoUpdatedAt: true }), { model: Model, add: "addModel", edit: "editModel", del: "deleteModel", reset: "resetModel" }),
+  withBranchMasters(withOfflineWrites(productGroupResolvers, { model: ProductGroup, typename: "ProductGroup", tenant: "admin", add: "addProductGroup", edit: "editProductGroup", del: "deleteProductGroup", isoUpdatedAt: true }), { model: ProductGroup, add: "addProductGroup", edit: "editProductGroup", del: "deleteProductGroup", reset: "resetProductGroup" }),
   withOfflineWrites(accountGroupResolvers, { model: AccountGroup, typename: "AccountGroup", tenant: "admin", add: "addAccountGroup", edit: "editAccountGroup", del: "deleteAccountGroup", isoUpdatedAt: true }),
   withOfflineWrites(accountLedgerResolvers, { model: AccountLedger, typename: "AccountLedger", tenant: "admin", add: "addAccountLedger", edit: "editAccountLedger", del: "deleteAccountLedger" }),
   withOfflineWrites(accountResolvers, { model: Account, typename: "Account", tenant: "admin", add: "addAccount", edit: "editAccount", del: "deleteAccount" }),
-  withOfflineWrites(unitResolvers, { model: Unit, typename: "Unit", tenant: "admin", add: "addUnit", edit: "editUnit", del: "deleteUnit", isoUpdatedAt: true }),
+  withBranchMasters(withOfflineWrites(unitResolvers, { model: Unit, typename: "Unit", tenant: "admin", add: "addUnit", edit: "editUnit", del: "deleteUnit", isoUpdatedAt: true }), { model: Unit, add: "addUnit", edit: "editUnit", del: "deleteUnit", reset: "resetUnit" }),
   staffAccountResolvers,
   uploadResolvers,
   withOfflineWrites(productServiceResolvers, { model: ProductService, typename: "ProductService", tenant: "adminid", add: "addProductService", edit: "updateProductService", del: "deleteProductService" }),

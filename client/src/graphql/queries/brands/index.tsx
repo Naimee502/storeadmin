@@ -7,6 +7,7 @@ export const GET_BRANDS = gql`
       brandcode
       brandname
       status
+      branchid
       admin {
         id
         name
@@ -24,6 +25,7 @@ export const GET_BRANDS_LIST = gql`
       brandcode
       brandname
       status
+      branchid
     }
   }
 `;
@@ -35,6 +37,7 @@ export const GET_DELETED_BRANDS = gql`
       brandcode
       brandname
       status
+      branchid
       admin {
         id
         name
@@ -51,6 +54,7 @@ export const GET_BRAND_BY_ID = gql`
       brandcode
       brandname
       status
+      branchid
       admin {
         id
         name
@@ -76,6 +80,7 @@ export const GET_BRANDS_PAGE = gql`
         brandcode
         brandname
         status
+        branchid
       }
     }
   }

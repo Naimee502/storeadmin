@@ -10,6 +10,7 @@ import { showLoading, hideLoading } from "../../redux/slices/loader";
 import { showMessage } from "../../redux/slices/message";
 import { useServerTable, useServerPaging } from "../../hooks/useservertable";
 import { selectModuleActions } from "../../redux/slices/permissions";
+import { useBranchWise } from "../../hooks/usebranchwise";
 
 // Columns the server can filter (Seq Number is not one).
 const SERVER_FILTER_KEYS = ["productgroupcode", "productgroupname", "status"];
@@ -30,7 +31,8 @@ const ProductGroups = () => {
   const isLoading = useAppSelector((state) => state.loader.isLoading);
 
 
-  const [formValues, setFormValues] = useState({ productgroupname: "", status: true });
+  const bw = useBranchWise();
+  const [formValues, setFormValues] = useState({ productgroupname: "", status: true, branchid: bw.defaultBranch });
   const [formErrors, setFormErrors] = useState<{ productgroupname?: string }>({});
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -49,7 +51,7 @@ const ProductGroups = () => {
   };
 
   const handleEdit = (row: any) => {
-    setFormValues({ productgroupname: row.productgroupname, status: row.status === "Active" });
+    setFormValues({ productgroupname: row.productgroupname, status: row.status === "Active", branchid: row.branchid || "" });
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -65,7 +67,7 @@ const ProductGroups = () => {
             input: {
               productgroupname: formValues.productgroupname,
               status: formValues.status,
-              admin: adminId
+              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
             },
           },
         });
@@ -76,7 +78,7 @@ const ProductGroups = () => {
             input: {
               productgroupname: formValues.productgroupname,
               status: formValues.status,
-              admin: adminId
+              admin: adminId, ...(bw.pickBranch ? { branchid: formValues.branchid || null } : {})
             },
           },
         });
@@ -84,7 +86,7 @@ const ProductGroups = () => {
       }
 
       await refetch();
-      setFormValues({ productgroupname: "", status: true });
+      setFormValues({ productgroupname: "", status: true, branchid: bw.defaultBranch });
       setIsEditing(false);
       setEditingId(null);
     } catch (error: any) {
@@ -103,6 +105,7 @@ const ProductGroups = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Product Group Code", key: "productgroupcode" },
     { label: "Product Group Name", key: "productgroupname" },
+    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -110,6 +113,7 @@ const ProductGroups = () => {
     ...pg,
     seqNo: table.offset + index + 1,
     status: pg.status ? "Active" : "Inactive",
+    branchname: bw.nameOf(pg.branchid),
   }));
 
   const handleExport = async () => {
@@ -207,6 +211,7 @@ const ProductGroups = () => {
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
           formFields={[
+            ...(bw.pickBranch ? [{ name: "branchid", label: "Branch", type: "select", options: bw.branchOptions, searchable: true }] : []),
             { name: "productgroupname", label: "Product Group Name", type: "text", placeholder: "Enter product group name" },
           ]}
           formValues={formValues}

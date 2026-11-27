@@ -16,6 +16,8 @@ type Admin {
   }
 
   type SubCategory {
+    "Branch it belongs to; empty = shared by all branches."
+    branchid: ID
 
     "ISO date"
 
@@ -31,6 +33,7 @@ type Admin {
   }
 
   input SubCategoryInput {
+    branchid: ID
 
     "Set by offline sync so a retried save returns the same document."
 
