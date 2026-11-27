@@ -224,6 +224,7 @@ export const GET_PRODUCT_SERVICES_PAGE = gql`
         isservice
         name
         status
+        branchid
         servicevariants {
           id
           name

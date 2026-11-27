@@ -6,6 +6,7 @@ import { convertToBaseUnit } from "../../../utils/unitconversation";
 import { Branch } from "../../../models/branches";
 import { asText, containsRx, dmyFromText, escapeRegex, pageWindow, textMatch, notCleared } from "../../../utils/listquery";
 import { fixed2, searchAndFilterClauses, textOr } from "../transactions/listtext";
+import { checkTransferSerials, moveTransferSerials } from "../../../utils/serials";
 import { assertFresh, conflictError, createOnce, isoOf, parseExpectedUpdatedAt, raiseDeviceSeq, takeDeviceNumber, updateByIdGuarded } from "../../../utils/offlinesync";
 
 /** Role and filter scope of the active transfer list (getTransferStocks and its page query). */
@@ -179,6 +180,7 @@ async function addTransferStockNow(_: any, { input }: any, context: any) {
       if (!input.frombranchid || !input.tobranchid) throw new Error("From and To branch are required");
       if (String(input.frombranchid) === String(input.tobranchid)) throw new Error("From and To branch cannot be the same");
       await assertDeltas(await voucherDeltas(input, 1), input.admin, "save this transfer");
+      await checkTransferSerials(input);
 
       const createdbyData = {
         createdby_id:   user?.id,
@@ -189,6 +191,7 @@ async function addTransferStockNow(_: any, { input }: any, context: any) {
       const newDoc = await TransferStock.create({ ...input, ...createdbyData });
       await raiseDeviceSeq(newDoc.admin, deviceNo);
       await TransferStock.adjustStock(null, newDoc);
+      await moveTransferSerials(null, newDoc);
       return await TransferStock.findById(newDoc._id).populate("admin");
     }
 
@@ -287,6 +290,7 @@ export const transferStockResolvers = {
       const net = await voucherDeltas(oldDoc, -1);
       await voucherDeltas(merged, 1, net);
       await assertDeltas(net, oldDoc.admin, "update this transfer");
+      await checkTransferSerials(merged, oldDoc);
 
       const { user } = context;
       const createdbyData = {
@@ -302,7 +306,10 @@ export const transferStockResolvers = {
       );
       if (guardAt && !newDoc) throw await conflictError(() => loadTransfer(id));
 
-      if (oldDoc && newDoc) await TransferStock.adjustStock(oldDoc, newDoc);
+      if (oldDoc && newDoc) {
+        await TransferStock.adjustStock(oldDoc, newDoc);
+        await moveTransferSerials(oldDoc, newDoc);
+      }
 
       return await TransferStock.findById(newDoc?._id).populate("admin");
     },
@@ -324,6 +331,7 @@ export const transferStockResolvers = {
       if (guardAt && !flipped) throw await conflictError(() => loadTransfer(id));
       if (!flipped) return true;
       await TransferStock.adjustStock(oldDoc, null); // revert stock
+      await moveTransferSerials(oldDoc, null);
       return true;
     },
 
@@ -336,6 +344,7 @@ export const transferStockResolvers = {
       const result = await TransferStock.findOneAndUpdate({ _id: id, status: false }, { status: true }, { new: true });
       if (!result) throw new Error("This transfer is already active");
       await TransferStock.adjustStock(null, result); // re-apply stock
+      await moveTransferSerials(null, result);
       return true;
     },
   },

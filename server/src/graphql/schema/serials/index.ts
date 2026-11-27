@@ -51,7 +51,7 @@ export const serialTypeDefs = gql`
   extend type Query {
     getSerials(filter: SerialFilter): [SerialUnit!]!
     "Units of an item in stock, for a sale line."
-    getAvailableSerials(productid: ID!, variantid: ID): [SerialUnit!]!
+    getAvailableSerials(productid: ID!, variantid: ID, branchid: ID): [SerialUnit!]!
     "Units sold on an invoice, for a return line."
     getInvoiceSerials(invoiceid: ID!): [SerialUnit!]!
     "One unit and everything that happened to it."

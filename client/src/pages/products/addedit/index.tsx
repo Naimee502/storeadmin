@@ -32,6 +32,7 @@ import { normalizeToYMD } from "../../../utils/helper";
 import { fieldOn, useFormMode } from "../../../hooks/useformmode";
 import { useQuery } from "@apollo/client";
 import { useOptInOn } from "../../../hooks/useoptin";
+import { useBranchWise } from "../../../hooks/usebranchwise";
 import { GET_BOMS } from "../../../graphql/queries/manufacturing";
 import { MAKEABLE, NON_SELLING, typeAllows, usesOfType } from "../../../config/itemtypes";
 
@@ -43,6 +44,7 @@ const AddEditProductService = () => {
   const { admin, branch, type } = useAppSelector((state) => state.auth);
   const branchId = useAppSelector((state) => state.selectedBranch.branchId);
   const jewelOn = useOptInOn("jewellery");
+  const bw = useBranchWise();
   const adminId = admin?.id;
 
   const isAddVariantEnabled = useAppSelector(state => selectIsFormFieldEnabled(state, "products", "add_product_variant", id ? "edit" : "add"));
@@ -1263,6 +1265,7 @@ const AddEditProductService = () => {
             <legend className="text-sm font-medium px-2">General Details</legend>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {isFieldEnabled("name") && <FormField label="Name" name="name" placeholder="Enter product name" value={formData.name} onChange={handleChange}  error={errors.name}/>}
+              {bw.pickBranch && <FormField label="Branch" name="branchid" type="select" searchable options={[{ value: "", label: "Select branch" }, ...bw.branchOptions.slice(1)]} value={formData.branchid || ""} onChange={handleChange} />}
               {isFieldEnabled("imageurl") && <FormField label="Images" name="imageurl" type="file" accept="image/*" multiple onChange={handleImageChange} />}
               {isFieldEnabled("categoryid") && <FormField label="Category" name="categoryid" type="select" placeholder="Select category" options={categoryData?.getCategories.map(c => ({ value: c.id, label: c.categoryname })) || []} value={formData.categoryid} onChange={handleChange} searchable addable onAddNew={() => openQuickAdd("category", "Category", "categoryid")} error={errors.categoryid}/>}
               {isFieldEnabled("subcategoryid") && <FormField label="Sub Category" name="subcategoryid" type="select" placeholder="Select subcategory" options={subcategoryOptions} value={formData.subcategoryid} onChange={handleChange} searchable addable onAddNew={() => openQuickAdd("subcategory", "Sub Category", "subcategoryid", formData.categoryid)}/>}

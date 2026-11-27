@@ -99,9 +99,11 @@ export const serialResolvers = {
       }
       return shapeAll(await SerialStock.find(q).sort({ updatedAt: -1 }).limit(1000).lean());
     },
-    getAvailableSerials: async (_: any, { productid, variantid }: any, context: any) => {
+    getAvailableSerials: async (_: any, { productid, variantid, branchid }: any, context: any) => {
       const sc = await scopeOf(context);
-      return shapeAll(await SerialStock.find({ adminid: sc.adminid, productid, variantid: variantid || null, status: "instock" }).sort({ serialno: 1 }).limit(2000).lean());
+      // Optional: units of one branch (transfer); none = every branch, as before.
+      const at = branchid && Types.ObjectId.isValid(String(branchid)) ? { branchid: { $in: [new Types.ObjectId(String(branchid)), null] } } : {};
+      return shapeAll(await SerialStock.find({ adminid: sc.adminid, productid, variantid: variantid || null, status: "instock", ...at }).sort({ serialno: 1 }).limit(2000).lean());
     },
     getInvoiceSerials: async (_: any, { invoiceid }: any, context: any) => {
       const sc = await scopeOf(context);

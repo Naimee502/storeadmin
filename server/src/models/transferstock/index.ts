@@ -4,6 +4,7 @@ import { moveOf } from "../stockmove";
 import { convertToBaseUnit } from '../../utils/unitconversation';
 import { ProductService } from '../products';
 import { NUMERIC_COLLATION } from '../../utils/billnumber';
+import { branchWiseOn } from '../../utils/branchwise';
 
 // ─── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -14,6 +15,8 @@ export interface ITransferStockItem {
   transferqty: number;
   rate: number;
   amount: number;
+  costrate?: number;
+  serials?: string[];
 }
 
 interface ITransferStock extends Document {
@@ -47,6 +50,9 @@ const transferStockItemSchema = new Schema<ITransferStockItem>(
     transferqty:    { type: Number, required: true, min: 0 },
     rate:           { type: Number, default: 0 },
     amount:         { type: Number, default: 0 },
+    // Cost per base unit moved with the qty (branch-wise on); unset on older transfers.
+    costrate:       { type: Number },
+    serials:        { type: [String], default: undefined },
   },
   { _id: false }
 );
@@ -106,13 +112,17 @@ transferStockSchema.statics.adjustStock = async function (
     branchId: Types.ObjectId,
     productId: Types.ObjectId,
     variantId: Types.ObjectId | undefined,
-    delta: number
+    delta: number,
+    cost?: number
   ) => {
     await writeStockRow(
       { adminid: adminId, productid: productId, branchid: branchId, variantid: variantId || null },
       (stock) => {
         const next = (stock ? stock.currentstock : 0) + delta;
-        return { currentstock: next, closingstock: next };
+        if (cost === undefined) return { currentstock: next, closingstock: next };
+        const amount = Math.max(0, Number(stock?.currentstockamount || 0) + delta * cost);
+        const averagecost = next > 0 ? amount / next : Number(stock?.averagecost || cost);
+        return { currentstock: next, closingstock: next, currentstockamount: amount, closingstockamount: amount, averagecost };
       },
       { upsert: true, onInsert: { openingstock: 0, openingstockamount: 0, currentstockamount: 0, closingstockamount: 0, averagecost: 0 }, move: moveOf(newDoc || oldDoc, "TransferStock") }
     );
@@ -134,17 +144,29 @@ transferStockSchema.statics.adjustStock = async function (
   if (oldDoc) {
     for (const item of oldDoc.items) {
       const qty = await toBaseQty(item);
-      await adjustBranchStock(oldDoc.frombranchid, item.productid, item.variantid, +qty);
-      await adjustBranchStock(oldDoc.tobranchid,   item.productid, item.variantid, -qty);
+      const cost = typeof item.costrate === "number" ? item.costrate : undefined;
+      await adjustBranchStock(oldDoc.frombranchid, item.productid, item.variantid, +qty, cost);
+      await adjustBranchStock(oldDoc.tobranchid,   item.productid, item.variantid, -qty, cost);
     }
   }
 
   // Apply new transfer: deduct from from-branch, add to to-branch
   if (newDoc) {
-    for (const item of newDoc.items) {
+    const wise = await branchWiseOn(adminId);
+    const costs: Record<string, number> = {};
+    for (const [i, item] of newDoc.items.entries()) {
       const qty = await toBaseQty(item);
-      await adjustBranchStock(newDoc.frombranchid, item.productid, item.variantid, -qty);
-      await adjustBranchStock(newDoc.tobranchid,   item.productid, item.variantid, +qty);
+      let cost: number | undefined;
+      if (wise) {
+        const from: any = await ProductBranchStock.findOne({ productid: item.productid, branchid: newDoc.frombranchid, variantid: item.variantid || null }).select("averagecost").lean();
+        cost = Number(from?.averagecost) || Number(item.rate) || 0;
+        costs[`items.${i}.costrate`] = cost;
+      }
+      await adjustBranchStock(newDoc.frombranchid, item.productid, item.variantid, -qty, cost);
+      await adjustBranchStock(newDoc.tobranchid,   item.productid, item.variantid, +qty, cost);
+    }
+    if (Object.keys(costs).length && (newDoc as any)._id) {
+      await mongoose.model('TransferStock').updateOne({ _id: (newDoc as any)._id }, { $set: costs });
     }
   }
 };

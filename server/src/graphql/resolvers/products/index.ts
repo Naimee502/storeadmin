@@ -6,6 +6,7 @@ import { ProductBranchStock } from "../../../models/productbranchstock";
 import { BatchStock } from "../../../models/batch";
 import { isModuleOn } from "../../../utils/modulegate";
 import { istDate } from "../../../utils/ist";
+import { branchWiseOn } from "../../../utils/branchwise";
 import {
   resolveTenant,
   requireBackofficeTenant,
@@ -110,6 +111,14 @@ function mapVariantForResponse(v: any) {
   return variant;
 }
 
+/** Branch-wise on: a branch login changes only its own branch's items, never shared or another branch's. */
+async function assertOwnBranchItem(tenant: any, item: any) {
+  if (!tenant?.branchPinned || !(await branchWiseOn(tenant.adminid))) return;
+  if (String(item?.branchid || "") !== String(tenant.branchid)) {
+    throw new Error("This item belongs to another branch or is shared. Only the business owner can change it.");
+  }
+}
+
 /** Tenant, status and branch scoping shared by the product lists. */
 /** App / website shoppers: drop items with no stock when the business hides them. Services always show. */
 async function hideOutOfStock(query: any, tenant: any) {
@@ -187,11 +196,14 @@ export async function buildProductListQuery(filter: any, context: any) {
   // (e.g. received via a stock transfer).
   if (tenant.branchid) {
     const branchFilterId = tenant.branchid;
-    const stockProductIds = await ProductBranchStock.find({ branchid: branchFilterId })
+    // Branch-wise on: every product has a zero stock row in every branch, so only stock on hand counts there.
+    const wise = await branchWiseOn(tenant.adminid);
+    const stockProductIds = await ProductBranchStock.find({ branchid: branchFilterId, ...(wise ? { currentstock: { $ne: 0 } } : {}) })
       .distinct("productid");
     query.$or = [
       { branchid: branchFilterId },
       { _id: { $in: stockProductIds } },
+      ...(wise ? [{ branchid: null }] : []),
     ];
   }
   // Entries hidden with Clear never show in the deleted list again.
@@ -779,6 +791,7 @@ export const productServiceResolvers = {
 
         const existing = await ProductService.findOne({ _id: id, adminid: tenant.adminid });
         if (!existing) throw new Error("Product not found");
+        await assertOwnBranchItem(tenant, existing);
 
         // Variants are matched by _id: SKU is often blank, so it cannot tell a new variant from an old one.
         const oldVariantIds = new Set((existing?.productvariants || []).map((v: any) => String(v._id)));
@@ -971,6 +984,7 @@ export const productServiceResolvers = {
 
     deleteProductService: async (_: any, { id }: { id: string }, context: any) => {
       const tenant = await requireBackofficeTenant(context);
+      await assertOwnBranchItem(tenant, await ProductService.findOne({ _id: id, adminid: tenant.adminid }).select("branchid").lean());
       const result = await ProductService.findOneAndUpdate(
         { _id: id, adminid: tenant.adminid },
         { status: false },
@@ -981,6 +995,7 @@ export const productServiceResolvers = {
 
     resetProductService: async (_: any, { id }: { id: string }, context: any) => {
       const tenant = await requireBackofficeTenant(context);
+      await assertOwnBranchItem(tenant, await ProductService.findOne({ _id: id, adminid: tenant.adminid }).select("branchid").lean());
       const result = await ProductService.findOneAndUpdate(
         { _id: id, adminid: tenant.adminid },
         { status: true },

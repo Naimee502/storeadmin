@@ -181,3 +181,46 @@ export const withSerials = (map: any, docmodel: string, fields: string[]) => {
   }
   return { ...map, Mutation: M };
 };
+
+const transferLists = (doc: any) =>
+  (doc?.items || []).map((it: any) => ({ it, list: [...new Set((it.serials || []).map(normSerial).filter(Boolean))] as string[] }));
+
+/** Before a transfer is saved: each unit is in stock in the From branch (or already moved by this transfer). */
+export const checkTransferSerials = async (input: any, oldDoc?: any) => {
+  const adminid = oid(input?.admin);
+  if (!adminid || !(await serialsOn(adminid))) return;
+  const rows = transferLists(input);
+  const all = rows.flatMap((r: any) => r.list);
+  const twice = dupes(all);
+  if (twice.length) throw bad(`IMEI / Serial ${twice[0]} is entered twice.`);
+  for (const { it, list } of rows) {
+    if (list.length > Number(it.transferqty || 0)) throw bad(`${await name(oid(it.productid))}: ${list.length} serial numbers for ${it.transferqty} units.`);
+  }
+  if (!all.length) return;
+  const mine = new Set(transferLists(oldDoc).flatMap((r: any) => r.list));
+  const found: any[] = await SerialStock.find({ adminid, serialno: { $in: all } }).lean();
+  const byNo = new Map(found.map((x) => [x.serialno, x]));
+  for (const { it, list } of rows) {
+    for (const no of list) {
+      const u: any = byNo.get(no);
+      if (!u || u.status !== "instock") throw bad(`IMEI / Serial ${no} is not in stock.`);
+      if (s(u.productid) !== s(oid(it.productid)) || s(u.variantid) !== s(oid(it.variantid))) throw bad(`IMEI / Serial ${no} belongs to another item.`);
+      const here = !u.branchid || s(u.branchid) === s(oid(input.frombranchid));
+      if (!here && !(mine.has(no) && s(u.branchid) === s(oid(oldDoc?.tobranchid)))) throw bad(`IMEI / Serial ${no} is not in the From branch.`);
+    }
+  }
+};
+
+/** After a transfer is saved, edited or deleted: its units follow it to the To branch (or back). */
+export const moveTransferSerials = async (oldDoc: any, newDoc: any) => {
+  const adminid = oid((newDoc || oldDoc)?.admin);
+  if (!adminid || !(await serialsOn(adminid))) return;
+  const move = async (doc: any, to: any, action: string) => {
+    const list = transferLists(doc).flatMap((r: any) => r.list);
+    if (!list.length) return;
+    await SerialStock.updateMany({ adminid, serialno: { $in: list }, status: "instock" }, { $set: { branchid: to } });
+    await SerialMove.insertMany(list.map((no: string) => ({ adminid, serialno: no, action, docmodel: "TransferStock", docid: doc._id, docno: doc.vouchernumber })));
+  };
+  if (oldDoc) await move(oldDoc, oldDoc.frombranchid, "transfer reversed");
+  if (newDoc) await move(newDoc, newDoc.tobranchid, "transferred");
+};

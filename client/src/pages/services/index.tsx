@@ -3,6 +3,7 @@ import DataTable from "../../components/datatable";
 import HomeLayout from "../../layouts/home";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { selectModuleActions } from "../../redux/slices/permissions";
+import { useBranchWise } from "../../hooks/usebranchwise";
 import { showMessage } from "../../redux/slices/message";
 import { useServerPaging, useServerTable } from "../../hooks/useservertable";
 import { PRICING_UNITS, useServiceMasterMutations, useServicesPageQuery } from "../../graphql/hooks/services";
@@ -23,6 +24,7 @@ const Services = ({ deleted = false }: { deleted?: boolean }) => {
   const serverPaging = useServerPaging(table, total, loading);
   const { deleteService, resetService } = useServiceMasterMutations();
 
+  const bw = useBranchWise();
   const columns = [
     { label: "Seq", key: "seqNo" },
     { label: "Code", key: "code" },
@@ -31,6 +33,7 @@ const Services = ({ deleted = false }: { deleted?: boolean }) => {
     { label: "Variants / Rate", key: "rates" },
     { label: "GST %", key: "gst" },
     { label: "Duration", key: "duration" },
+    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -54,6 +57,7 @@ const Services = ({ deleted = false }: { deleted?: boolean }) => {
       ),
       gst: vs[0]?.gst !== undefined && vs[0]?.gst !== null ? `${vs[0].gst}%` : "—",
       duration: durationText(vs[0]?.duration),
+      branchname: bw.nameOf(s.branchid),
       status: s.status ? "Active" : "Inactive",
       raw: s,
     };

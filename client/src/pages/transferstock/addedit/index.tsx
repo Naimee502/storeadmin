@@ -19,6 +19,8 @@ import { BRANCH_REQUIRED } from "../../../utils/branch";
 import { useOfflineNumber, savedOffline } from "../../../offline/billing";
 import { OFFLINE_SAVED_MESSAGE } from "../../../offline/billing";
 import { FormRules } from "../../../hooks/useformmode";
+import SerialLines, { serialMismatch, type SerialItem } from "../../../components/seriallines";
+import { useOptInOn } from "../../../hooks/useoptin";
 
 // Types
 
@@ -49,6 +51,7 @@ interface TransferItem {
   rate: number;
   amount: number;
   _variants: Variant[];
+  serials?: string[] | null;
 }
 
 const emptyItem = (): TransferItem => ({
@@ -145,6 +148,7 @@ const TransferStockAddEdit: React.FC = () => {
         rate: item.rate ?? 0,
         amount: item.amount ?? 0,
         _variants: variants,
+        serials: item.serials || null,
       };
     });
 
@@ -245,6 +249,11 @@ const TransferStockAddEdit: React.FC = () => {
     });
 
   // ── Validation
+  // IMEI / Serial No. module: the units that move to the To branch.
+  const serialsOn = useOptInOn("serials");
+  const isSerialised = (pid: string) => !!(allProducts as any[]).find((p) => p.id === pid)?.isserialised;
+  const serialItems: SerialItem[] = items.map((i) => ({ productid: i.productid, variantid: i.variantid || null, name: [i.productname, i.variantname].filter(Boolean).join(" - "), qty: Number(i.transferqty) || 0, serials: i.serials }));
+
   const validate = (): string | null => {
     // Source branch comes from the header; on "All Branches" there is none.
     if (!fromBranchId) return BRANCH_REQUIRED;
@@ -254,6 +263,8 @@ const TransferStockAddEdit: React.FC = () => {
 
     const validItems = items.filter((i) => i.productid && i.transferqty > 0);
     if (validItems.length === 0) return "Add at least one item with quantity > 0.";
+    const serialGap = serialsOn && serialMismatch(serialItems, isSerialised);
+    if (serialGap) return `${serialGap.name}: pick one IMEI / Serial No. for each of the ${serialGap.qty} units.`;
 
     // Compare in base units, summed per variant, adding back what this voucher already moved.
     const toBase = (it: TransferItem) => {
@@ -331,6 +342,7 @@ const TransferStockAddEdit: React.FC = () => {
         transferqty: i.transferqty,
         rate: i.rate,
         amount: i.amount,
+        ...(serialsOn && isSerialised(i.productid) ? { serials: (i.serials || []).slice(0, i.transferqty) } : {}),
       })),
     };
 
@@ -591,6 +603,8 @@ const TransferStockAddEdit: React.FC = () => {
               + Add Row
             </button>
           </fieldset>
+          <SerialLines mode="transfer" items={serialItems} serialised={isSerialised} branchId={fromBranchId || null}
+            onChange={(i, serials) => setItems((list) => list.map((x, j) => (j === i ? { ...x, serials } : x)))} />
 
           {/* ── Summary ─────────────────────────────────────────────────────── */}
           <fieldset className="border rounded-xl p-4">

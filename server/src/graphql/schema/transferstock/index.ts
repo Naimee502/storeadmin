@@ -22,6 +22,8 @@ export const transferStockTypeDefs = gql`
     transferqty: Float!
     rate: Float
     amount: Float
+    "IMEI / serial numbers moved (IMEI / Serial No. module)."
+    serials: [String!]
   }
 
   input TransferStockItemInput {
@@ -31,6 +33,7 @@ export const transferStockTypeDefs = gql`
     transferqty: Float!
     rate: Float
     amount: Float
+    serials: [String!]
   }
 
   # Transfer Stock Voucher (Tally-style: one voucher, multiple items)

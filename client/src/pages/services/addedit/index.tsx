@@ -17,6 +17,7 @@ import { useAddNew } from "../../../hooks/useaddnew";
 import { useImageUpload } from "../../../graphql/hooks/uploads";
 import { OFFLINE_SAVED_MESSAGE, isOfflineSaved, savedOffline } from "../../../offline/billing";
 import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { useBranchWise } from "../../../hooks/usebranchwise";
 
 type Slot = { day: string[]; from: string; to: string };
 type Variant = {
@@ -96,7 +97,8 @@ const AddEditService = () => {
 
   const ledgers: any[] = ledgerData?.getAccountLedgers || [];
   const autoLedger = ledgers.find((l: any) => /^service\s*(sales|account|income)?$/i.test(String(l.ledgername || "").trim()))?.id || "";
-  const [g, setG] = useState({ name: "", categoryid: "", serviceaccountid: "", description: "", status: true });
+  const bw = useBranchWise();
+  const [g, setG] = useState({ name: "", categoryid: "", serviceaccountid: "", description: "", status: true, branchid: bw.defaultBranch });
   const [variants, setVariants] = useState<Variant[]>([blank()]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -109,7 +111,7 @@ const AddEditService = () => {
     const s = own?.getServiceById;
     if (!isEdit || !s || filled) return;
     setFilled(true);
-    setG({ name: s.name || "", categoryid: s.categoryid?.id || "", serviceaccountid: s.serviceaccountid?.id || "", description: s.description || "", status: s.status !== false });
+    setG({ name: s.name || "", categoryid: s.categoryid?.id || "", serviceaccountid: s.serviceaccountid?.id || "", description: s.description || "", status: s.status !== false, branchid: s.branchid || "" });
     setVariants((s.servicevariants || []).length ? s.servicevariants.map(fromSaved) : [blank()]);
     setPhotos((s.imageurls || []).length ? s.imageurls : s.imageurl ? [s.imageurl] : []);
   }, [isEdit, own, filled]);
@@ -145,6 +147,7 @@ const AddEditService = () => {
     setErrors(e);
     if (Object.keys(e).length) return;
     const input: any = {
+      ...(bw.pickBranch && g.branchid ? { branchid: g.branchid } : {}),
       name: g.name.trim(),
       description: on("description") ? g.description : undefined,
       categoryid: on("categoryid") && g.categoryid ? g.categoryid : undefined,
@@ -214,6 +217,10 @@ const AddEditService = () => {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 <FormField label="Name" name="name" type="text" placeholder="Enter service name" value={g.name} error={errors.name}
                   onChange={(e: any) => setG((x) => ({ ...x, name: e.target.value }))} />
+                {bw.pickBranch && (
+                  <FormField label="Branch" name="branchid" type="select" searchable value={g.branchid} options={[{ value: "", label: "Select branch" }, ...bw.branchOptions.slice(1)]}
+                    onChange={(e: any) => setG((x) => ({ ...x, branchid: e.target.value || "" }))} />
+                )}
                 {on("categoryid") && (
                   <FormField label="Category" name="categoryid" type="select" placeholder="Select category" addable onAddNew={addCategory} value={g.categoryid}
                     options={(catData?.getCategories || []).map((c: any) => ({ value: c.id, label: c.categoryname }))}

@@ -15,6 +15,7 @@ const TRANSFER_STOCK_FIELDS = gql`
       transferqty
       rate
       amount
+      serials
     }
     totalamount
     status
@@ -68,6 +69,7 @@ export const GET_TRANSFER_STOCK_PRODUCTS = gql`
     getProductServices(filter: $filter, limit: $limit, offset: $offset) {
       id
       name
+      isserialised
       productvariants {
         id
         name
