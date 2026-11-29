@@ -12,7 +12,7 @@ import { formatDateDMY, todayYMD, shiftDaysYMD, timestampOf, compareStatementRow
 import { useMutation, useQuery } from "@apollo/client";
 import { PARTY_REPORT_SALES_INVOICES, PARTY_REPORT_PURCHASE_INVOICES } from "../../../graphql/queries/reports/party";
 import { SEND_OUTSTANDING_REMINDER } from "../../../graphql/queries/notifications";
-import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
+import { useAppDispatch, useAppSelector, useShownTabs } from "../../../redux/hooks";
 import { showMessage } from "../../../redux/slices/message";
 
 import { FaUserClock, FaStoreSlash, FaHistory, FaBell, FaFileAlt } from "react-icons/fa";
@@ -20,10 +20,10 @@ import { partyLabel as sharedPartyLabel } from "../../../utils/partylabel";
 import { isCustomerParty, isVendorParty, isBothParty } from "../../../utils/partytype";
 
 const reportTabsObj = [
-  { id: "Customer Outstanding", label: "Customer Outstanding", icon: <FaUserClock className="text-[12px] text-blue-600" /> },
-  { id: "Vendor Outstanding", label: "Vendor Outstanding", icon: <FaStoreSlash className="text-[12px] text-amber-600" /> },
-  { id: "Receivable / Payable Aging", label: "Receivable / Payable Aging", icon: <FaHistory className="text-[12px] text-emerald-600" /> },
-  { id: "Party Statement", label: "Party Statement", icon: <FaFileAlt className="text-[12px] text-indigo-600" /> },
+  { id: "Customer Outstanding", needs: "salesinvoice|salesreturn|payments|transactions", label: "Customer Outstanding", icon: <FaUserClock className="text-[12px] text-blue-600" /> },
+  { id: "Vendor Outstanding", needs: "purchaseinvoice|purchasereturn|payments|transactions", label: "Vendor Outstanding", icon: <FaStoreSlash className="text-[12px] text-amber-600" /> },
+  { id: "Receivable / Payable Aging", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Receivable / Payable Aging", icon: <FaHistory className="text-[12px] text-emerald-600" /> },
+  { id: "Party Statement", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Party Statement", icon: <FaFileAlt className="text-[12px] text-indigo-600" /> },
 ];
 
 const fmtAmt = (n: number) =>
@@ -122,7 +122,10 @@ const PartyReports: React.FC = () => {
     }
   };
 
-  const [activeTab, setActiveTab] = useState<string>(reportTabsObj[0].id);
+  const tabs = useShownTabs(reportTabsObj);
+  const [activeTab, setActiveTab] = useState<string>(tabs[0]?.id || "");
+  // A module switched off moves the page to the first tab still shown.
+  useEffect(() => { if (tabs.length && !tabs.some((t) => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs, activeTab]);
   const [filters, setFilters] = useState<{ [key: string]: any }>({});
   const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>({});
 
@@ -827,7 +830,7 @@ const PartyReports: React.FC = () => {
     <HomeLayout>
       <div className="w-full p-4 font-sans">
         <div className="flex flex-wrap gap-2 mb-3">
-          {reportTabsObj.map((tab) => {
+          {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
                 <button

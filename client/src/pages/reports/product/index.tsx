@@ -11,7 +11,7 @@ import {
 } from "react-icons/fa";
 
 import { useQuery } from "@apollo/client";
-import { useAppSelector } from "../../../redux/hooks";
+import { useAppSelector, useShownTabs } from "../../../redux/hooks";
 import { partyLabel } from "../../../utils/partylabel";
 import {
   PRODUCT_REPORT_PRODUCT_OPTIONS,
@@ -26,12 +26,12 @@ import {
 
 const reportTabsObj = [
   { id: "Complete Statement", label: "Complete Statement", icon: <FaClipboardList className="text-xs text-blue-600" /> },
-  { id: "Sales Invoices", label: "Sales Invoices", icon: <FaFileInvoiceDollar className="text-xs text-emerald-600" /> },
-  { id: "Purchase Invoices", label: "Purchase Invoices", icon: <FaFileInvoiceDollar className="text-xs text-violet-600" /> },
-  { id: "Sales Returns", label: "Sales Returns", icon: <FaUndoAlt className="text-xs text-amber-600" /> },
-  { id: "Purchase Returns", label: "Purchase Returns", icon: <FaUndoAlt className="text-xs text-orange-600" /> },
-  { id: "Stock Transfers", label: "Stock Transfers", icon: <FaExchangeAlt className="text-xs text-cyan-600" /> },
-  { id: "Stock Adjustments", label: "Stock Adjustments", icon: <FaAdjust className="text-xs text-pink-600" /> },
+  { id: "Sales Invoices", needs: "salesinvoice", label: "Sales Invoices", icon: <FaFileInvoiceDollar className="text-xs text-emerald-600" /> },
+  { id: "Purchase Invoices", needs: "purchaseinvoice", label: "Purchase Invoices", icon: <FaFileInvoiceDollar className="text-xs text-violet-600" /> },
+  { id: "Sales Returns", needs: "salesreturn", label: "Sales Returns", icon: <FaUndoAlt className="text-xs text-amber-600" /> },
+  { id: "Purchase Returns", needs: "purchasereturn", label: "Purchase Returns", icon: <FaUndoAlt className="text-xs text-orange-600" /> },
+  { id: "Stock Transfers", needs: "transferstock", label: "Stock Transfers", icon: <FaExchangeAlt className="text-xs text-cyan-600" /> },
+  { id: "Stock Adjustments", needs: "stockadjustments", label: "Stock Adjustments", icon: <FaAdjust className="text-xs text-pink-600" /> },
 ];
 
 // "YYYY-MM-DD" shifted by N days on the local calendar.
@@ -42,7 +42,10 @@ const shiftYMD = (ymd: string, days: number): string | null => {
 };
 
 const ProductStatementReport: React.FC = () => {
-  const [activeTab, setActiveTab] = useState(reportTabsObj[0].id);
+  const tabs = useShownTabs(reportTabsObj);
+  const [activeTab, setActiveTab] = useState(tabs[0]?.id || "");
+  // A module switched off moves the page to the first tab still shown.
+  useEffect(() => { if (tabs.length && !tabs.some((t) => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs, activeTab]);
   const [filters, setFilters] = useState({});
   const [appliedFilters, setAppliedFilters] = useState({} as any);
 
@@ -454,7 +457,7 @@ const ProductStatementReport: React.FC = () => {
     <HomeLayout>
       <div className="w-full p-4 font-sans">
         <div className="flex flex-wrap gap-2 mb-3">
-          {reportTabsObj.map((tab) => {
+          {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button

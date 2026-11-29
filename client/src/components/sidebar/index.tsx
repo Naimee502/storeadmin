@@ -114,6 +114,10 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar, onHoverChange 
   const announcementsUsed = annActions.showAdd || annActions.showEdit || annActions.showDelete || annActions.canReset;
 
   const REPORT_NEEDS: Record<string, string> = {
+    "reports.sales": "salesorder|salesinvoice|salesreturn",
+    "reports.purchase": "purchaseorder|purchaseinvoice|purchasereturn",
+    "reports.accounting": "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote",
+    "reports.party": "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote",
     "reports.deliverychallan": "deliverychallan",
     "reports.einvoice": "einvoice",
     "reports.ewaybill": "ewaybill",

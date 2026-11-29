@@ -1,6 +1,6 @@
-import React, { useRef, useState, useMemo } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery } from "@apollo/client";
-import { useAppSelector } from "../../../redux/hooks";
+import { useAppSelector, useShownTabs } from "../../../redux/hooks";
 import HomeLayout from "../../../layouts/home";
 import {
   GET_PURCHASE_INVOICES_REPORT,
@@ -27,9 +27,9 @@ const orderStage = (o: any): "cancelled" | "converted" | "active" =>
 const STAGE_LABEL = { active: "Active", converted: "Converted", cancelled: "Cancelled" } as const;
 
 const reportTabs = [
-  { id: "Purchase Order", label: "Purchase Order", icon: <FaClipboardList className="text-xs text-amber-600" /> },
-  { id: "Purchase Invoice", label: "Purchase Invoice", icon: <FaFileInvoiceDollar className="text-xs text-blue-600" /> },
-  { id: "Purchase Return (DN)", label: "Purchase Return (DN)", icon: <FaUndoAlt className="text-xs text-indigo-600" /> },
+  { id: "Purchase Order", needs: "purchaseorder", label: "Purchase Order", icon: <FaClipboardList className="text-xs text-amber-600" /> },
+  { id: "Purchase Invoice", needs: "purchaseinvoice", label: "Purchase Invoice", icon: <FaFileInvoiceDollar className="text-xs text-blue-600" /> },
+  { id: "Purchase Return (DN)", needs: "purchasereturn", label: "Purchase Return (DN)", icon: <FaUndoAlt className="text-xs text-indigo-600" /> },
 ];
 
 // "Product - Variant × Qty" per line item; ReportTable puts each on its own line.
@@ -60,8 +60,11 @@ const cap = (val: any): string => {
 
 const PurchaseReports: React.FC = () => {
   // Default last 30 days — set up front so the first fetch is already ranged.
-  const [link] = useState(() => reportLink(reportTabs.map((t) => t.id)));
-  const [activeTab, setActiveTab] = useState(link.tab || reportTabs[0].id);
+  const tabs = useShownTabs(reportTabs);
+  const [link] = useState(() => reportLink(tabs.map((t) => t.id)));
+  const [activeTab, setActiveTab] = useState(link.tab || tabs[0]?.id || "");
+  // A module switched off moves the page to the first tab still shown.
+  useEffect(() => { if (tabs.length && !tabs.some((t) => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs, activeTab]);
   const [filters, setFilters] = useState<{ [key: string]: any }>(() => ({ ...(link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() }), ...(link.status ? { orderStatus: link.status } : {}) }));
   const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>(() => ({ ...(link.range || { fromDate: shiftDaysYMD(-30), toDate: todayYMD() }), ...(link.status ? { orderStatus: link.status } : {}) }));
 
@@ -414,7 +417,7 @@ const PurchaseReports: React.FC = () => {
     <HomeLayout>
       <div className="w-full p-4 font-sans">
         <div className="flex flex-wrap gap-2 mb-3">
-          {reportTabs.map((tab) => {
+          {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button

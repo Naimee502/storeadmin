@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery } from "@apollo/client";
-import { useAppSelector } from "../../../redux/hooks";
+import { useAppSelector, useShownTabs } from "../../../redux/hooks";
 import HomeLayout from "../../../layouts/home";
 import {
   GET_SALES_INVOICES_REPORT,
@@ -27,9 +27,9 @@ const orderStage = (o: any): "cancelled" | "converted" | "active" =>
 const STAGE_LABEL = { active: "Active", converted: "Converted", cancelled: "Cancelled" } as const;
 
 const reportTabs = [
-  { id: "Sales Order", label: "Sales Order", icon: <FaClipboardList className="text-xs text-amber-600" /> },
-  { id: "Sales Invoice", label: "Sales Invoice", icon: <FaFileInvoiceDollar className="text-xs text-blue-600" /> },
-  { id: "Sales Return (CN)", label: "Sales Return (CN)", icon: <FaUndoAlt className="text-xs text-rose-600" /> },
+  { id: "Sales Order", needs: "salesorder", label: "Sales Order", icon: <FaClipboardList className="text-xs text-amber-600" /> },
+  { id: "Sales Invoice", needs: "salesinvoice", label: "Sales Invoice", icon: <FaFileInvoiceDollar className="text-xs text-blue-600" /> },
+  { id: "Sales Return (CN)", needs: "salesreturn", label: "Sales Return (CN)", icon: <FaUndoAlt className="text-xs text-rose-600" /> },
 ];
 
 // "Product - Variant × 2 Box" per line item; ReportTable puts each on its own line.
@@ -55,8 +55,11 @@ const cap = (val: any): string => {
 };
 
 const SalesReports: React.FC = () => {
-  const [link] = useState(() => reportLink(reportTabs.map((t) => t.id)));
-  const [activeTab, setActiveTab] = useState(link.tab || reportTabs[0].id);
+  const tabs = useShownTabs(reportTabs);
+  const [link] = useState(() => reportLink(tabs.map((t) => t.id)));
+  const [activeTab, setActiveTab] = useState(link.tab || tabs[0]?.id || "");
+  // A module switched off moves the page to the first tab still shown.
+  useEffect(() => { if (tabs.length && !tabs.some((t) => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs, activeTab]);
   const [filters, setFilters] = useState<{ [key: string]: any }>({});
   const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>({});
 
@@ -394,7 +397,7 @@ const SalesReports: React.FC = () => {
     <HomeLayout>
       <div className="w-full p-4 font-sans">
         <div className="flex flex-wrap gap-2 mb-3">
-          {reportTabs.map((tab) => {
+          {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button

@@ -28,6 +28,7 @@ import { useBranchesQuery } from "../../graphql/hooks/branches";
 import PosAddCustomer from "../../components/posaddcustomer";
 import FormField from "../../components/formfiled";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { selectIsModuleAllowed } from "../../redux/slices/permissions";
 import {
   getBaseQuantity,
   getCartItemBaseQty,
@@ -247,9 +248,11 @@ export default function POSDashboard() {
   );
 
   // Staff is mainly an order-taker, not a billing person — default to ORDER mode
+  const invoiceOn = useAppSelector((s) => selectIsModuleAllowed(s, "salesinvoice"));
+  const canInvoice = type !== "staff" && invoiceOn;
   useEffect(() => {
-    if (type === "staff") setIsOrderMode(true);
-  }, [type]);
+    if (!canInvoice) setIsOrderMode(true);
+  }, [canInvoice]);
 
   // Offline mode without network: next number of this device's own series.
   const { number: offlineNo, noDevice } = useOfflineNumber(isOrderMode ? "salesorder" : "salesinvoice");
@@ -847,7 +850,7 @@ export default function POSDashboard() {
             >
               ORDER
             </button>
-            {type !== "staff" && (
+            {canInvoice && (
               <button
                 onClick={() => setIsOrderMode(false)}
                 className={`px-3 h-8 text-[11px] font-bold tracking-wide cursor-pointer ${!isOrderMode ? "!bg-[#4f46e5] !text-white" : "!bg-white !text-slate-600 hover:!bg-slate-100"}`}

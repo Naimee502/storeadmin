@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@apollo/client";
-import { useAppSelector } from "../../../redux/hooks";
+import { useAppSelector, useShownTabs } from "../../../redux/hooks";
 import { GET_STOCK_MOVES, STOCK_REPORT_PRODUCTS } from "../../../graphql/queries/reports/stock";
 import { GET_TRANSFER_STOCKS, GET_DELETED_TRANSFER_STOCKS } from "../../../graphql/queries/transferstock";
 import { GET_BRANCHES } from "../../../graphql/queries/branches";
@@ -13,7 +13,7 @@ const reportTabsObj = [
   { id: "Current Stock", label: "Current Stock", icon: <FaBoxes className="text-xs text-blue-600" /> },
   { id: "Low Stock", label: "Low Stock", icon: <FaExclamationTriangle className="text-xs text-amber-600" /> },
   { id: "Stock Valuation", label: "Stock Valuation", icon: <FaChartLine className="text-xs text-emerald-600" /> },
-  { id: "Stock Transfers", label: "Stock Transfers", icon: <FaExchangeAlt className="text-xs text-purple-600" /> },
+  { id: "Stock Transfers", needs: "transferstock", label: "Stock Transfers", icon: <FaExchangeAlt className="text-xs text-purple-600" /> },
   { id: "Stock Ledger", label: "Stock Ledger", icon: <FaListOl className="text-xs text-slate-600" /> },
   { id: "Products", label: "Products", icon: <FaArchive className="text-xs text-indigo-600" /> },
 ];
@@ -26,8 +26,11 @@ const DOC_LABEL: Record<string, string> = {
 };
 
 const StockReports: React.FC = () => {
-  const [link] = useState(() => reportLink(reportTabsObj.map((t) => t.id)));
-  const [activeTab, setActiveTab] = useState<string>(link.tab || reportTabsObj[0].id);
+  const tabs = useShownTabs(reportTabsObj);
+  const [link] = useState(() => reportLink(tabs.map((t) => t.id)));
+  const [activeTab, setActiveTab] = useState<string>(link.tab || tabs[0]?.id || "");
+  // A module switched off moves the page to the first tab still shown.
+  useEffect(() => { if (tabs.length && !tabs.some((t) => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs, activeTab]);
 
   // Same adminid/branchid scoping as the product, transfer and branch hooks.
   const { type, admin, branch, staff } = useAppSelector((state) => state.auth);
@@ -319,7 +322,7 @@ const StockReports: React.FC = () => {
     <HomeLayout>
       <div className="w-full p-4 font-sans">
         <div className="flex flex-wrap gap-2 mb-3">
-          {reportTabsObj.map((tab) => {
+          {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button

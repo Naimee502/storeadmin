@@ -6,7 +6,7 @@ import { FaBookOpen, FaChartPie, FaBalanceScale, FaWater, FaListUl, FaHandHoldin
 import { useAccountsQuery } from "../../../graphql/hooks/accounts";
 import { useAccountLedgersQuery } from "../../../graphql/hooks/accountledgers";
 import { useQuery } from "@apollo/client";
-import { useAppSelector } from "../../../redux/hooks";
+import { useAppSelector, useShownTabs } from "../../../redux/hooks";
 import { GET_TRANSACTIONS } from "../../../graphql/queries/transactions";
 import { GET_PAYMENTS } from "../../../graphql/queries/payments";
 import { GET_BOOKS } from "../../../graphql/queries/insight";
@@ -17,13 +17,13 @@ import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, timestampOf, com
 
 const reportTabsObj = [
     // Ledger Statement first.
-    { id: "Ledger Statement", label: "Ledger Statement", icon: <FaBookOpen className="text-[12px] text-blue-600" /> },
-    { id: "Profit & Loss", label: "Profit & Loss", icon: <FaChartPie className="text-[12px] text-emerald-600" /> },
-    { id: "Balance Sheet", label: "Balance Sheet", icon: <FaBalanceScale className="text-[12px] text-purple-600" /> },
-    { id: "Cash Flow Statement", label: "Cash Flow Statement", icon: <FaWater className="text-[12px] text-cyan-600" /> },
-    { id: "Transactions Summary", label: "Transactions Summary", icon: <FaListUl className="text-[12px] text-amber-600" /> },
-    { id: "Payments / Receipts", label: "Payments / Receipts", icon: <FaHandHoldingUsd className="text-[12px] text-rose-600" /> },
-    { id: "Expense Notes", label: "Expense Notes", icon: <FaReceipt className="text-[12px] text-rose-600" /> },
+    { id: "Ledger Statement", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Ledger Statement", icon: <FaBookOpen className="text-[12px] text-blue-600" /> },
+    { id: "Profit & Loss", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Profit & Loss", icon: <FaChartPie className="text-[12px] text-emerald-600" /> },
+    { id: "Balance Sheet", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Balance Sheet", icon: <FaBalanceScale className="text-[12px] text-purple-600" /> },
+    { id: "Cash Flow Statement", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Cash Flow Statement", icon: <FaWater className="text-[12px] text-cyan-600" /> },
+    { id: "Transactions Summary", needs: "transactions", label: "Transactions Summary", icon: <FaListUl className="text-[12px] text-amber-600" /> },
+    { id: "Payments / Receipts", needs: "payments", label: "Payments / Receipts", icon: <FaHandHoldingUsd className="text-[12px] text-rose-600" /> },
+    { id: "Expense Notes", needs: "expensenote", label: "Expense Notes", icon: <FaReceipt className="text-[12px] text-rose-600" /> },
 ];
 
 // Statement tabs (one block, not a list).
@@ -55,8 +55,11 @@ const tRows = (left: Line[], right: Line[], totalLabel = "Total") => {
 };
 
 const AccountingFinanceReports: React.FC = () => {
-    const [link] = useState(() => reportLink(reportTabsObj.map((t) => t.id)));
-    const [activeTab, setActiveTab] = useState(link.tab || reportTabsObj[0].id);
+    const tabs = useShownTabs(reportTabsObj);
+    const [link] = useState(() => reportLink(tabs.map((t) => t.id)));
+    const [activeTab, setActiveTab] = useState(link.tab || tabs[0]?.id || "");
+    // A module switched off moves the page to the first tab still shown.
+    useEffect(() => { if (tabs.length && !tabs.some((t) => t.id === activeTab)) setActiveTab(tabs[0].id); }, [tabs, activeTab]);
     const [filters, setFilters] = useState<{ [key: string]: any }>({});
     const [appliedFilters, setAppliedFilters] = useState<{ [key: string]: any }>({});
 
@@ -797,7 +800,7 @@ const AccountingFinanceReports: React.FC = () => {
         <HomeLayout>
             <div className="w-full p-4 font-sans">
                 <div className="flex flex-wrap gap-2 mb-3">
-                    {reportTabsObj.map((tab) => {
+                    {tabs.map((tab) => {
                         const isActive = activeTab === tab.id;
                         return (
                             <button
