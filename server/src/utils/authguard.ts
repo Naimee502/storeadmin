@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { assertSubscriptionActive } from "./subscription";
 import mongoose, { Types } from "mongoose";
 import { defaultFieldResolver, getNamedType, getNullableType, isInputObjectType, isListType, isNonNullType } from "graphql";
 import { makeExecutableSchema } from "@graphql-tools/schema";
@@ -13,7 +14,7 @@ import { effectiveFormPermissions, fieldOn } from "./formpermissions";
 const PUBLIC = new Set([
   "loginAdmin", "loginBranch", "loginStaff", "loginStaffByMobile", "loginParty", "loginSupplier", "findLogins",
   "loginEmailOtp", "partyLoginEmailOtp", "sendOTP", "verifyOTP", "registerAccount",
-  "confirmSubscription", "verifyToken",
+  "confirmSubscription", "verifyToken", "getSubscriptionOffer",
   "getStorefrontByStoreSlug", "getAdminByCode", "getAdminById", "getAdminSettings",
   "getBranches", "getProductServices", "getStoreCategoryCounts", "getCategories", "getChargeRules", "getChannels",
   "resolvePrice", "reverseGeocode", "isAnnouncementsEnabled", "getBookingSlots", "getClinicDoctors",
@@ -35,7 +36,7 @@ const ANON_FIELDS: Record<string, string[]> = {
     "minOrderValue", "onlyWhenDeliveryBoy", "paymentTypes", "priority", "value",
   ],
   AdminSettings: [
-    "id", "allowProductImageDownload", "appCatalogBrowseMode", "appCategoryAutoScroll", "appProductAutoScroll",
+    "id", "allowProductImageDownload", "branchWiseMasters", "appCatalogBrowseMode", "appCategoryAutoScroll", "appProductAutoScroll",
     "appProductImageRatio", "attendanceSelfieRequired", "brandLogo", "deliveryMode", "displayProductPriceOnWebsite",
     "displayStockOnWebsite", "doubleDisplayPrice", "enablePaymentDiscountCommission", "geoFenceEnabled",
     "geoFenceRadiusM", "heroBannerSlides", "partyManagesDownline", "printShowPartyBalance", "privacyPolicyUrl",
@@ -215,6 +216,7 @@ act("branches", { addBranches: "add" });
 act("accounts", { deleteAccount: "delete", resetAccount: "reset" });
 crud("transferstock", "addTransferStock", "editTransferStock", "deleteTransferStock", "resetTransferStock");
 crud("stockadjustments", "createStockAdjustment", "updateStockAdjustment", "deleteStockAdjustment", "resetStockAdjustment");
+crud("promotions", "addPromotion", "editPromotion", "deletePromotion", "resetPromotion");
 act("stockadjustments", { cancelStockAdjustment: "edit" });
 crud("purchaseorder", "addPurchaseOrder", "editPurchaseOrder", "deletePurchaseOrder", "resetPurchaseOrder");
 act("purchaseorder", { cancelPurchaseOrder: "cancel", reopenPurchaseOrder: "cancel", confirmPurchaseOrder: "edit", markPurchaseOrderReceived: "edit" });
@@ -408,6 +410,10 @@ const check = async (field: string, args: any, context: any, info?: any) => {
     return;
   }
   const op = info?.parentType?.name;
+  // A business whose monthly / yearly subscription has ended is signed out (customers are not).
+  if (["admin", "branch", "staff"].includes(context.user.type) && (op === "Query" || op === "Mutation")) {
+    await assertSubscriptionActive(await callerAdminId(context));
+  }
   if ((op === "Query" || op === "Mutation") && field !== "getAdmins") {
     const admin = await callerAdminId(context);
     const branchids = scopeArgs(info, args, String(admin));

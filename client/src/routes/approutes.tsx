@@ -97,6 +97,8 @@ import DeletedChannels from "../pages/channels/deletedentries";
 import StockAdjustments from "../pages/stockadjustments";
 import AddEditStockAdjustment from "../pages/stockadjustments/addedit";
 import DeletedStockAdjustments from "../pages/stockadjustments/deletedentries";
+import Promotions from "../pages/promotions";
+import AddEditPromotion from "../pages/promotions/addedit";
 import SalesRoutes from "../pages/salesroutes";
 import AddEditSalesRoute from "../pages/salesroutes/addedit";
 import DeletedSalesRoutes from "../pages/salesroutes/deletedentries";
@@ -978,6 +980,10 @@ const AppRoutes = () => {
           </ProtectedRoutes>
         }
       />
+      <Route path="/promotions" element={<ProtectedRoutes><Promotions /></ProtectedRoutes>} />
+      <Route path="/promotions/add" element={<ProtectedRoutes><AddEditPromotion /></ProtectedRoutes>} />
+      <Route path="/promotions/addedit/:id" element={<ProtectedRoutes><AddEditPromotion /></ProtectedRoutes>} />
+      <Route path="/promotions/deletedentries" element={<ProtectedRoutes><Promotions deleted /></ProtectedRoutes>} />
       <Route
         path="/stockadjustments/deletedentries"
         element={

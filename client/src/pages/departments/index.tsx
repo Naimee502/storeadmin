@@ -55,7 +55,7 @@ export const NamedMasterPage: React.FC<{
     }
   };
 
-  const tableData = rows.map((r, i) => ({ ...r, seqNo: i + 1, staff: r.staffCount ?? 0, statusText: r.status ? "Active" : "Deleted" }));
+  const tableData = rows.map((r, i) => ({ ...r, seqNo: i + 1, statusText: r.status ? "Active" : "Deleted" }));
 
   return (
     <HomeLayout>
@@ -66,7 +66,6 @@ export const NamedMasterPage: React.FC<{
           columns={[
             { label: "Seq Number", key: "seqNo" },
             { label: "Name", key: "name" },
-            { label: "Staff", key: "staff" },
             { label: "Status", key: "statusText" },
           ]}
           data={tableData}

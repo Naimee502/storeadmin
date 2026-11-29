@@ -19,6 +19,8 @@ interface TenantContextValue {
   hidePayment: boolean;
   displayProductPrice: boolean;
   displayStock: boolean;
+  /** Branch-wise shop: one cart is saved as one order per branch. */
+  branchWise: boolean;
   /**
    * Render every catalogue price at twice the stored rate (Business
    * Settings -> "Show Double Price on App/Website"). Display only: the cart,
@@ -212,6 +214,7 @@ export function TenantProvider({
     hidePayment: info?.hidePayment ?? false,
     displayProductPrice: info?.displayProductPriceOnWebsite ?? true,
     displayStock: info?.displayStockOnWebsite ?? true,
+    branchWise: info?.branchWiseMasters === true,
     doubleDisplayPrice: info?.doubleDisplayPrice ?? false,
     // Defaults to ON, same as the server, for a store that predates the flag.
     restrictQuantityByStock: info?.restrictQuantityByStock ?? true,

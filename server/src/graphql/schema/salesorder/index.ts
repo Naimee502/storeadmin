@@ -5,6 +5,8 @@ export const salesOrderTypeDefs = gql`
   type SimpleRef {
     id: ID
     name: String
+    # Lead company, read by the CRM dashboard's today follow-ups.
+    company: String
     unitname: String
     accountname: String
     mobile: String
@@ -215,6 +217,8 @@ export const salesOrderTypeDefs = gql`
     addSalesOrder(input: SalesOrderInput!): SalesOrder!
     "One cart split into one Sales Order per branch (branch-wise masters on); otherwise one order, as addSalesOrder."
     addSalesOrdersByBranch(input: SalesOrderInput!): [SalesOrder!]!
+    "Short-lived link (path) to print or save one sales order as PDF; header of the order's branch."
+    salesOrderPrintLink(id: ID!): String!
     "expectedUpdatedAt: optional; when it differs from the stored updatedAt the edit fails with CONFLICT."
     editSalesOrder(id: ID!, input: SalesOrderInput!, expectedUpdatedAt: String): SalesOrder!
     deleteSalesOrder(id: ID!, expectedUpdatedAt: String): Boolean!

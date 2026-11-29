@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { PLAN_OPTIONS, planName } from "../../../config/plans";
+import { formatDateDMY } from "../../../utils/helper";
 import { useNavigate } from "react-router";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import LoginLayout from "../../../layouts/login";
@@ -13,6 +15,12 @@ import { showMessage } from "../../../redux/slices/message";
 import { selectModuleActions } from "../../../redux/slices/permissions";
 import { clearPlatformKey } from "../../../graphql/platformkey";
 import { BUSINESS_TYPE_OPTIONS, businessTypeLabel, businessTypeValue, kindOptions } from "../../../config/profiles";
+
+// Date part (IST) of a stored end date, for the date box.
+const ymdOf = (v: any) => {
+  const t = v ? new Date(isNaN(Number(v)) ? v : Number(v)) : null;
+  return t && !isNaN(t.getTime()) ? new Date(t.getTime() + 330 * 60000).toISOString().slice(0, 10) : "";
+};
 
 const AdminList = () => {
   const dispatch = useAppDispatch();
@@ -35,6 +43,8 @@ const AdminList = () => {
     gstin: string;
     noOfBranches: number;
     subscriptionType: string;
+    plan: string;
+    subscriptionEnd: string;
     businesstype: string;
     businesskind: string;
     status: boolean;
@@ -47,10 +57,14 @@ const AdminList = () => {
     gstin: "",
     noOfBranches: 1,
     subscriptionType: "monthly",
+    plan: "",
+    subscriptionEnd: "",
     businesstype: "retail",
     businesskind: "",
     status: true,
   });
+  // Plan and Ends On are sent only when changed, so a plain edit never moves the end date.
+  const [savedSub, setSavedSub] = useState({ plan: "", subscriptionEnd: "" });
 
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -88,10 +102,13 @@ const AdminList = () => {
       gstin: raw.gstin || "",
       noOfBranches: Number(raw.noOfBranches) || 1,
       subscriptionType: raw.subscriptionType || "monthly",
+      plan: raw.plan || "",
+      subscriptionEnd: ymdOf(raw.subscriptionEnd),
       businesstype: businessTypeValue(raw.businesstype || "retail"),
       businesskind: raw.businesskind || "",
       status: typeof raw.status === "boolean" ? raw.status : true,
     });
+    setSavedSub({ plan: raw.plan || "", subscriptionEnd: ymdOf(raw.subscriptionEnd) });
     setEditingId(raw.id);
     setIsEditing(true);
     setEditModalOpen(true);
@@ -117,7 +134,14 @@ const AdminList = () => {
       await updateAdminMutation({
         variables: {
           id: editingId,
-          input: { ...formValues },
+          input: (() => {
+            const { plan, subscriptionEnd, ...rest } = formValues;
+            return {
+              ...rest,
+              ...(plan !== savedSub.plan ? { plan } : {}),
+              ...(subscriptionEnd !== savedSub.subscriptionEnd ? { subscriptionEnd } : {}),
+            };
+          })(),
         },
       });
       dispatch(showMessage({ message: "Admin updated successfully", type: "success" }));
@@ -133,6 +157,8 @@ const AdminList = () => {
         gstin: "",
         noOfBranches: 1,
         subscriptionType: "monthly",
+        plan: "",
+        subscriptionEnd: "",
         businesstype: "retail",
         businesskind: "",
         status: true,
@@ -154,7 +180,9 @@ const AdminList = () => {
     { label: "Email", key: "email" },
     { label: "Mobile", key: "mobile" },
     { label: "Branches", key: "noOfBranches" },
+    { label: "Plan", key: "planName" },
     { label: "Subscription", key: "subscriptionType" },
+    { label: "Ends On", key: "endsOn" },
     { label: "Business Type", key: "businesstype" },
   ];
 
@@ -172,6 +200,8 @@ const AdminList = () => {
     companyName: cap(admin.companyName),
     name: cap(admin.name),
     subscriptionType: cap(admin.subscriptionType),
+    planName: planName(admin.plan),
+    endsOn: admin.subscriptionType === "lifetime" || admin.plan === "lifetime" ? "Never" : admin.subscriptionEnd ? formatDateDMY(ymdOf(admin.subscriptionEnd)) : "-",
     businesstype: businessTypeLabel(admin.businesstype),
   }));
 
@@ -291,13 +321,42 @@ const AdminList = () => {
                 }
               />
               <FormField
+                label="Plan"
+                name="plan"
+                type="select"
+                searchable
+                value={formValues.plan}
+                onChange={(e: any) => {
+                  handleFormChange("plan", e.target.value || "");
+                  if (e.target.value === "lifetime") handleFormChange("subscriptionType", "lifetime");
+                }}
+                options={PLAN_OPTIONS}
+                placeholder="No plan (old prices)"
+              />
+              <FormField
+                label="Ends On"
+                name="subscriptionEnd"
+                type="date"
+                value={formValues.subscriptionEnd}
+                disabled={formValues.subscriptionType === "lifetime"}
+                onChange={(e: any) => handleFormChange("subscriptionEnd", e.target.value)}
+              />
+              <FormField
                 label="Subscription"
                 name="subscriptionType"
                 type="select"
+                searchable
                 value={formValues.subscriptionType}
-                onChange={(e: any) =>
-                  handleFormChange("subscriptionType", e.target.value)
-                }
+                onChange={(e: any) => {
+                  const type = e.target.value;
+                  handleFormChange("subscriptionType", type);
+                  // Monthly / yearly picked: the period starts today, so no 100-year Lifetime date is left behind.
+                  if ((type === "monthly" || type === "yearly") && type !== formValues.subscriptionType) {
+                    const d = new Date();
+                    if (type === "monthly") d.setMonth(d.getMonth() + 1); else d.setFullYear(d.getFullYear() + 1);
+                    handleFormChange("subscriptionEnd", ymdOf(d));
+                  }
+                }}
                 options={[
                   { label: "Monthly", value: "monthly" },
                   { label: "Yearly", value: "yearly" },

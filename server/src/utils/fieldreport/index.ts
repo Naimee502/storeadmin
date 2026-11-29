@@ -3,6 +3,9 @@ import { StaffAccount } from "../../models/staffaccounts";
 import { SalesRoute } from "../../models/salesroutes";
 import { Visit } from "../../models/visit";
 import { SalesOrder } from "../../models/salesorder";
+import { SalesReturn } from "../../models/salesreturn";
+import { SalesInvoice } from "../../models/salesinvoice";
+import { Promotion } from "../../models/promotion";
 import { Payment } from "../../models/payments";
 import { LocationPing } from "../../models/locationping";
 import { Account } from "../../models/accounts";
@@ -247,6 +250,34 @@ export const buildFieldData = async (f: ReportFilter) => {
 const emptyDaily = (date: string) => ({ date, planned: 0, productive: 0, unproductive: 0, missed: 0, pending: 0, orders: 0, amount: 0, collections: 0 });
 
 /** Per-salesman performance for the filter (plus month-target figures for the month of dateTo). */
+/**
+ * What comes off a salesman's achieved target in a date range: sales returns of his bills
+ * (the return's salesman, else the bill's) and promotions saved with "reduce target" on.
+ */
+export const targetDeductions = async (adminid: any, salesmanIds: any[], from: string, to: string, branchid?: any) => {
+  const ids = new Set(salesmanIds.map(String));
+  const returns = new Map<string, number>();
+  const promos = new Map<string, number>();
+  const range = { $gte: from, $lte: `${to}\uffff` };
+  const branch = branchid ? { branchid: oid(branchid) } : {};
+  const rets: any[] = await SalesReturn.find({ adminid: oid(adminid), status: true, returndate: range, ...branch })
+    .select("salesmenid sourceInvoiceId totalamount").lean();
+  const missing = rets.filter((r) => !r.salesmenid && r.sourceInvoiceId).map((r) => r.sourceInvoiceId);
+  const billSalesman = new Map<string, string>();
+  if (missing.length) {
+    (await SalesInvoice.find({ _id: { $in: missing } }).select("salesmenid").lean() as any[])
+      .forEach((i) => i.salesmenid && billSalesman.set(String(i._id), String(i.salesmenid)));
+  }
+  for (const r of rets) {
+    const sid = r.salesmenid ? String(r.salesmenid) : billSalesman.get(String(r.sourceInvoiceId));
+    if (sid && ids.has(sid)) returns.set(sid, (returns.get(sid) || 0) + (Number(r.totalamount) || 0));
+  }
+  const pr: any[] = await Promotion.find({ adminid: oid(adminid), status: true, reducetarget: true, promotiondate: range, staffid: { $in: [...ids].map(oid) }, ...branch })
+    .select("staffid totalamount").lean();
+  pr.forEach((p) => promos.set(String(p.staffid), (promos.get(String(p.staffid)) || 0) + (Number(p.totalamount) || 0)));
+  return { returns, promos };
+};
+
 export const buildPerformance = async (f: ReportFilter) => {
   const data = await buildFieldData(f);
   const targetMonth = f.dateTo.slice(0, 7);
@@ -258,6 +289,7 @@ export const buildPerformance = async (f: ReportFilter) => {
     billdate: { $gte: monthFrom, $lte: `${monthTo}￿` },
     ...(f.branchid ? { branchid: oid(f.branchid) } : {}),
   }).select("salesmenid totalamount").lean();
+  const less = await targetDeductions(f.adminid, data.salesmen.map((s) => s._id), monthFrom, monthTo, f.branchid);
 
   return data.salesmen.map((s) => {
     const sid = String(s._id);
@@ -298,7 +330,10 @@ export const buildPerformance = async (f: ReportFilter) => {
     ]).size;
 
     const monthTarget = Number(s.target) || 0;
-    const monthAchieved = r2(monthOrders.filter((o) => String(o.salesmenid) === sid).reduce((a, o) => a + (o.totalamount || 0), 0));
+    const monthReturns = r2(less.returns.get(sid) || 0);
+    const monthPromotions = r2(less.promos.get(sid) || 0);
+    // Returns (and promotions, when the switch says so) take the achievement back down.
+    const monthAchieved = r2(Math.max(0, monthOrders.filter((o) => String(o.salesmenid) === sid).reduce((a, o) => a + (o.totalamount || 0), 0) - monthReturns - monthPromotions));
     const totalCalls = productive + unproductive;
 
     return {
@@ -329,6 +364,8 @@ export const buildPerformance = async (f: ReportFilter) => {
       targetMonth,
       monthTarget,
       monthAchieved,
+      monthReturns,
+      monthPromotions,
       monthAchievedPct: pct(monthAchieved, monthTarget),
       monthRemaining: r2(Math.max(monthTarget - monthAchieved, 0)),
       daily,

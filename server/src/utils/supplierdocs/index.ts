@@ -5,6 +5,7 @@ import { Admin } from "../../models/admin";
 import { AdminSettings } from "../../models/adminsettings";
 import { Branch } from "../../models/branches";
 import { PurchaseOrder } from "../../models/purchaseorder";
+import { SalesOrder } from "../../models/salesorder";
 import { PurchaseInvoice } from "../../models/purchaseinvoice";
 import { getInvoiceOutstanding } from "../allocation";
 import { pushNotification } from "../../models/notifications";
@@ -98,6 +99,18 @@ export const editSupplierOrder = async (id: string, partyid: any, adminid: any, 
 export const printToken = (kind: string, id: string, partyid: any, adminid: any) =>
   jwt.sign({ kind, id: String(id), p: String(partyid), a: String(adminid) }, PRINT_SECRET(), { expiresIn: "15m" });
 
+const SO_SECRET = () => `${process.env.JWT_ACCESS_SECRET}:so-print`;
+export const salesOrderPrintToken = (id: any, adminid: any) => jwt.sign({ id: String(id), a: String(adminid) }, SO_SECRET(), { expiresIn: "15m" });
+
+/** Printable sales order for a short-lived link; null when the link is bad or expired. */
+export const salesOrderPrintHtml = async (token: string): Promise<string | null> => {
+  let t: any;
+  try { t = jwt.verify(token, SO_SECRET()); } catch { return null; }
+  const d: any = await SalesOrder.findOne({ _id: t.id, adminid: t.a })
+    .populate("productservice.productserviceid", "name").populate("productservice.salesunitid", "unitname").lean();
+  return d ? docPrintHtml("salesorder", d, d.partyacc, t.a) : null;
+};
+
 export const esc = (v: any) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 
 const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
@@ -152,19 +165,25 @@ export const supplierPrintHtml = async (token: string): Promise<string | null> =
   try { t = jwt.verify(token, PRINT_SECRET()); } catch { return null; }
   const d: any = await loadSupplierDoc(t.kind, t.id, t.p, t.a).catch(() => null);
   if (!d) return null;
+  return docPrintHtml(t.kind, d, t.p, t.a);
+};
+
+/** Invoice-layout page for a purchase order ("order"), bill ("invoice") or sales order ("salesorder"). */
+export const docPrintHtml = async (kind: string, d: any, partyid: any, adminid: any): Promise<string> => {
   const [admin, st, party, branch, wise]: any[] = await Promise.all([
-    Admin.findById(t.a).select("companyName address mobile").lean(),
-    AdminSettings.findOne({ adminid: t.a }).lean(),
-    Account.findById(t.p).select("name mobile city state gstnumber").lean(),
+    Admin.findById(adminid).select("companyName address mobile").lean(),
+    AdminSettings.findOne({ adminid }).lean(),
+    Account.findById(partyid).select("name mobile city state gstnumber").lean(),
     d.branchid ? Branch.findById(d.branchid).select("branchname address city phone mobile isMain gstin state legalName").lean() : null,
-    branchWiseOn(t.a),
+    branchWiseOn(adminid),
   ]);
   // Branch-wise: the document's branch is the header, and its own GSTIN when it has one.
   const own = wise && branch && !branch.isMain ? branch : null;
   const s: any = own?.gstin ? { ...(st || {}), gstin: own.gstin, companyState: own.state || st?.companyState } : st || {};
-  const isOrder = t.kind === "order";
-  const title = isOrder ? "PURCHASE ORDER" : "TAX INVOICE";
-  const docNo = `${isOrder ? "PO" : "INV"}-${d.billnumber || ""}`;
+  const isSales = kind === "salesorder";
+  const isOrder = kind === "order" || isSales;
+  const title = isSales ? "SALES ORDER" : isOrder ? "PURCHASE ORDER" : "TAX INVOICE";
+  const docNo = `${isSales ? "SO" : isOrder ? "PO" : "INV"}-${d.billnumber || ""}`;
   const f2 = (n: number) => (Number(n) || 0).toFixed(2);
 
   // Same totals as the billing system's print.
@@ -205,7 +224,8 @@ export const supplierPrintHtml = async (token: string): Promise<string | null> =
     const disc = p.discount || 0;
     const taxable = p.qty * p.rate - disc;
     const total = taxable + (taxable * p.gst) / 100;
-    const unit = p.purchaseunitid?.unitname ? ` (${p.purchaseunitid.unitname})` : "";
+    const un = p.purchaseunitid?.unitname || p.salesunitid?.unitname;
+    const unit = un ? ` (${un})` : "";
     return `<tr><td class="ctr">${i + 1}</td><td>${esc(p.productserviceid?.name || "Item")}${esc(unit)}</td>${showHsn ? `<td class="ctr">${esc(p.hsn || "-")}</td>` : ""}<td class="ctr">${p.qty}</td><td class="num">${f2(p.rate)}</td><td class="num">${f2(disc)}</td>${showGst ? `<td class="ctr">${p.gst}</td>` : ""}<td class="num">${f2(total)}</td></tr>`;
   }).join("");
 

@@ -98,7 +98,6 @@ const Units = () => {
     { label: "Unit Code", key: "unitcode" },
     { label: "Unit Name", key: "unitname" },
     { label: "GST Unit", key: "uqc" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -106,7 +105,6 @@ const Units = () => {
     ...unit,
     seqNo: table.offset + index + 1,
     status: unit.status ? "Active" : "Inactive",
-    branchname: bw.nameOf(unit.branchid),
   }));
 
   const handleExport = async () => {
@@ -173,6 +171,7 @@ const Units = () => {
         />
 
         <DataTable
+          requireBranchForAdd={bw.pickBranch}
           title="Manage Units"
           columns={columns}
           data={tableData}

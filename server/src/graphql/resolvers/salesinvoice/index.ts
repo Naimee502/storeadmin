@@ -1,5 +1,5 @@
 import { ProductService } from "../../../models/products";
-import { branchSeller, withBranchGst } from "../../../utils/branchwise";
+import { branchSeller, staffBranches, withBranchGst } from "../../../utils/branchwise";
 import { sortLinesByCategory } from "../../../utils/linesort";
 import { SalesInvoice } from "../../../models/salesinvoice";
 import { AdminSettings } from "../../../models/adminsettings";
@@ -481,6 +481,11 @@ export async function buildInvoiceQuery(filter: any, context: any): Promise<any 
 
   // Add filters if provided
   if (filter.branchid) query.branchid = filter.branchid;
+  else if (filter.unassignedDelivery && user?.type === 'staff') {
+    // Branch-wise: the pool holds only the delivery boy's own branches.
+    const mine = await staffBranches(context);
+    if (mine.length) query.branchid = { $in: mine };
+  }
   if (filter.adminid) query.adminid = filter.adminid;
   if (filter.salesmenid) query.salesmenid = filter.salesmenid;
   if (filter.paymenttype) query.paymenttype = filter.paymenttype;

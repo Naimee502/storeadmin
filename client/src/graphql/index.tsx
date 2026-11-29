@@ -31,6 +31,14 @@ const authLink = setContext((_, { headers }) => {
 const errorLink = onError(({ graphQLErrors, networkError, operation, forward }) => {
   if (graphQLErrors) {
     for (let err of graphQLErrors) {
+      // Subscription ended: sign out now; the admin's next login opens the subscription page.
+      if (err.extensions?.code === 'SUBSCRIPTION_EXPIRED') {
+        if (!window.location.pathname.startsWith('/login')) {
+          ['accessToken', 'isAuthenticated', 'branchid', 'adminid', 'persist:root'].forEach((k) => localStorage.removeItem(k));
+          window.location.assign('/login?expired=1');
+        }
+        return;
+      }
       if (err.extensions?.code === 'UNAUTHENTICATED' || err.message === 'Not authenticated') {
         // Handle token refresh - simplified example
         // In a real app, you'd call /refresh_token here

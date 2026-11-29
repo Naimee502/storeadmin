@@ -24,6 +24,7 @@ import { expenseClaimTypeDefs } from "./expenseclaim";
 import { announcementTypeDefs } from "./announcement";
 import { channelTypeDefs } from "./channel";
 import { stockAdjustmentTypeDefs } from "./stockadjustments";
+import { promotionTypeDefs } from "./promotion";
 import { salesRouteSchema } from "./salesroutes";
 import { priceListTypeDefs } from "./pricelists";
 import { salesOrderTypeDefs } from "./salesorder";
@@ -92,6 +93,7 @@ export const typeDefs = [
   announcementTypeDefs,
   channelTypeDefs,
   stockAdjustmentTypeDefs,
+  promotionTypeDefs,
   salesRouteSchema,
   priceListTypeDefs,
   salesOrderTypeDefs,

@@ -54,6 +54,13 @@ const authLink = setContext((_, { headers }) => {
 });
 
 const errorLink = onError(({ graphQLErrors, networkError }: any) => {
+  // Business subscription ended: staff, salesman and delivery logins are signed out.
+  if (graphQLErrors?.some((e: any) => e?.extensions?.code === 'SUBSCRIPTION_EXPIRED')) {
+    const { store } = require('../store/store');
+    const { forceSignOut } = require('../utils/safelogout');
+    Snackbar.show({ text: 'Business subscription has ended. Ask the owner to renew it.', duration: Snackbar.LENGTH_LONG });
+    forceSignOut(store.dispatch);
+  }
   if (graphQLErrors) {
     graphQLErrors.forEach(({ message, locations, path }: any) => {
       console.warn(`[GraphQL error] ${message}`, { locations, path });

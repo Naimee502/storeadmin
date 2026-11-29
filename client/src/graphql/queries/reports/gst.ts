@@ -8,6 +8,7 @@ export const GST_REPORT_SALES_INVOICES = gql`
       id
       billnumber
       billdate
+      branchid
       partyacc { id accountname mobile city gstnumber }
       totalamount
       productservice {
@@ -26,6 +27,7 @@ export const GST_REPORT_PURCHASE_INVOICES = gql`
       id
       billnumber
       billdate
+      branchid
       partyacc { id accountname mobile city gstnumber }
       totalamount
       productservice {

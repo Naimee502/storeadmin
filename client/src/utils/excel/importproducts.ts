@@ -180,7 +180,8 @@ const resolveRef = (
   sheet: SheetId,
   rowNumber: number,
   errors: RowError[],
-  ref: string
+  ref: string,
+  parentId?: string | null
 ): string | null => {
   const master = col.master as MasterKey;
   const index = masterIndex[master];
@@ -194,7 +195,9 @@ const resolveRef = (
 
   // 2. Fall back to matching the visible name.
   if (displayValue) {
-    const matches = index?.byName.get(masterNameKey(displayValue)) ?? [];
+    const named = index?.byName.get(masterNameKey(displayValue)) ?? [];
+    // A Sub Category is matched inside the row's Category; the same name may sit under another one.
+    const matches = parentId !== undefined ? named.filter((o: any) => String(o.parentid ?? "") === String(parentId ?? "")) : named;
     if (matches.length === 1) return matches[0].id;
     if (matches.length > 1) {
       errors.push({
@@ -451,9 +454,13 @@ const assembleProducts = (
       const value = raw.values[col.header];
 
       switch (col.type) {
-        case "ref":
-          out[col.key] = resolveRef(col, raw.values, masterIndex, sheetId, raw.row, errors, ref);
+        case "ref": {
+          // Category is read first; a typed Category narrows the Sub Category to that Category.
+          const catHeader = col.master === "subcategories" ? schema.bySheet(sheetId).find((c) => c.master === "categories")?.header : undefined;
+          const parent = catHeader && norm(raw.values[catHeader]) ? (out.categoryid ?? null) : undefined;
+          out[col.key] = resolveRef(col, raw.values, masterIndex, sheetId, raw.row, errors, ref, parent);
           break;
+        }
         case "number":
         case "integer":
           out[col.key] = toNumber(value, col, sheetId, raw.row, errors, ref);
@@ -795,7 +802,8 @@ const assembleProducts = (
           message: IMPORT_MESSAGES.subNeedsCategory(subName),
         });
       } else {
-        const key = masterNameKey(subName);
+        // New Sub Category: one per Category, so the same name under two Categories is two records.
+        const key = `${masterNameKey(catName)}|${masterNameKey(subName)}`;
         const first = newSubParent.get(key);
         if (!first) {
           newSubParent.set(key, { category: catName, row: productRow.row });

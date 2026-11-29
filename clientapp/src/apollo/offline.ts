@@ -1,6 +1,7 @@
 // Offline sales for clientapp and clientweb (OFFLINE.md, "Apps"). Keep both copies identical.
 import { ApolloLink } from '@apollo/client/core';
 import { parse, print } from 'graphql';
+import { ADD_PAYMENTS_BY_BRANCH, ADD_SALES_ORDERS_BY_BRANCH } from './mutations/accounts';
 
 export type OfflineStorage = {
   getItem(key: string): Promise<string | null> | string | null;
@@ -13,6 +14,8 @@ const CREATES: Record<string, string> = {
   AddSalesOrder: 'SalesOrder', AddPayment: 'Payment', AddSalesReturn: 'SalesReturn', AddExpenseClaim: 'ExpenseClaim',
   AddAccount: 'Account', AddVisit: 'Visit', AddTransaction: 'Transaction',
 };
+const SPLIT: Record<string, any> = { AddSalesOrder: ADD_SALES_ORDERS_BY_BRANCH, AddPayment: ADD_PAYMENTS_BY_BRANCH };
+const SPLIT_NAMES = new Set(['AddSalesOrdersByBranch', 'AddPaymentsByBranch']);
 const QUEUED = new Set([
   ...Object.keys(CREATES), 'EditSalesOrder', 'MarkSalesInvoiceDelivered', 'MarkSalesOrderDelivered', 'MarkVisit',
   'punch', 'EditExpenseClaim', 'CancelExpenseClaim', 'MarkAnnouncementRead', 'addLeaveRequest', 'cancelLeaveRequest',
@@ -55,7 +58,7 @@ const RETRY_MS = 30_000;
 // Failed photo uploads while requests go through (the file is gone) before the entry syncs without the photo.
 const UPLOAD_TRIES = 3;
 
-type Item = { id: string; uid: string; name: string; query: string; variables: any; at: string; uploadTries?: number };
+type Item = { id: string; uid: string; name: string; query: string; variables: any; at: string; uploadTries?: number; split?: boolean };
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 const opDef = (doc: any) => doc.definitions.find((d: any) => d.kind === 'OperationDefinition');
@@ -433,7 +436,7 @@ export function createOffline(opts: {
     const field = rootField(op.query);
     // A punch saved without network is flagged so the admin sees its time came from the phone.
     const variables = op.operationName === 'punch' && op.variables?.input ? { ...op.variables, input: { ...op.variables.input, offline: true } } : op.variables;
-    const item: Item = { id: op.variables?.input?.clientRequestId || newId(), uid: uid(), name: op.operationName, query: print(op.query), variables, at: new Date().toISOString() };
+    const item: Item = { id: op.variables?.input?.clientRequestId || newId(), uid: uid(), name: op.operationName, query: print(op.query), variables, at: new Date().toISOString(), ...(op.getContext?.().splitByBranch ? { split: true } : {}) };
     await loaded;
     queue.push(item);
     // Offline reads rebuild from the live cache, so they see what this entry changes.
@@ -498,12 +501,14 @@ export function createOffline(opts: {
             }
             await saveQueue();
           }
-          const res = await client.mutate({ mutation: parse(item.query), variables: item.variables, context: { offlineReplay: true } });
+          // Branch-wise: an offline cart or receipt is saved per branch when it syncs.
+          const res = await client.mutate({ mutation: (item.split && SPLIT[item.name]) || parse(item.query), variables: item.variables, context: { offlineReplay: true } });
           queue = queue.filter((i) => i.id !== id);
           synced += 1;
           if (!SILENT.has(item.name)) shown += 1;
           // Later entries that point at this offline document get its server id.
-          const savedId = (Object.values(res?.data || {})[0] as any)?.id;
+          const saved: any = Object.values(res?.data || {})[0];
+          const savedId = Array.isArray(saved) ? saved[0]?.id : saved?.id;
           if (CREATES[item.name] && savedId) queue = queue.map((i) => ({ ...i, variables: swapId(i.variables, `${TEMP}${item.id}`, String(savedId)) }));
         } catch (e: any) {
           if (isNetworkError(e?.networkError ?? e) || isSignedOut(e)) break;
@@ -526,7 +531,7 @@ export function createOffline(opts: {
     const kind = opDef(op.query)?.operation;
     const replay = op.getContext?.().offlineReplay;
     const name = op.operationName;
-    if (kind === 'mutation' && CREATES[name] && op.variables?.input && !op.variables.input.clientRequestId) {
+    if (kind === 'mutation' && (CREATES[name] || SPLIT_NAMES.has(name)) && op.variables?.input && !op.variables.input.clientRequestId) {
       op.variables = { ...op.variables, input: { ...op.variables.input, clientRequestId: newId() } };
     }
     return new Observable((observer: any) => {

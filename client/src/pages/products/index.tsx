@@ -14,7 +14,6 @@ import {
 } from "../../graphql/hooks/products";
 import { GET_PRODUCT_SERVICES } from "../../graphql/queries/products";
 import { selectModuleActions } from "../../redux/slices/permissions";
-import { useBranchWise } from "../../hooks/usebranchwise";
 import ImportDialog from "../../components/importdialog";
 import { useProductImportExport } from "../../hooks/useproductimportexport";
 import { useServerTable, useServerPaging } from "../../hooks/useservertable";
@@ -77,14 +76,12 @@ const ProductServices = () => {
     },
   });
 
-  const bw = useBranchWise();
   const columns = [
     { label: "Seq Number", key: "seqNo" },
     { label: "Code", key: "code" },
     { label: "Name", key: "name" },
     { label: "Current Stock / Location Type", key: "currentstock" },
     { label: "Pricing (Rate & Unit) / Service (Rate & UOM)", key: "pricinginfo" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -140,7 +137,6 @@ const ProductServices = () => {
         </div>
       ),
 
-      branchname: bw.nameOf(item.branchid),
       status: item.status ? "Active" : "Inactive",
     };
   });

@@ -3,7 +3,7 @@ import HomeLayout from "../../../layouts/home";
 import ReportTable, { type ReportFilterField } from "../../../components/reporttable";
 import { useQuery } from "@apollo/client";
 import { useAppSelector } from "../../../redux/hooks";
-import { SALESMAN_REPORT_SALES_INVOICES } from "../../../graphql/queries/reports/salesman";
+import { SALESMAN_REPORT_DEDUCTIONS, SALESMAN_REPORT_SALES_INVOICES } from "../../../graphql/queries/reports/salesman";
 import { useStaffQuery } from "../../../graphql/hooks/staffaccounts";
 import { normalizeToYMD, todayYMD, shiftDaysYMD } from "../../../utils/helper";
 
@@ -29,6 +29,14 @@ const SalesmanReports: React.FC = () => {
     },
   });
   const { data: staffData } = useStaffQuery();
+  const { data: lessData } = useQuery(SALESMAN_REPORT_DEDUCTIONS, {
+    variables: { dateFrom: appliedFilters.fromDate || "2000-01-01", dateTo: appliedFilters.toDate || todayYMD() },
+    fetchPolicy: "cache-and-network",
+  });
+  const less = useMemo(
+    () => new Map<string, any>((lessData?.getSalesmanDeductions || []).map((d: any) => [d.salesmanid, d])),
+    [lessData]
+  );
 
   // Cancelled bills are reversed out of the books — same default as the hook.
   const salesInvoices: any[] = useMemo(
@@ -81,11 +89,15 @@ const SalesmanReports: React.FC = () => {
       const invoices = filteredInvoices.filter((inv: any) => inv.salesmenid?.id === s.id);
       const totalSales = invoices.reduce((sum: number, inv: any) => sum + Number(inv.totalamount || 0), 0);
       const totalInvoices = invoices.length;
+      // Returns come off sales and commission; promotions only off the target, when saved that way.
+      const returns = Number(less.get(s.id)?.returns) || 0;
+      const promotions = Number(less.get(s.id)?.promotions) || 0;
+      const netSales = totalSales - returns;
       const commissionRate = Number(s.commission) || 0;
-      const commissionEarned = (totalSales * commissionRate) / 100;
+      const commissionEarned = (netSales * commissionRate) / 100;
       const target = Number(s.target) || 0;
       const targetAchievement = target > 0
-        ? ((totalSales / target) * 100).toFixed(2) + "%"
+        ? (((netSales - promotions) / target) * 100).toFixed(2) + "%"
         : "-";
 
       return {
@@ -95,19 +107,25 @@ const SalesmanReports: React.FC = () => {
           ? s.role.charAt(0).toUpperCase() + s.role.slice(1).toLowerCase()
           : "-",
         totalSales: totalSales.toFixed(2),
+        returns: returns.toFixed(2),
+        netSales: netSales.toFixed(2),
+        promotions: promotions.toFixed(2),
         totalInvoices,
         totalCommission: commissionEarned.toFixed(2),
         targetAchievement,
         targetAmount: target.toFixed(2),
       };
     });
-  }, [filteredInvoices, salesmen, appliedFilters]);
+  }, [filteredInvoices, salesmen, appliedFilters, less]);
 
   const columns = [
     { label: "Seq No", key: "seqNo" },
     { label: "Staff Name", key: "staffName" },
     { label: "Role", key: "role" },
     { label: "Total Sales (₹)", key: "totalSales", numeric: true },
+    { label: "Returns (₹)", key: "returns", numeric: true },
+    { label: "Net Sales (₹)", key: "netSales", numeric: true },
+    { label: "Promotions (₹)", key: "promotions", numeric: true },
     { label: "Total Invoices", key: "totalInvoices", numeric: true },
     { label: "Commission Earned (₹)", key: "totalCommission", numeric: true },
     { label: "Target Achievement", key: "targetAchievement" },

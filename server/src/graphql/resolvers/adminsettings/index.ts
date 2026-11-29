@@ -131,6 +131,7 @@ export const adminSettingsResolvers = {
         hideCod: websitePaymentMode(settings) === "hide_cod",
         hidePayment: websitePaymentMode(settings) === "none",
         displayProductPriceOnWebsite: settings.displayProductPriceOnWebsite !== false,
+        branchWiseMasters: settings.branchWiseMasters === true,
         displayStockOnWebsite: settings.displayStockOnWebsite !== false,
         // Defaults to true for rows predating the flag -- see the model.
         restrictQuantityByStock: settings.restrictQuantityByStock !== false,

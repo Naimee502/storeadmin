@@ -232,7 +232,6 @@ const Categories = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Category Code", key: "categorycode" },
     { label: "Category Name", key: "categoryname" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -241,7 +240,6 @@ const Categories = () => {
     ...cat,
     seqNo: index + 1,
     status: cat.status ? "Active" : "Inactive",
-    branchname: bw.nameOf(cat.branchid),
   }));
 
   const handleExport = () => {
@@ -300,6 +298,7 @@ const Categories = () => {
         />
 
         <DataTable
+          requireBranchForAdd={bw.pickBranch}
           title="Manage Categories"
           columns={columns}
           data={tableData}

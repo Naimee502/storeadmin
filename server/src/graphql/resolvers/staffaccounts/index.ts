@@ -1,4 +1,6 @@
 import { Types } from "mongoose";
+import { ApolloError } from "apollo-server-express";
+import { subscriptionEnded } from "../../../utils/subscription";
 import { StaffAccount } from "../../../models/staffaccounts";
 import { Branch } from "../../../models/branches";
 import { forgetStaffBranches } from "../../../utils/tenant";
@@ -166,6 +168,10 @@ async function staffColumnFilterClauses(filters?: ColumnFilter[] | null, admin?:
       case "mobile":
       case "email":
         clauses.push({ [key]: containsRx(value) });
+        break;
+      // Staff column shows "Name - Mobile": a term may match either.
+      case "partyDisplay":
+        clauses.push({ $or: [{ name: containsRx(value) }, { mobile: containsRx(value) }] });
         break;
       case "salary":
       case "commission":
@@ -336,6 +342,7 @@ export const staffAccountResolvers = {
       if (!staff) throw new Error("Invalid credentials");
       await upgradePassword(StaffAccount, staff._id, staff.password, password);
       if (!staff.status) throw new Error("Your account is currently disabled.");
+      if (subscriptionEnded((staff as any).admin)) throw new ApolloError("Your business subscription has ended. Ask the owner to renew it.", "SUBSCRIPTION_EXPIRED");
 
       // Billing-panel login: Business Settings -> login email OTP (no-op when
       // off). The app's salesman login (loginStaffByMobile) is not affected.
@@ -366,6 +373,7 @@ export const staffAccountResolvers = {
       if (!verifyPassword(staff.password, password)) throw new Error("Invalid password.");
       await upgradePassword(StaffAccount, staff._id, staff.password, password);
       if (!staff.status) throw new Error("Your account is currently disabled.");
+      if (subscriptionEnded((staff as any).admin)) throw new ApolloError("Your business subscription has ended. Ask the owner to renew it.", "SUBSCRIPTION_EXPIRED");
 
       const { accessToken, refreshToken } = generateTokens({
         id: staff.id,

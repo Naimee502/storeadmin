@@ -10,7 +10,9 @@ import { useMutation, useQuery, useLazyQuery } from '@apollo/client/react';
 import { useSelector } from 'react-redux';
 import { COLORS, FONTS, useTheme } from '../../../../config';
 import { BackHeader } from '../../../../components';
-import { ADD_PAYMENT, MARK_SALES_INVOICE_DELIVERED } from '../../../../apollo/mutations/accounts';
+import { ADD_PAYMENT, ADD_PAYMENTS_BY_BRANCH, MARK_SALES_INVOICE_DELIVERED } from '../../../../apollo/mutations/accounts';
+import { useBranchWiseOrders } from '../../../../apollo/hooks/adminsettings';
+import { offline } from '../../../../apollo/client';
 import { PREVIEW_ALLOCATION } from '../../../../apollo/queries/accounts';
 import { GET_ACCOUNT_LEDGERS } from '../../../../apollo/queries/accounts';
 import type { RootState } from '../../../../store/rootreducer';
@@ -47,6 +49,8 @@ export default function DeliveryCollectPayment() {
   );
 
   const [addPayment]    = useMutation(ADD_PAYMENT);
+  const [addPaymentsByBranch] = useMutation(ADD_PAYMENTS_BY_BRANCH);
+  const branchWise = useBranchWiseOrders();
   // COD fills the delivered bill first (priorityInvoiceId), then the opening
   // balance, then older bills — money handed over for THIS delivery must not
   // silently disappear into an older debt.
@@ -106,7 +110,7 @@ export default function DeliveryCollectPayment() {
           partyid: partyId,
           invoicemodel: 'SalesInvoice',
           adminid,
-          branchid: tenant.branchId,
+          branchid: branchWise ? undefined : tenant.branchId,
           amount: parsedAmount,
           priorityInvoiceId: orderId || null,
         },
@@ -160,7 +164,10 @@ export default function DeliveryCollectPayment() {
           onPress: async () => {
             setSubmitting(true);
             try {
-              await addPayment({
+              // Branch-wise: the receipt is saved in the branch of each bill it pays.
+              const split = branchWise && offline.getState().online;
+              await (split ? addPaymentsByBranch : addPayment)({
+                ...(branchWise && !split ? { context: { splitByBranch: true } } : {}),
                 variables: { input: {
                   adminid, branchid: tenant.branchId, type: 'receipt', mode,
                   partyid: partyId, ledgerid: depositLedger.id, amount: parsedAmount,

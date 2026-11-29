@@ -14,6 +14,8 @@ export const adminTypeDefs = gql`
     gstin: String
     noOfBranches: Int!
     subscriptionType: String
+    "Plan from the proposal: basic, business, complete, premium or lifetime."
+    plan: String
     subscribed: Boolean!
     subscribedAt: String
     subscriptionEnd: String
@@ -40,6 +42,7 @@ export const adminTypeDefs = gql`
     gstin: String
     noOfBranches: Int!
     subscriptionType: String
+    plan: String
     businesstype: String
     allowedmodules: [String!]
     status: Boolean
@@ -61,10 +64,21 @@ export const adminTypeDefs = gql`
     gstin: String
     noOfBranches: Int
     subscriptionType: String
+    plan: String
+    "Platform owner only: when the monthly / yearly subscription ends (YYYY-MM-DD)."
+    subscriptionEnd: String
     businesstype: String
     businesskind: String
     allowedmodules: [String!]
     status: Boolean
+  }
+
+  "The one subscription option shown to a business: its plan and cycle."
+  type SubscriptionOffer {
+    plan: String!
+    subscriptionType: String!
+    amount: Float!
+    label: String!
   }
 
   type LoginAdminResponse {
@@ -78,6 +92,8 @@ export const adminTypeDefs = gql`
     getAdminByEmail(email: String!): Admin
     getAdminByCode(admincode: String!): Admin
     getPendingSubscriptions: [Admin!]!
+    "Subscription page: the plan option of this business; null for a business without a plan (old price list)."
+    getSubscriptionOffer(email: String!): SubscriptionOffer
     getDeletedAdmins(adminId: ID): [Admin!]!
   }
 

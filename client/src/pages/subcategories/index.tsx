@@ -228,7 +228,7 @@ const SubCategories = () => {
           : "Field";
         dispatch(
           showMessage({
-            message: `${duplicateField} already exists.`,
+            message: duplicateField === "Field" ? "Field already exists." : "SubCategory name already exists in this Category.",
             type: "error",
           })
         );
@@ -250,7 +250,6 @@ const SubCategories = () => {
     { label: "SubCategory Code", key: "subcategorycode" },
     { label: "SubCategory Name", key: "subcategoryname" },
     { label: "Category", key: "categoryName" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -265,7 +264,6 @@ const SubCategories = () => {
     ...sub,
     seqNo: index + 1,
     status: sub.status ? "Active" : "Inactive",
-    branchname: bw.nameOf(sub.branchid),
     categoryName: sub.category?.categoryname || "-",
   }));
 
@@ -329,6 +327,7 @@ const SubCategories = () => {
         />
 
         <DataTable
+          requireBranchForAdd={bw.pickBranch}
           title="Manage SubCategories"
           columns={columns}
           data={tableData}

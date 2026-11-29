@@ -329,6 +329,17 @@ export const ADD_PAYMENT = gql`
   }
 `;
 
+export const ADD_SALES_ORDERS_BY_BRANCH = gql`
+  mutation AddSalesOrdersByBranch($input: SalesOrderInput!) {
+    addSalesOrdersByBranch(input: $input) {
+      id
+      billnumber
+      totalamount
+      orderStatus
+    }
+  }
+`;
+
 export const ADD_SALES_ORDER = gql`
   mutation AddSalesOrder($input: SalesOrderInput!) {
     addSalesOrder(input: $input) {

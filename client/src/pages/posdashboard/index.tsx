@@ -47,7 +47,8 @@ const isWalkIn = (p: any) => !p || /walk[\s-]?in|cash\s*(customer|sale)/i.test(S
 
 /* Helpers */
 function getPriceFromUnitPrice(u: any) {
-  return u?.offerprice ?? u?.salesrate ?? u?.mrp ?? 0;
+  // An offer price of 0 means "no offer", as on the website and app.
+  return (u?.offerprice ?? 0) > 0 ? u.offerprice : (u?.salesrate ?? u?.mrp ?? 0);
 }
 
 function mapProductServiceList(list: any[] = []) {
@@ -347,11 +348,9 @@ export default function POSDashboard() {
     const resolveAndAdd = async () => {
       // Product's own price, used when no price list applies.
       const basePrice =
-        chosenUnit.offerprice ??
-        chosenUnit.salesrate ??
-        chosenUnit.price ??
-        chosenUnit.mrp ??
-        0;
+        (chosenUnit.offerprice ?? 0) > 0
+          ? chosenUnit.offerprice
+          : (chosenUnit.salesrate ?? chosenUnit.price ?? chosenUnit.mrp ?? 0);
       const baseDiscount = chosenUnit.discount ?? 0;
       let sellPrice = basePrice;
       let discount = baseDiscount;

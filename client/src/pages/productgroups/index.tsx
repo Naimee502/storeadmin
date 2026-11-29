@@ -106,7 +106,6 @@ const ProductGroups = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Product Group Code", key: "productgroupcode" },
     { label: "Product Group Name", key: "productgroupname" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -114,7 +113,6 @@ const ProductGroups = () => {
     ...pg,
     seqNo: table.offset + index + 1,
     status: pg.status ? "Active" : "Inactive",
-    branchname: bw.nameOf(pg.branchid),
   }));
 
   const handleExport = async () => {
@@ -182,6 +180,7 @@ const ProductGroups = () => {
         />
 
         <DataTable
+          requireBranchForAdd={bw.pickBranch}
           title="Manage Product Groups"
           columns={columns}
           data={tableData}

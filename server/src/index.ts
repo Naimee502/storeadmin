@@ -10,7 +10,7 @@ import { graphqlUploadExpress } from 'graphql-upload';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
-import { supplierPrintHtml } from './utils/supplierdocs';
+import { salesOrderPrintHtml, supplierPrintHtml } from './utils/supplierdocs';
 import { jobSheetHtml, startServiceReminderScheduler } from './utils/customerportal';
 import { startLoyaltyExpiryScheduler } from './utils/loyalty';
 import { rxPrintHtml, startRxReminderScheduler } from './utils/clinic';
@@ -122,6 +122,12 @@ const startServer = async () => {
   });
 
   // Supplier print link: a short-lived signed token names the bill or order.
+  app.get("/print/salesorder/:token", async (req, res) => {
+    const html = await salesOrderPrintHtml(String(req.params.token || "")).catch(() => null);
+    res.setHeader("Cache-Control", "no-store");
+    if (!html) return res.status(404).send("This print link has expired. Open the order again and tap Print.");
+    res.type("html").send(html);
+  });
   app.get("/print/supplier/:token", async (req, res) => {
     const html = await supplierPrintHtml(String(req.params.token || "")).catch(() => null);
     res.setHeader("Cache-Control", "no-store");

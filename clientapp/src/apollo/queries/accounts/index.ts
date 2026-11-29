@@ -499,6 +499,7 @@ export const GET_ADMIN_SETTINGS = gql`
     getAdminSettings(adminid: $adminid) {
       id
       branchWiseMasters
+      promotionDeductStock
       onlineBookingAllowed
       bookingOn
       deliveryMode

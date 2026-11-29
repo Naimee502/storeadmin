@@ -71,6 +71,12 @@ export const ADD_SALES_ORDER = gql`
 `;
 
 // One cart, one order per branch (branch-wise masters); online only, offline uses ADD_SALES_ORDER.
+export const SALES_ORDER_PRINT_LINK = gql`
+  mutation SalesOrderPrintLink($id: ID!) {
+    salesOrderPrintLink(id: $id)
+  }
+`;
+
 export const ADD_SALES_ORDERS_BY_BRANCH = gql`
   mutation AddSalesOrdersByBranch($input: SalesOrderInput!) {
     addSalesOrdersByBranch(input: $input) {
@@ -193,6 +199,17 @@ export const EDIT_ACCOUNT = gql`
       city
       state
       pincode
+    }
+  }
+`;
+
+export const ADD_PAYMENTS_BY_BRANCH = gql`
+  mutation AddPaymentsByBranch($input: PaymentInput!) {
+    addPaymentsByBranch(input: $input) {
+      id
+      paymentcode
+      amount
+      branchid
     }
   }
 `;

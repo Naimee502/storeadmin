@@ -14,6 +14,7 @@ export const GET_STOREFRONT_BY_SLUG = gql`
       hidePayment
       displayProductPriceOnWebsite
       displayStockOnWebsite
+      branchWiseMasters
       restrictQuantityByStock
       doubleDisplayPrice
       secureScreenWebsite

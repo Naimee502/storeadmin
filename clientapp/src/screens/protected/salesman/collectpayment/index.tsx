@@ -11,7 +11,9 @@ import { useSelector } from 'react-redux';
 import { COLORS, FONTS, useTheme } from '../../../../config';
 import { BackHeader, BillAllocation } from '../../../../components';
 import type { Allocation } from '../../../../components';
-import { ADD_PAYMENT } from '../../../../apollo/mutations/accounts';
+import { ADD_PAYMENT, ADD_PAYMENTS_BY_BRANCH } from '../../../../apollo/mutations/accounts';
+import { useBranchWiseOrders } from '../../../../apollo/hooks/adminsettings';
+import { offline } from '../../../../apollo/client';
 import { PREVIEW_ALLOCATION } from '../../../../apollo/queries/accounts';
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { GET_ACCOUNT_LEDGERS, GET_ACCOUNT, GET_ADMIN_SETTINGS } from '../../../../apollo/queries/accounts';
@@ -82,6 +84,8 @@ export default function CollectPayment() {
   const dcEnabled = !!(settingsData as any)?.getAdminSettings?.enablePaymentDiscountCommission;
 
   const [addPayment] = useMutation(ADD_PAYMENT);
+  const [addPaymentsByBranch] = useMutation(ADD_PAYMENTS_BY_BRANCH);
+  const branchWise = useBranchWiseOrders();
   // Same server-side FIFO the admin panel uses: opening balance first, then the
   // oldest bills. network-only so the collector always sees live figures.
   const [previewAllocation] = useLazyQuery(PREVIEW_ALLOCATION, { fetchPolicy: 'network-only' });
@@ -160,7 +164,7 @@ export default function CollectPayment() {
             partyid: partyId,
             invoicemodel: 'SalesInvoice',
             adminid,
-            branchid: tenant.branchId,
+            branchid: branchWise ? undefined : tenant.branchId,
             amount: parsedAmount,
           },
         });
@@ -200,7 +204,10 @@ export default function CollectPayment() {
           onPress: async () => {
             setSubmitting(true);
             try {
-              await addPayment({
+              // Branch-wise: the receipt is saved in the branch of each bill it pays.
+              const split = branchWise && offline.getState().online;
+              await (split ? addPaymentsByBranch : addPayment)({
+                ...(branchWise && !split ? { context: { splitByBranch: true } } : {}),
                 variables: {
                   input: {
                     adminid,

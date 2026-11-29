@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, StatusBar, ScrollView, ActivityIndicator, Pressable, Alert } from 'react-native';
+import { View, Text, StyleSheet, StatusBar, ScrollView, ActivityIndicator, Pressable, Alert, Linking } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -12,8 +12,9 @@ import {
   CONFIRM_SALES_ORDER, CONVERT_SALES_ORDER_TO_INVOICE,
   MARK_SALES_ORDER_DELIVERED, MARK_SALES_INVOICE_DELIVERED,
   MARK_SALES_ORDER_DISPATCHED, MARK_SALES_INVOICE_DISPATCHED,
-  DELETE_SALES_ORDER,
+  DELETE_SALES_ORDER, SALES_ORDER_PRINT_LINK,
 } from '../../../../apollo/mutations/accounts';
+import { API_CONFIG } from '../../../../config/apiconfig';
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { useModuleEnabled, useUserModuleEnabled } from '../../../../apollo/hooks/admin';
 import { formatINR, formatSignedINR, formatDate, formatBillNumber } from '../../../../utils';
@@ -96,6 +97,7 @@ export default function OrderDetail() {
   const invoiceId = route.params?.invoiceId;
   const orderId   = route.params?.orderId;
   const isInvoice = !!invoiceId;
+  const [printLink, { loading: printing }] = useMutation(SALES_ORDER_PRINT_LINK);
   const id        = invoiceId || orderId;
   const { colors, isDark } = useTheme();
 
@@ -595,6 +597,24 @@ export default function OrderDetail() {
             </Animated.View>
           )}
 
+          {/* Print / PDF: staff only, once the order is on the server. */}
+          {!isInvoice && role !== 'party' && !String(id || '').startsWith('offline-') && (
+            <Pressable
+              style={[styles.deliverBtn, { backgroundColor: printing ? colors.border : '#4f46e5' }]}
+              onPress={async () => {
+                try {
+                  const { data: r } = await printLink({ variables: { id } });
+                  await Linking.openURL(`${API_CONFIG.GRAPHQL_URL.replace(/\/graphql$/, '')}${(r as any)?.salesOrderPrintLink}`);
+                } catch (e: any) {
+                  Alert.alert('Could not open print', e?.message || 'Please try again.');
+                }
+              }}
+              disabled={printing}
+            >
+              <Icon name="printer-outline" size={18} color="#fff" />
+              <Text style={styles.deliverBtnText}>{printing ? 'Opening…' : 'Print / PDF'}</Text>
+            </Pressable>
+          )}
           {/* Fulfilment actions — field staff only */}
           {canEdit && (
             <Pressable

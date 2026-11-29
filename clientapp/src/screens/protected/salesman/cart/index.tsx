@@ -97,6 +97,7 @@ export default function SalesmanCart() {
           try {
             const split = branchWise && offline.getState().online;
             const { data: orderRes } = await (split ? addSalesOrdersByBranch : addSalesOrder)({
+              ...(branchWise && !split ? { context: { splitByBranch: true } } : {}),
               variables: {
                 input: {
                   adminid,
@@ -165,7 +166,7 @@ export default function SalesmanCart() {
             })();
 
             dispatch(clearCart());
-            Alert.alert('Order Placed!', placed.length > 1 ? `${placed.length} orders for ${partyName} have been submitted, one per branch.` : `Order for ${partyName} has been submitted.`, [
+            Alert.alert('Order Placed!', placed.length > 1 ? `${placed.length} orders for ${partyName} have been submitted, one per branch. Open each in Orders to print or share its PDF.` : `Order for ${partyName} has been submitted.`, [
               {
                 text: 'OK',
                 // Cart lives in the outer stack; the tabs are nested under

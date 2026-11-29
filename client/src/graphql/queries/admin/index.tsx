@@ -11,6 +11,7 @@ const ADMIN_FIELDS = `
   address
   noOfBranches
   subscriptionType
+  plan
   subscribed
   subscribedAt
   subscriptionEnd

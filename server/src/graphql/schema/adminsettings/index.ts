@@ -113,6 +113,9 @@ export const adminSettingsTypeDefs = gql`
     partyManagesDownline: Boolean
     directPartyOrdersOnly: Boolean
     trackPartyStock: Boolean
+    promotionDeductStock: Boolean
+    salesmanProductLimit: Boolean
+    promotionReducesTarget: Boolean
     offlineBilling: Boolean
     requirePartyApproval: Boolean
     enablePaymentDiscountCommission: Boolean
@@ -324,6 +327,8 @@ export const adminSettingsTypeDefs = gql`
     hidePayment: Boolean!
     displayProductPriceOnWebsite: Boolean!
     displayStockOnWebsite: Boolean!
+    "Branch-wise masters and products: the cart is saved as one order per branch."
+    branchWiseMasters: Boolean
 
     # Whether the storefront must cap cart quantity at the stock on hand.
     # Exposed here so wiring the website up later is a client-only change.
@@ -419,6 +424,9 @@ export const adminSettingsTypeDefs = gql`
     partyManagesDownline: Boolean
     directPartyOrdersOnly: Boolean
     trackPartyStock: Boolean
+    promotionDeductStock: Boolean
+    salesmanProductLimit: Boolean
+    promotionReducesTarget: Boolean
     offlineBilling: Boolean
     requirePartyApproval: Boolean
     enablePaymentDiscountCommission: Boolean

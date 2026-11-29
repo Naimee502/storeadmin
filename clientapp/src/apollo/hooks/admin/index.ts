@@ -79,6 +79,7 @@ export const MODULE_SCREENS: Record<string, string> = {
   // Business Modules → Sales → Sales Returns (business + staff level).
   SalesReturns: 'salesreturn',
   SalesReturnCreate: 'salesreturn',
+  Promotions: 'promotions',
 };
 
 /** Which module-gated routes the signed-in user may open right now. */
@@ -105,7 +106,8 @@ export const useModuleScreenGate = () => {
   });
   const announcementsOn = announcementsModuleOn && (annData as any)?.isAnnouncementsEnabled === true;
   const salesReturnOn = useUserModuleEnabled('salesreturn');
-  const on: Record<string, boolean> = { expensenote: expenseOn, announcements: announcementsOn, salesreturn: salesReturnOn };
+  const promotionsOn = useUserModuleEnabled('promotions');
+  const on: Record<string, boolean> = { expensenote: expenseOn, announcements: announcementsOn, salesreturn: salesReturnOn, promotions: promotionsOn };
   return (screen?: string) => {
     if (!screen) return true;
     const mod = MODULE_SCREENS[screen];

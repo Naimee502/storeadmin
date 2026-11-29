@@ -12,3 +12,10 @@ export const SALESMAN_REPORT_SALES_INVOICES = gql`
     }
   }
 `;
+
+// Sales returns of each salesman's bills and promotions counted against the target.
+export const SALESMAN_REPORT_DEDUCTIONS = gql`
+  query SalesmanReportDeductions($dateFrom: String!, $dateTo: String!) {
+    getSalesmanDeductions(dateFrom: $dateFrom, dateTo: $dateTo) { salesmanid returns promotions }
+  }
+`;

@@ -38,6 +38,8 @@ export type ReportColumn = {
   render?: (row: any) => React.ReactNode;
   /** Mark true → right-align + include in Totals row */
   numeric?: boolean;
+  /** Numeric but not summed (rates, or quantities in mixed units). */
+  noTotal?: boolean;
   /** Action-only column; left out of exports. */
   noExport?: boolean;
 };
@@ -202,7 +204,7 @@ const printReportAsPDF = (
   const hasTotals = columns.some((col) => col.numeric && data.some((r) => isNumericVal(r[col.key])));
   const totalRow = hasTotals
     ? `<tr>${columns.map((col, idx) => {
-        if (col.numeric) {
+        if (col.numeric && !col.noTotal) {
           const s = data.reduce((a, r) => a + (toNumericVal(r[col.key]) ?? 0), 0);
           return `<td style="text-align:right;font-weight:bold;border-top:2px solid #333;">${Number.isInteger(s) ? s : s.toFixed(2)}</td>`;
         }
@@ -396,7 +398,7 @@ const ReportTable: React.FC<ReportTableProps> = ({
     const hasNumeric = columns.some((c) => c.numeric);
     if (!showTotals || !hasNumeric || filteredData.length === 0) return null;
     return columns.map((col) => {
-      if (!col.numeric) return null;
+      if (!col.numeric || col.noTotal) return null;
       const sum = filteredData.reduce(
         (acc, row) => acc + (toNumericVal(row[col.key]) ?? 0), 0
       );

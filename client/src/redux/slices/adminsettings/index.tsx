@@ -34,6 +34,9 @@ interface AdminSettings {
   deleteInvoiceFromInsideOnly?: boolean;
   offlineBilling?: boolean | null;
   branchWiseMasters?: boolean | null;
+  promotionDeductStock?: boolean | null;
+  salesmanProductLimit?: boolean | null;
+  promotionReducesTarget?: boolean | null;
 }
 
 interface AdminSettingsState {

@@ -31,8 +31,28 @@ const groupLines = (entries: any[], key: "outputs" | "components" | "byproducts"
       m.set(k, row);
     }
   }
-  return [...m.values()].map((r) => ({ ...r, qty: Math.round(r.qty * 1000) / 1000, avg: r.qty ? Math.round((r.amount / r.qty) * 100) / 100 : 0 }));
+  return [...m.values()].map((r) => ({ ...r, qty: Math.round(r.qty * 1000) / 1000, amount: Math.round(r.amount * 100) / 100, avg: r.qty ? Math.round((r.amount / r.qty) * 100) / 100 : 0 }));
 };
+
+/** One row per material per production entry: what was used, in which entry, to make what. */
+const consumptionLines = (entries: any[]) =>
+  entries
+    .flatMap((p) => (p.components || []).map((l: any) => {
+      const qty = Number(l.qty) || 0;
+      const amount = Math.round((Number(l.amount) || 0) * 100) / 100;
+      return {
+        item: itemName(l),
+        unit: l.salesunitid?.unitname || "",
+        qty: Math.round(qty * 1000) / 1000,
+        amount,
+        rate: qty ? Math.round((amount / qty) * 100) / 100 : 0,
+        no: mfgNo(p, "PE-"),
+        ymd: normalizeToYMD(p.billdate) || "",
+        date: formatDateDMY(p.billdate),
+        usedfor: producedText(p) || "-",
+      };
+    }))
+    .sort((x, y) => x.item.localeCompare(y.item) || x.ymd.localeCompare(y.ymd));
 
 const ProductionReports: React.FC = () => {
   const [activeTab, setActiveTab] = useState(tabs[0].id);
@@ -78,9 +98,9 @@ const ProductionReports: React.FC = () => {
   const lineCols: ReportColumn[] = [
     { label: "Item", key: "item" },
     { label: "Unit", key: "unit" },
-    { label: "Qty", key: "qty", numeric: true },
+    { label: "Qty", key: "qty", numeric: true, noTotal: true },
     { label: "Value (₹)", key: "amount", numeric: true },
-    { label: "Avg Rate (₹)", key: "avg", numeric: true },
+    { label: "Avg Rate (₹)", key: "avg", numeric: true, noTotal: true },
     { label: "Entries", key: "entries", numeric: true },
   ];
 
@@ -135,7 +155,7 @@ const ProductionReports: React.FC = () => {
         { label: "Standard (₹)", key: "standard", numeric: true },
         { label: "Actual (₹)", key: "actual", numeric: true },
         { label: "Variance (₹)", key: "variance", numeric: true },
-        { label: "Cost / Unit (₹)", key: "unitCost", numeric: true },
+        { label: "Cost / Unit (₹)", key: "unitCost", numeric: true, noTotal: true },
       ];
       break;
     }
@@ -144,8 +164,17 @@ const ProductionReports: React.FC = () => {
       columns = lineCols;
       break;
     case "consumption":
-      tableData = groupLines(entries, "components");
-      columns = lineCols;
+      tableData = consumptionLines(entries);
+      columns = [
+        { label: "Material", key: "item" },
+        { label: "Unit", key: "unit" },
+        { label: "Qty Used", key: "qty", numeric: true },
+        { label: "Value (₹)", key: "amount", numeric: true },
+        { label: "Rate (₹)", key: "rate", numeric: true, noTotal: true },
+        { label: "Production Entry", key: "no" },
+        { label: "Date", key: "date" },
+        { label: "Used For (Produced)", key: "usedfor" },
+      ];
       break;
     case "workorders": {
       const today = todayYMD();

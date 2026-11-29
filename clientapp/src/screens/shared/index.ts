@@ -7,3 +7,4 @@ export { default as ExpenseClaims } from './expenseclaims';
 export { default as Announcements } from './announcements';
 export { default as SalesReturns } from './salesreturn';
 export { default as SalesReturnCreate } from './salesreturn/create';
+export { default as Promotions } from './promotion';

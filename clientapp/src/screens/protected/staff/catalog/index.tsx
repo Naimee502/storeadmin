@@ -75,7 +75,8 @@ export default function StaffCatalog() {
   // the rest of the catalogue (and, before the resolver was sorted, WHICH rows
   // came back could change between loads).
   const { data, loading } = useQuery(GET_PRODUCTS, {
-    variables: { adminid },
+    // Same as the salesman: home branch plus "Also Works For Branches" (server applies it only when branch-wise is on).
+    variables: { adminid, allMyBranches: true },
     skip: !adminid,
   });
 

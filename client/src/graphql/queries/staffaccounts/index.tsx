@@ -95,6 +95,7 @@ export const GET_STAFF_PAGE = gql`
       items {
         departmentid
         accessroleid
+        sellsonly { categoryids brandids groupids productids }
         id
         staffcode
         name
@@ -143,6 +144,8 @@ export const GET_DELETED_STAFF = gql`
       salary
       target
       role
+      departmentid
+      accessroleid
       status
       allowedmodules
       accountgroupid {

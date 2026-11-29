@@ -1,4 +1,5 @@
 import { Admin } from "../../../models/admin";
+import { PLAN_IDS, forgetSubscription, offerOf, subscriptionEnded } from "../../../utils/subscription";
 import { Channel } from "../../../models/channel";
 import { AdminSettings } from "../../../models/adminsettings";
 import { generateTokens, sendRefreshToken } from "../../../utils/auth";
@@ -63,6 +64,10 @@ export const adminResolvers = {
       const normalized = raw.startsWith("#") ? raw : `#${raw}`;
       return await Admin.findOne({ admincode: normalized, status: true });
     },
+    getSubscriptionOffer: async (_: any, { email }: any) => {
+      const admin: any = await Admin.findOne({ email: String(email || "").trim() }).select("plan subscriptionType").lean();
+      return offerOf(admin);
+    },
     getPendingSubscriptions: async () => {
       return await Admin.find({ needsReview: true, subscribed: false, rejected: false });
     },
@@ -87,11 +92,16 @@ export const adminResolvers = {
         const clean = Object.fromEntries(Object.entries(f).filter(([k, v]) => /^\w{1,40}$/.test(k) && typeof v === "boolean"));
         if (Object.keys(clean).length) forms[m] = clean;
       }
+      // Plan: Lifetime is active at once; the others go through the subscription page.
+      const plan = PLAN_IDS.includes(adminInput.plan) ? adminInput.plan : undefined;
+      if (!plan) delete adminInput.plan;
+      if (plan === "lifetime") adminInput.subscriptionType = "lifetime";
+      else if (plan && !["monthly", "yearly"].includes(adminInput.subscriptionType)) adminInput.subscriptionType = "monthly";
       const admin = new Admin({
         ...adminInput,
         ...(Object.keys(forms).length ? { defaultPermissions: { formPermissions: forms } } : {}),
-        subscribed: false,
-        subscribedAt: null,
+        subscribed: plan === "lifetime",
+        subscribedAt: plan === "lifetime" ? new Date() : null,
         subscriptionEnd: null,
         transactionId: null,
         needsReview: false,
@@ -141,7 +151,7 @@ export const adminResolvers = {
       if (!isPlatform(context)) {
         // A business editing itself cannot change its plan or widen its modules.
         input = { ...input };
-        delete input.subscriptionType; delete input.status; delete input.noOfBranches;
+        delete input.subscriptionType; delete input.status; delete input.noOfBranches; delete input.plan; delete input.subscriptionEnd;
         const mine = (admin as any).allowedmodules;
         if (Array.isArray(input.allowedmodules) && Array.isArray(mine)) {
           const extra = input.allowedmodules.filter((m: string) => !mine.includes(m));
@@ -160,12 +170,24 @@ export const adminResolvers = {
       if (input.address !== undefined) admin.address = input.address;
       if (input.noOfBranches !== undefined) admin.noOfBranches = input.noOfBranches;
       if (input.subscriptionType) admin.subscriptionType = input.subscriptionType;
+      if (input.plan !== undefined && (PLAN_IDS.includes(input.plan) || !input.plan)) {
+        (admin as any).plan = input.plan || undefined;
+        if (input.plan === "lifetime") admin.subscriptionType = "lifetime";
+        else if (input.plan && admin.subscriptionType === "lifetime") admin.subscriptionType = "monthly";
+      }
+      if (input.subscriptionEnd !== undefined) {
+        const end = input.subscriptionEnd ? new Date(`${String(input.subscriptionEnd).slice(0, 10)}T23:59:59+05:30`) : null;
+        if (end && isNaN(end.getTime())) throw new ApolloError("Ends On is not a valid date.", "BAD_USER_INPUT");
+        admin.subscriptionEnd = end;
+        if (end && end.getTime() > Date.now()) admin.subscribed = true;
+      }
       if (input.businesstype) admin.businesstype = input.businesstype;
       if (input.businesskind !== undefined) (admin as any).businesskind = cleanKind(input.businesskind);
       if (Array.isArray(input.allowedmodules)) admin.allowedmodules = input.allowedmodules;
       if (typeof input.status === "boolean") admin.status = input.status;
 
       await admin.save();
+      forgetSubscription(admin._id);
       if (input.gstin !== undefined) {
         await AdminSettings.updateOne({ adminid: admin._id }, { $set: { gstin: String(input.gstin || "").toUpperCase().replace(/\s/g, "") } }, { upsert: true });
       }
@@ -187,7 +209,8 @@ export const adminResolvers = {
       const admin = await Admin.findOne({ email });
       if (!admin) throw new Error("Admin not found");
 
-      admin.subscriptionType = subscriptionType;
+      // A business with a plan pays the plan and cycle the owner gave it.
+      if (!(admin as any).plan) admin.subscriptionType = subscriptionType;
       admin.transactionId = transactionId;
       admin.needsReview = true;
       admin.rejected = false;
@@ -207,7 +230,9 @@ export const adminResolvers = {
       const admin = await Admin.findOne({ email });
       if (!admin) throw new Error("Admin not found");
 
-      const now = new Date();
+      // Renewed before the end: the new period starts from the old end date.
+      const running = admin.subscriptionEnd && new Date(admin.subscriptionEnd).getTime() > Date.now();
+      const now = running ? new Date(admin.subscriptionEnd as any) : new Date();
       let subscriptionEnd = null;
       if (admin.subscriptionType === "monthly") {
         subscriptionEnd = new Date(now.setMonth(now.getMonth() + 1));
@@ -225,6 +250,7 @@ export const adminResolvers = {
       admin.rejected = false;
 
       await admin.save();
+      forgetSubscription(admin._id);
       return admin;
     },
 
@@ -254,7 +280,7 @@ export const adminResolvers = {
       // Carry a machine-readable code so the client can route the admin to the
       // right screen (e.g. redirect to /subscription) instead of only printing
       // the message on the login form.
-      if (!admin.subscribed) {
+      if (!admin.subscribed || subscriptionEnded(admin)) {
         if (admin.needsReview) {
           throw new ApolloError(
             "Subscription request is under review.",

@@ -14,6 +14,7 @@ export const GET_STORE_PRODUCTS = gql`
       imageurl
       imageurls
       status
+      cansell
       createdAt
       categoryid { id categoryname }
       brandid { id brandname }
@@ -51,6 +52,7 @@ export const GET_STORE_PRODUCTS_PAGE = gql`
       imageurl
       imageurls
       status
+      cansell
       createdAt
       categoryid { id categoryname }
       brandid { id brandname }

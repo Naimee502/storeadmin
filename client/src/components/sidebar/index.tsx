@@ -198,6 +198,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, toggleSidebar, onHoverChange 
     { to: '/purchasereturn', label: 'Purchase Returns', icon: <FaUndoAlt className="text-red-400 text-[15px] flex-shrink-0" />, moduleId: "purchasereturn", roles: ["admin", "branch", "staff"], section: "Branch" },
     { to: '/transferstock', label: 'Transfer Stock', icon: <FaExchangeAlt className="text-purple-500 text-[15px] flex-shrink-0" />, moduleId: "transferstock", roles: ["admin", "branch", "staff"], section: "Branch" },
     { to: '/stockadjustments', label: 'Stock Adjustments', icon: <FaWrench className="text-yellow-500 text-[15px] flex-shrink-0" />, moduleId: "stockadjustments", roles: ["admin", "branch", "staff"], section: "Branch" },
+    { to: '/promotions', label: 'Promotions', icon: <FaBullhorn className="text-pink-500 text-[15px] flex-shrink-0" />, moduleId: "promotions", roles: ["admin", "branch", "staff"], section: "Branch" },
     { to: '/batches', label: 'Batch & Expiry', icon: <FaCalendarTimes className="text-rose-500 text-[15px] flex-shrink-0" />, moduleId: "batches", roles: ["admin", "branch", "staff"], section: "Branch" },
     { to: '/serials', label: 'IMEI / Serial No.', icon: <FaBarcode className="text-indigo-500 text-[15px] flex-shrink-0" />, moduleId: "serials", roles: ["admin", "branch", "staff"], section: "Branch" },
     { to: '/expensenote', label: 'Expense Notes', icon: <FaMoneyCheckAlt className="text-emerald-400 text-[15px] flex-shrink-0" />, moduleId: "expensenote", roles: ["admin", "branch", "staff"], section: "Branch" },

@@ -243,6 +243,7 @@ const Settings = () => {
             value={selectedTargetId}
             onChange={(e: any) => setSelectedTargetId(e.target.value)}
             options={targetOptions}
+            placeholder={manageRole ? "Select role" : isAdmin && targetKind === "branch" ? "Select branch" : "Select staff member"}
             searchable
           />
         </div>

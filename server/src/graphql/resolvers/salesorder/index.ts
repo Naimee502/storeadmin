@@ -1,4 +1,7 @@
 import { sortLinesByCategory } from "../../../utils/linesort";
+import { branchWiseOn } from "../../../utils/branchwise";
+import { salesOrderPrintToken } from "../../../utils/supplierdocs";
+import { resolveTenant, TenantError } from "../../../utils/tenant";
 import { SalesOrder } from "../../../models/salesorder";
 import { StaffAccount } from "../../../models/staffaccounts";
 import { SalesInvoice } from "../../../models/salesinvoice";
@@ -94,7 +97,8 @@ const notifyBranchStaff = async (
   if (!adminid) return;
   const exclude = new Set(excludeIds.filter(Boolean).map((id: any) => String(id)));
   const query: any = { admin: adminid, role: "staff", status: true };
-  if (branchid) query.branchid = branchid;
+  // Branch-wise: staff who also work for this branch hear about it too.
+  if (branchid) Object.assign(query, (await branchWiseOn(adminid)) ? { $or: [{ branchid }, { branchids: branchid }] } : { branchid });
   const staffList: any[] = await StaffAccount.find(query).select("_id").lean();
   for (const s of staffList) {
     if (exclude.has(String(s._id))) continue;
@@ -359,7 +363,7 @@ const orderPartyBalance = (parent: any): Promise<{ previous: number; current: nu
 // incoming order and return the auto-charge lines + their grand total. Used by
 // addSalesOrder so app AND website orders pick up delivery/handling/COD fees
 // automatically, with no client-side logic.
-const computeAutoCharges = async (input: any, creatorType: string) => {
+const computeAutoCharges = async (input: any, creatorType: string, cartBase?: number) => {
   const result = { lines: [] as any[], total: 0 };
   if (input.ordersource === "marketplace") return result; // the marketplace file already carries its charges
   try {
@@ -369,7 +373,7 @@ const computeAutoCharges = async (input: any, creatorType: string) => {
     if (!rules.length) return result;
 
     // Order base used for thresholds = product subtotal (pre-charges).
-    const base = Number(input.subtotal ?? input.totalamount ?? 0);
+    const base = cartBase ?? Number(input.subtotal ?? input.totalamount ?? 0);
     const paymentType = String(input.paymenttype || "").toLowerCase();
 
     let deliveryMode = "salesman";
@@ -824,7 +828,9 @@ async function addSalesOrderNow(_: any, { input }: any, context: any) {
         // Auto-apply the admin's dynamic charge rules (delivery/handling/COD,
         // etc.). App and website orders carry no charges of their own, so the
         // engine adds them here based on the configured rules.
-        const auto = await computeAutoCharges(input, createdbyData.createdby_type);
+        // A cart split by branch is charged once, on its first order, from the whole cart.
+        const split = context?.splitCharges;
+        const auto = split?.skip ? { lines: [] as any[], total: 0 } : await computeAutoCharges(input, createdbyData.createdby_type, split?.base);
         const mergedCharges = [ ...(input.othercharges || []), ...auto.lines ];
         const finalTotal = +(Number(input.totalamount || 0) + auto.total).toFixed(2);
 
@@ -1078,6 +1084,13 @@ export const salesOrderResolvers = {
   },
 
   Mutation: {
+    salesOrderPrintLink: async (_: any, { id }: any, context: any) => {
+      const scope: any = await resolveTenant(context, { backofficeOnly: true });
+      const o: any = await SalesOrder.findOne({ _id: id, adminid: scope.adminid }).select("branchid").lean();
+      const mine = !scope.branchid || [scope.branchid, ...(scope.branchids || [])].some((b: any) => String(b) === String(o?.branchid));
+      if (!o || !mine) throw new TenantError("Order not found.", "BAD_USER_INPUT");
+      return `/print/salesorder/${salesOrderPrintToken(id, scope.adminid)}`;
+    },
     addSalesOrder: (_: any, args: any, context: any) =>
       createOnce(context, args?.input, findOrderByRequest, () => addSalesOrderNow(_, args, context)),
 
@@ -1125,7 +1138,12 @@ export const salesOrderResolvers = {
             input.totaldiscount = +(Number(input.totaldiscount || 0) + amt).toFixed(2);
           }
           if (existing) {
-            const auto = await computeAutoCharges({ ...input, ordersource: input.ordersource ?? existing.ordersource }, existing.createdby_type || "party");
+            // One order of a cart split by branch keeps the charges the whole cart was given.
+            const splitPart = /:[0-9a-f]{24}$/i.test(String(existing.clientRequestId || ""));
+            const kept = (existing.othercharges || []).filter((c: any) => c?.remarks === "Auto-applied charge");
+            const auto = splitPart
+              ? { lines: kept, total: +kept.reduce((t: number, c: any) => t + (Number(c.totalamount) || 0), 0).toFixed(2) }
+              : await computeAutoCharges({ ...input, ordersource: input.ordersource ?? existing.ordersource }, existing.createdby_type || "party");
             const manualCharges = (existing.othercharges || []).filter(
               (c: any) => c?.remarks !== "Auto-applied charge"
             );

@@ -11,12 +11,13 @@ import { useSelector, useDispatch } from 'react-redux';
 import { COLORS, FONTS, useTheme, IMG } from '../../../../config';
 import { formatINR } from '../../../../utils';
 import { AppHeader, AppImage, DynamicFlashList, AddressForm } from '../../../../components';
-import { ADD_SALES_ORDER } from '../../../../apollo/mutations/accounts';
+import { ADD_SALES_ORDER, ADD_SALES_ORDERS_BY_BRANCH } from '../../../../apollo/mutations/accounts';
+import { offline } from '../../../../apollo/client';
 import { GET_SALES_ORDERS, GET_ACCOUNT } from '../../../../apollo/queries/accounts';
 import { GET_MY_LOYALTY, GET_MY_SERVICE_SUMMARY } from '../../../../apollo/queries/myservice';
 import { updateQty, removeFromCart, clearCart } from '../../../../store/slices';
 import { useChargePreview } from '../../../../apollo/hooks/chargerules';
-import { useShowProductPrice, useRestrictQtyByStock } from '../../../../apollo/hooks/adminsettings';
+import { useShowProductPrice, useRestrictQtyByStock, useBranchWiseOrders } from '../../../../apollo/hooks/adminsettings';
 import { maxPacksForItem } from '../../../../utils/stocklimit';
 import type { RootState } from '../../../../store/rootreducer';
 
@@ -37,6 +38,8 @@ export default function CartScreen() {
   const showPrice = useShowProductPrice();
 
   const [addSalesOrder] = useMutation(ADD_SALES_ORDER);
+  const [addSalesOrdersByBranch] = useMutation(ADD_SALES_ORDERS_BY_BRANCH);
+  const branchWise = useBranchWiseOrders();
 
   // A delivery address is required before placing an order — same fields
   // the admin panel's Add Account "Address Info" section collects.
@@ -85,10 +88,14 @@ export default function CartScreen() {
     if (cartItems.length === 0) return;
     setPlacing(true);
     try {
-      await addSalesOrder({
+      // Branch-wise shop: the same cart is saved as one order per branch.
+      const split = branchWise && offline.getState().online;
+      const { data: orderRes } = await (split ? addSalesOrdersByBranch : addSalesOrder)({
+        ...(branchWise && !split ? { context: { splitByBranch: true } } : {}),
         variables: {
           input: {
             adminid, branchid,
+            ...(split ? { clientRequestId: `cart-${user?.id}-${Date.now()}` } : {}),
             partyacc: user?.id,
             paymenttype: 'cash',
             billdate: new Date().toISOString().slice(0, 10),
@@ -123,7 +130,8 @@ export default function CartScreen() {
         include: redeemPoints ? [GET_SALES_ORDERS, GET_MY_LOYALTY, GET_MY_SERVICE_SUMMARY] : [GET_SALES_ORDERS],
       });
 
-      Alert.alert('Order Placed!', 'Your order has been placed successfully.', [
+      const count = split ? ((orderRes as any)?.addSalesOrdersByBranch || []).length : 1;
+      Alert.alert('Order Placed!', count > 1 ? `Your ${count} orders have been placed, one per branch.` : 'Your order has been placed successfully.', [
         {
           text: 'View Orders',
           // Cart lives in the outer stack; the tabs are nested under

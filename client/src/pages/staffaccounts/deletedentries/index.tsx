@@ -1,4 +1,5 @@
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
+import { partyLabel } from "../../../utils/partylabel";
 import { selectModuleActions } from "../../../redux/slices/permissions";
 import DataTable from "../../../components/datatable";
 import HomeLayout from "../../../layouts/home";
@@ -10,12 +11,22 @@ import {
 
 import { showMessage } from "../../../redux/slices/message";
 import { useNavigate } from "react-router";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { useAccessRolesQuery, useDepartmentsQuery } from "../../../graphql/hooks/accessroles";
 import { useClearDeleted } from "../../../graphql/hooks/common";
 
 const DeletedStaffAccounts = () => {
   const navigate = useNavigate();
   const actions = useAppSelector(state => selectModuleActions(state, "staffaccounts"));
+  // Same Department / Access Role columns as the staff list, when those modules are on.
+  const { data: deptData } = useDepartmentsQuery(false);
+  const { data: roleData } = useAccessRolesQuery(false);
+  const bizList: string[] | null | undefined = useAppSelector((s: any) => s.auth.admin?.allowedmodules ?? s.auth.branch?.admin?.allowedmodules ?? s.auth.staff?.admin?.allowedmodules);
+  const defaultOn = (id: string) => !(Array.isArray(bizList) && bizList.length) || bizList.includes(id);
+  const deptOn = defaultOn("departments");
+  const roleOn = defaultOn("accessroles");
+  const deptName = useMemo(() => new Map((deptData?.getDepartments || []).map((d: any) => [d.id, d.name])), [deptData]);
+  const roleName = useMemo(() => new Map((roleData?.getAccessRoles || []).map((r: any) => [r.id, r.name])), [roleData]);
   const dispatch = useAppDispatch();
 
   const { data, refetch } = useDeletedStaffQuery();
@@ -32,14 +43,15 @@ const DeletedStaffAccounts = () => {
 
   const columns = [
     { label: "Seq Number", key: "seqNo" },
-    { label: "Name", key: "name" },
-    { label: "Mobile", key: "mobile" },
+    { label: "Staff", key: "partyDisplay" },
     { label: "Email", key: "email" },
     { label: "Salary", key: "salary" },
     { label: "Commission", key: "commission" },
     { label: "Target", key: "target" },
     { label: "Account Group", key: "accountgroupname" },
     { label: "Role", key: "role" },
+    ...(deptOn ? [{ label: "Department", key: "departmentname" }] : []),
+    ...(roleOn ? [{ label: "Access Role", key: "accessrolename" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -55,6 +67,9 @@ const DeletedStaffAccounts = () => {
       commission: s.commission?.toFixed(2),
       target: s.target?.toFixed(2),
       accountgroupname: s.accountgroupid?.accountgroupname || "-",
+      partyDisplay: partyLabel(s),
+      departmentname: deptName.get(s.departmentid) || "-",
+      accessrolename: roleName.get(s.accessroleid) || "-",
       role,
       status: s.status ? "Active" : "Inactive",
     };

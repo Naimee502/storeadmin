@@ -33,6 +33,16 @@ const staffAccountSchema = new mongoose.Schema(
     accessroleid: { type: mongoose.Schema.Types.ObjectId, ref: "AccessRole" },
     // Other branches this staff member works for (branch-wise masters); unset = home branch only.
     branchids: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Branch" }], default: undefined },
+    // Salesman sells only these (categories, brands, groups or items) when the business switch is on; unset = all.
+    sellsonly: {
+      type: new mongoose.Schema({
+        categoryids: [{ type: mongoose.Schema.Types.ObjectId, ref: "Category" }],
+        brandids: [{ type: mongoose.Schema.Types.ObjectId, ref: "Brand" }],
+        groupids: [{ type: mongoose.Schema.Types.ObjectId, ref: "ProductGroup" }],
+        productids: [{ type: mongoose.Schema.Types.ObjectId, ref: "ProductService" }],
+      }, { _id: false }),
+      default: undefined,
+    },
 
     assignedChannels: [
       { type: mongoose.Schema.Types.ObjectId, ref: "Channel" }

@@ -8,9 +8,10 @@ import { useSelector, useDispatch } from 'react-redux';
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { COLORS, FONTS, useTheme, IMG } from '../../../../config';
 import { BackHeader, AppImage, DynamicFlashList } from '../../../../components';
-import { ADD_SALES_ORDER } from '../../../../apollo/mutations/accounts';
+import { ADD_SALES_ORDER, ADD_SALES_ORDERS_BY_BRANCH } from '../../../../apollo/mutations/accounts';
+import { offline } from '../../../../apollo/client';
 import { formatINR } from '../../../../utils';
-import { useShowProductPrice } from '../../../../apollo/hooks/adminsettings';
+import { useShowProductPrice, useBranchWiseOrders } from '../../../../apollo/hooks/adminsettings';
 import { clearCart, updateQty } from '../../../../store/slices';
 import { useChargePreview } from '../../../../apollo/hooks/chargerules';
 import type { RootState } from '../../../../store/rootreducer';
@@ -34,6 +35,8 @@ export default function StaffCart() {
   const priceSetting = useShowProductPrice();
   const showPrice = !isPartyUser || priceSetting;
   const [addSalesOrder] = useMutation(ADD_SALES_ORDER);
+  const [addSalesOrdersByBranch] = useMutation(ADD_SALES_ORDERS_BY_BRANCH);
+  const branchWise = useBranchWiseOrders();
 
   const subtotal      = cartItems.reduce((s, i) => s + i.qty * i.rate, 0);
   const totaldiscount = cartItems.reduce((s, i) => s + i.qty * (i.discount ?? 0), 0);
@@ -68,7 +71,10 @@ export default function StaffCart() {
         onPress: async () => {
           setPlacing(true);
           try {
-            await addSalesOrder({
+            // Branch-wise: the same cart is saved as one order per branch.
+            const split = branchWise && offline.getState().online;
+            const { data: orderRes } = await (split ? addSalesOrdersByBranch : addSalesOrder)({
+              ...(branchWise && !split ? { context: { splitByBranch: true } } : {}),
               variables: {
                 input: {
                   adminid,
@@ -104,7 +110,8 @@ export default function StaffCart() {
               },
             });
             dispatch(clearCart());
-            Alert.alert('Order Placed!', `Order for ${partyName} has been submitted.`, [
+            const count = split ? ((orderRes as any)?.addSalesOrdersByBranch || []).length : 1;
+            Alert.alert('Order Placed!', count > 1 ? `${count} orders for ${partyName} have been submitted, one per branch.` : `Order for ${partyName} has been submitted.`, [
               {
                 text: 'OK',
                 // Tabs are nested under StaffDrawer → MainTabs; target through

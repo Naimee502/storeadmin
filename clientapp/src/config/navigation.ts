@@ -1,7 +1,7 @@
 import {
   Login, Signup, ForgotPassword, Splash, Introduction,
   PrivacyPolicy, TermsCondition, Notifications, Support, OTPVerification, ExpenseClaims, Announcements,
-  SalesReturns, SalesReturnCreate,
+  SalesReturns, SalesReturnCreate, Promotions,
   // Party
   PartyHome, Catalog, MyOrders, Ledger, LedgerDetail, Payments, PaymentDetail, PartyProfile,
   ProductDetail, OrderDetail, OrderEdit, CartScreen, AddLedgerEntry, SubParties, PartyStock, SubPartyDetail, Booking, MyBookings, MyTickets, MyTicket, MyRepairs, MyRepair, MyContracts, MyMemberships, MyPoints, MyPrescriptions, MyPrescription, MyStitching, MyStitchingOrder,
@@ -33,6 +33,7 @@ export const Screens: any = {
   Announcements,
   SalesReturns,
   SalesReturnCreate,
+  Promotions,
   // Party
   PartyHome,
   Catalog,
@@ -366,6 +367,7 @@ export const NavConfig: any = {
     { name: 'Support',        options: { headerShown: false } },
     { name: 'ExpenseClaims',  options: { headerShown: false } },
     { name: 'Announcements',  options: { headerShown: false } },
+    { name: 'Promotions',     options: { headerShown: false } },
   ],
 };
 

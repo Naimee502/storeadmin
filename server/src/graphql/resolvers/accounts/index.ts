@@ -181,6 +181,10 @@ async function accountColumnFilterClauses(filters?: ColumnFilter[] | null, admin
       case "mobile":
         clauses.push({ [key]: containsRx(value) });
         break;
+      // Party column shows "Name - Mobile - City": a term may match any of the three.
+      case "partyDisplay":
+        clauses.push({ $or: [{ name: containsRx(value) }, { mobile: containsRx(value) }, { city: containsRx(value) }] });
+        break;
       case "type":
       case "city":
         clauses.push(textOrDash(key, term));

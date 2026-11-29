@@ -15,6 +15,7 @@ interface IAdmin extends Document {
   address: string;
   noOfBranches: number;
   subscriptionType: "monthly" | "yearly" | "lifetime" | null;
+  plan?: string;
   subscribed: boolean;
   subscribedAt: Date | null;
   subscriptionEnd: Date | null;
@@ -55,6 +56,8 @@ const AdminSchema: Schema<IAdmin> = new mongoose.Schema(
       enum: ["monthly", "yearly", "lifetime"],
       default: "monthly",
     },
+    // Proposal plan (basic, business, complete, premium, lifetime); old businesses have none.
+    plan: { type: String, enum: ["basic", "business", "complete", "premium", "lifetime"] },
     subscribed: { type: Boolean, default: false },
     subscribedAt: { type: Date, default: null },
     subscriptionEnd: { type: Date, default: null },

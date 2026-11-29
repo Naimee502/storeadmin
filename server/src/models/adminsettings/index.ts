@@ -270,6 +270,11 @@ const adminSettingsSchema = new mongoose.Schema(
     // as always); an invoice to a sub-party moves stock from its parent party
     // to it and leaves the company's stock alone. Off = no party stock at all.
     trackPartyStock: { type: Boolean, default: false },
+    // Promotion: products given to a store to try take stock out / count against the staff target.
+    promotionDeductStock: { type: Boolean },
+    // Salesman sells only the products assigned on his staff account.
+    salesmanProductLimit: { type: Boolean },
+    promotionReducesTarget: { type: Boolean },
     // No default: existing businesses stay off; new settings rows get true.
     offlineBilling: { type: Boolean },
     // Self-registered customers land as "pending" and cannot sign in — on the

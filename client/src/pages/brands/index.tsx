@@ -105,7 +105,6 @@ const Brands = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Brand Code", key: "brandcode" },
     { label: "Brand Name", key: "brandname" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -113,7 +112,6 @@ const Brands = () => {
     ...brand,
     seqNo: table.offset + index + 1,
     status: brand.status ? "Active" : "Inactive",
-    branchname: bw.nameOf(brand.branchid),
   }));
 
   const handleExport = async () => {
@@ -181,6 +179,7 @@ const Brands = () => {
         />
 
         <DataTable
+          requireBranchForAdd={bw.pickBranch}
           title="Manage Brands"
           columns={columns}
           data={tableData}

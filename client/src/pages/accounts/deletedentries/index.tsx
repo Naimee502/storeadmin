@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { partyLabel } from "../../../utils/partylabel";
 import { useNavigate } from "react-router";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { selectModuleActions, selectIsModuleBusinessEnabled } from "../../../redux/slices/permissions";
@@ -40,12 +41,10 @@ const DeletedAccounts = () => {
   const columns = [
     { label: "Seq Number", key: "seqNo" },
     { label: "Account Code", key: "accountcode" },
-    { label: "Name", key: "name" },
-    { label: "Mobile", key: "mobile" },
+    { label: "Party", key: "partyDisplay" },
     { label: "Account Ledger", key: "ledgername" },
     { label: "Type", key: "type" },
     ...(channelsEnabled ? [{ label: "Channel", key: "channelname" }] : []),
-    { label: "City", key: "city" },
     { label: "Outstanding", key: "outstandingLabel" },
     { label: "Status", key: "status" },
   ];
@@ -60,6 +59,7 @@ const DeletedAccounts = () => {
       ...account,
       seqNo: index + 1,
       ledgername: ledgerName,
+      partyDisplay: partyLabel(account),
       type: account.type
         ? account.type.charAt(0).toUpperCase() + account.type.slice(1)
         : "-",

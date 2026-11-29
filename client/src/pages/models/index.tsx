@@ -105,7 +105,6 @@ const Models = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Model Code", key: "modelcode" },
     { label: "Model Name", key: "modelname" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -113,7 +112,6 @@ const Models = () => {
     ...model,
     seqNo: table.offset + index + 1,
     status: model.status ? "Active" : "Inactive",
-    branchname: bw.nameOf(model.branchid),
   }));
 
   const handleExport = async () => {
@@ -181,6 +179,7 @@ const Models = () => {
         />
 
         <DataTable
+          requireBranchForAdd={bw.pickBranch}
           title="Manage Models"
           columns={columns}
           data={tableData}

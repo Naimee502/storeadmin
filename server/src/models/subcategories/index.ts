@@ -33,7 +33,8 @@ const subCategorySchema = new mongoose.Schema(
 );
 
 subCategorySchema.index({ admin: 1, subcategorycode: 1 }, { unique: true });
-subCategorySchema.index({ admin: 1, subcategoryname: 1 }, { unique: true });
+// Same name may sit under different Categories, never twice in one Category.
+subCategorySchema.index({ admin: 1, category: 1, subcategoryname: 1 }, { unique: true });
 subCategorySchema.index({ admin: 1, category: 1, sortorder: 1 });
 
 // Auto-generate subcategory code
@@ -75,3 +76,8 @@ subCategorySchema.pre('save', async function (next) {
 subCategorySchema.add({ clientRequestId: { type: String } });
 subCategorySchema.index({ admin: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } });
 export const SubCategory = mongoose.model('SubCategory', subCategorySchema);
+
+// The old rule (name unique in the whole business) is dropped once; no record changes.
+const dropOldNameIndex = () => SubCategory.collection.dropIndex("admin_1_subcategoryname_1").catch(() => undefined);
+if (mongoose.connection.readyState === 1) dropOldNameIndex();
+else mongoose.connection.once("open", dropOldNameIndex);

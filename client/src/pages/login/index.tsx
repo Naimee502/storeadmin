@@ -36,7 +36,10 @@ const Login = () => {
 
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
-  const [invalidCredentialError, setInvalidCredentialError] = useState("");
+  // Signed out because the subscription ended (see graphql/index.tsx).
+  const [invalidCredentialError, setInvalidCredentialError] = useState(() =>
+    new URLSearchParams(window.location.search).has("expired") ? "Your subscription has ended. Sign in to renew it." : ""
+  );
   const isExpiringSoon = useAppSelector(state => state.auth.admin?.isExpiringSoon);
 
   // Email-OTP step: the server replies LOGIN_OTP_REQUIRED, then login repeats with the OTP.

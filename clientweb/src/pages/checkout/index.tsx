@@ -10,7 +10,7 @@ import { useAuth } from "../../contexts/auth";
 import { useBusinessSettings } from "../../contexts/businesssettings";
 import { useChargePreview } from "../../hooks/useChargePreview";
 import { useDownline } from "../../hooks/useDownline";
-import { ADD_SALES_ORDER, GET_SALES_ORDERS, GET_ACCOUNT } from "../../graphql/queries/accounts";
+import { ADD_SALES_ORDER, ADD_SALES_ORDERS_BY_BRANCH, GET_SALES_ORDERS, GET_ACCOUNT } from "../../graphql/queries/accounts";
 import { GET_MY_LOYALTY } from "../../graphql/queries/loyalty";
 import { useMyService } from "../../hooks/useMyService";
 import { formatPrice } from "../../utils/format";
@@ -30,7 +30,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { lines, subtotal, clearCart, orderFor, stopOrderFor } = useCart();
   const { codOnly } = useBusinessSettings();
-  const { adminid, branchid, displayProductPrice, hideCod, hidePayment } = useTenant();
+  const { adminid, branchid, displayProductPrice, hideCod, hidePayment, branchWise } = useTenant();
   const { isLoggedIn, account } = useAuth();
   // My Parties → New Order: book in the sub-party's name, deliver to its address.
   const buyerId = orderFor?.id ?? account?.id;
@@ -42,6 +42,7 @@ export default function CheckoutPage() {
   const [editingAddress, setEditingAddress] = useState(false);
 
   const [addSalesOrder] = useMutation(ADD_SALES_ORDER);
+  const [addSalesOrdersByBranch] = useMutation(ADD_SALES_ORDERS_BY_BRANCH);
 
   // A delivery address is required before checking out — same fields the
   // admin panel's Add Account "Address Info" section collects. Guests never
@@ -123,11 +124,12 @@ export default function CheckoutPage() {
     setError(null);
     setPlacing(true);
     try {
-      const { data } = await addSalesOrder({
+      const { data } = await (branchWise ? addSalesOrdersByBranch : addSalesOrder)({
         variables: {
           input: {
             adminid,
             branchid,
+            ...(branchWise ? { clientRequestId: `web-${account.id}-${Date.now()}` } : {}),
             partyacc: buyerId,
             paymenttype: payment === "cod" ? "cash" : payment,
             billdate: new Date().toISOString().slice(0, 10),
@@ -160,7 +162,8 @@ export default function CheckoutPage() {
           ...(redeemPoints ? ["GetMyLoyalty", "GetMyServiceSummary"] : []),
         ],
       });
-      setPlacedOrder({ billnumber: data?.addSalesOrder?.billnumber, forName: orderFor?.name });
+      const placed: any[] = branchWise ? (data as any)?.addSalesOrdersByBranch || [] : [(data as any)?.addSalesOrder].filter(Boolean);
+      setPlacedOrder({ billnumber: placed.map((o: any) => o.billnumber).join(", #"), forName: orderFor?.name });
       clearCart();
       if (orderFor) stopOrderFor();
     } catch (err: any) {

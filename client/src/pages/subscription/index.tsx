@@ -1,10 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { gql, useQuery } from "@apollo/client";
 import { useLocation, useNavigate } from "react-router";
 import LoginLayout from "../../layouts/login";
 import Button from "../../components/button";
 import FormField from "../../components/formfiled";
 import qrImage from "../../assets/images/qr.jpeg";
 import { useConfirmSubscriptionMutation } from "../../graphql/hooks/admin";
+
+const GET_SUBSCRIPTION_OFFER = gql`
+  query GetSubscriptionOffer($email: String!) {
+    getSubscriptionOffer(email: $email) { plan subscriptionType amount label }
+  }
+`;
+// Businesses registered before plans keep the old price list.
+const OLD_OPTIONS = [{ value: "monthly", label: "Monthly (₹1499)" }, { value: "yearly", label: "Yearly (₹9999)" }, { value: "lifetime", label: "Lifetime (₹150000)" }];
 
 const Subscription = () => {
   const navigate = useNavigate();
@@ -17,6 +26,22 @@ const Subscription = () => {
   const [email, setEmail] = useState(redirectState.email || "");
   const [transactionId, setTransactionId] = useState("");
   const [subscriptionType, setSubscriptionType] = useState("monthly");
+
+  // The business's own plan and cycle: the only option it can pay for.
+  const [lookup, setLookup] = useState(email.trim());
+  useEffect(() => {
+    const t = setTimeout(() => setLookup(email.trim()), 400);
+    return () => clearTimeout(t);
+  }, [email]);
+  const validEmail = /^\S+@\S+\.\S+$/.test(lookup);
+  const { data: offerData } = useQuery(GET_SUBSCRIPTION_OFFER, { variables: { email: lookup }, skip: !validEmail });
+  const offer = offerData?.getSubscriptionOffer;
+  // No option until we know whose plan it is.
+  const known = validEmail && offerData !== undefined;
+  useEffect(() => {
+    if (offer?.subscriptionType) setSubscriptionType(offer.subscriptionType);
+  }, [offer?.subscriptionType]);
+  const options = !known ? [] : offer ? [{ value: offer.subscriptionType, label: offer.label }] : OLD_OPTIONS;
 
   const [emailError, setEmailError] = useState("");
   const [transactionError, setTransactionError] = useState("");
@@ -96,7 +121,7 @@ const Subscription = () => {
 
             <div className="mb-10">
               <FormField label="Subscription Type" name="subscriptionType" type="select" value={subscriptionType}
-                options={[{ value: "monthly", label: "Monthly (₹1499)" }, { value: "yearly", label: "Yearly (₹9999)" }, { value: "lifetime", label: "Lifetime (₹150000)" }]}
+                options={options} searchable disabled={!known || !!offer} placeholder={known ? undefined : "Enter your admin email first"}
                 onChange={(e: any) => e.target.value && setSubscriptionType(e.target.value)} />
             </div>
 

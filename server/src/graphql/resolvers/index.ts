@@ -1,4 +1,5 @@
 import { accountGroupResolvers } from "./accountgroups";
+import { withSalesmanItems } from "../../utils/salesmanitems";
 import { accountLedgerResolvers } from "./accountledgers";
 import { accountResolvers } from "./accounts";
 import { adminResolvers } from "./admin";
@@ -24,6 +25,7 @@ import { expenseClaimResolvers } from "./expenseclaim";
 import { announcementResolvers } from "./announcement";
 import { channelResolvers } from "./channel";
 import { stockAdjustmentResolvers } from "./stockadjustments";
+import { promotionResolvers } from "./promotion";
 import { salesRouteResolvers } from "./salesroutes";
 import { priceListResolvers } from "./pricelists";
 import { salesOrderResolvers } from "./salesorder";
@@ -69,7 +71,7 @@ import { batchResolvers } from "./batches";
 import { withBatches } from "../../utils/batches";
 import { serialResolvers } from "./serials";
 import { jewelleryResolvers, withJewellery } from "./jewellery";
-import { withBranchMasters, withSplitOrders } from "../../utils/branchwise";
+import { withBranchMasters, withSplitOrders, withSplitPayments } from "../../utils/branchwise";
 import { restaurantResolvers } from "./restaurant";
 import { withSerials } from "../../utils/serials";
 import { withRxNotify } from "../../utils/clinic";
@@ -130,18 +132,19 @@ const guarded = guardResolvers([
   withBatches(transferStockResolvers, "TransferStock", ["addTransferStock", "editTransferStock", "deleteTransferStock", "resetTransferStock"]),
   adminResolvers,
   withOfflineWrites(transactionResolvers, { model: Transaction, typename: "Transaction", tenant: "adminid", add: "addTransaction", edit: "editTransaction", del: "deleteTransaction" }),
-  withSupplierNotify(paymentResolvers),
+  withSplitPayments(withSupplierNotify(paymentResolvers)),
   withOfflineWrites(expenseNoteResolvers, { model: ExpenseNote, typename: "ExpenseNote", tenant: "adminid", add: "addExpenseNote", edit: "editExpenseNote", del: "deleteExpenseNote" }),
   withOfflineWrites(expenseClaimResolvers, { model: ExpenseClaim, typename: "ExpenseClaim", tenant: "adminid", add: "addExpenseClaim", edit: "editExpenseClaim", del: "deleteExpenseClaim" }),
   announcementResolvers,
   withOfflineWrites(channelResolvers, { model: Channel, typename: "Channel", tenant: "admin", add: "createChannel", edit: "updateChannel", del: "deleteChannel" }),
+  promotionResolvers,
   withBatches(stockAdjustmentResolvers, "StockAdjustment", ["createStockAdjustment", "updateStockAdjustment", "deleteStockAdjustment", "cancelStockAdjustment", "resetStockAdjustment"]),
   withOfflineWrites(salesRouteResolvers, { model: SalesRoute, typename: "SalesRoute", tenant: "adminid", add: "createSalesRoute", edit: "updateSalesRoute", del: "deleteSalesRoute" }),
   withOfflineWrites(
     withOfflineWrites(priceListResolvers, { model: PriceList, typename: "PriceList", tenant: "adminid", add: "createPriceList", edit: "updatePriceList", del: "deletePriceList" }),
     { model: PriceAssignment, typename: "PriceAssignment", tenant: "adminid", add: "createPriceAssignment", edit: "updatePriceAssignment", del: "deletePriceAssignment" }
   ),
-  withSplitOrders(withOfflineActions(withBatches(withLoyalty(salesOrderResolvers, "SalesOrder"), "SalesOrder", ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered"]), SalesOrder, ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered", "assignOrderDeliveryBoy"])),
+  withSalesmanItems(withSplitOrders(withOfflineActions(withBatches(withLoyalty(salesOrderResolvers, "SalesOrder"), "SalesOrder", ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered"]), SalesOrder, ["confirmSalesOrder", "markSalesOrderDispatched", "markSalesOrderDelivered", "assignOrderDeliveryBoy"]))),
   withSupplierNotify(withOfflineActions(purchaseOrderResolvers, PurchaseOrder, ["confirmPurchaseOrder", "markPurchaseOrderReceived"])),
   withOfflineWrites(
     withOfflineWrites(attendanceResolvers, { model: Holiday, typename: "Holiday", tenant: "adminid", add: "addHoliday", edit: "editHoliday", del: "deleteHoliday" }),

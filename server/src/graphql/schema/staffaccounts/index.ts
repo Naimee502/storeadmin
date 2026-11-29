@@ -64,6 +64,7 @@ export const staffAccountTypeDefs = gql`
     assignedChannels: [Channel]
     departmentid: ID
     accessroleid: ID
+    sellsonly: SellsOnly
     fcmtoken: String
     createdAt: String
     updatedAt: String
@@ -92,6 +93,22 @@ export const staffAccountTypeDefs = gql`
     departmentid: ID
     "Optional access role; its permissions sit between the branch and this staff member."
     accessroleid: ID
+    "Salesman sells only these (business switch on); empty lists = all products."
+    sellsonly: SellsOnlyInput
+  }
+
+  type SellsOnly {
+    categoryids: [ID!]
+    brandids: [ID!]
+    groupids: [ID!]
+    productids: [ID!]
+  }
+
+  input SellsOnlyInput {
+    categoryids: [ID!]
+    brandids: [ID!]
+    groupids: [ID!]
+    productids: [ID!]
   }
 
   input StaffFilterInput {

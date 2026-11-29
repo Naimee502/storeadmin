@@ -61,6 +61,7 @@ const SALESMAN_MENU: DrawerMenuItem[] = [
   { label: 'My Routes',   icon: 'map-marker-path',         tabScreen: 'SalesmanRoutes'     },
   { label: 'Orders',      icon: 'clipboard-plus-outline',  tabScreen: 'SalesmanOrders'     },
   { label: 'Sales Returns', icon: 'keyboard-return',       screen: 'SalesReturns'       },
+  { label: 'Promotions',  icon: 'bullhorn-variant-outline', screen: 'Promotions'         },
   { label: 'Leaderboard', icon: 'trophy-outline',          screen: 'SalesmanLeaderboard' },
   { label: 'separator1', icon: '', section: true },
   { label: 'Attendance',  icon: 'calendar-check-outline',  tabScreen: 'SalesmanAttendance' },
@@ -94,6 +95,7 @@ const DELIVERY_MENU: DrawerMenuItem[] = [
 const STAFF_MENU: DrawerMenuItem[] = [
   { label: 'Dashboard',  icon: 'view-dashboard-outline', tabScreen: 'StaffDashboard'  },
   { label: 'Orders',     icon: 'clipboard-list-outline', tabScreen: 'StaffOrders'     },
+  { label: 'Promotions', icon: 'bullhorn-variant-outline', screen: 'Promotions'       },
   { label: 'separator1', icon: '', section: true },
   { label: 'Attendance', icon: 'calendar-check-outline', tabScreen: 'StaffAttendance' },
   { label: 'Expense Claims', icon: 'receipt', screen: 'ExpenseClaims' },

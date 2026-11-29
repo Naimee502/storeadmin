@@ -247,10 +247,12 @@ export class ImportMasterPlanner {
    * Existing id or planned id for a typed name. Returns null (and records the
    * issue) when the name is ambiguous or matches an inactive record.
    */
-  private findOrPlan(kind: Kind, name: string, issue: (message: string) => void): string | null {
+  private findOrPlan(kind: Kind, name: string, issue: (message: string) => void, parent?: string): string | null {
     const label = DEF[kind].label;
-    const key = masterNameKey(name);
-    const matches = this.byName[kind].get(key) ?? [];
+    // A Sub Category name is matched inside its row's Category (the same name may sit under another).
+    const key = parent ? `${parent}|${masterNameKey(name)}` : masterNameKey(name);
+    const all = this.byName[kind].get(masterNameKey(name)) ?? [];
+    const matches = parent ? all.filter((m) => m.parent === parent) : all;
 
     if (matches.length > 1) {
       issue(MESSAGES.ambiguous(label, name));
@@ -266,7 +268,7 @@ export class ImportMasterPlanner {
 
     let plan = this.planned[kind].get(key);
     if (!plan) {
-      plan = { id: new Types.ObjectId(), kind, name };
+      plan = { id: new Types.ObjectId(), kind, name, ...(parent ? { parent } : {}) };
       this.planned[kind].set(key, plan);
       this.plannedById.set(String(plan.id), plan);
     }
@@ -298,7 +300,8 @@ export class ImportMasterPlanner {
       let id = product?.[field.path] ? String(product[field.path]) : "";
 
       if (!id && name) {
-        const found = this.findOrPlan(field.kind, name, issue);
+        const rowCat = field.kind === "subcategory" && product?.categoryid ? String(product.categoryid) : undefined;
+        const found = this.findOrPlan(field.kind, name, issue, rowCat);
         if (!found) {
           product[field.path] = null;
           continue;

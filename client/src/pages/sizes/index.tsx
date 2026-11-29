@@ -105,7 +105,6 @@ const Sizes = () => {
     { label: "Seq Number", key: "seqNo" },
     { label: "Size Code", key: "sizecode" },
     { label: "Size Name", key: "sizename" },
-    ...(bw.showColumn ? [{ label: "Branch", key: "branchname" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -113,7 +112,6 @@ const Sizes = () => {
     ...size,
     seqNo: table.offset + index + 1,
     status: size.status ? "Active" : "Inactive",
-    branchname: bw.nameOf(size.branchid),
   }));
 
   const handleExport = async () => {
@@ -181,6 +179,7 @@ const Sizes = () => {
         />
 
         <DataTable
+          requireBranchForAdd={bw.pickBranch}
           title="Manage Sizes"
           columns={columns}
           data={tableData}

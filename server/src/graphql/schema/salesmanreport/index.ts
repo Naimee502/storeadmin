@@ -54,6 +54,10 @@ export const salesmanReportTypeDefs = gql`
     targetMonth: String!
     monthTarget: Float!
     monthAchieved: Float!
+    "Sales returns taken off this month's achievement."
+    monthReturns: Float
+    "Promotions counted against the target this month."
+    monthPromotions: Float
     monthAchievedPct: Float!
     monthRemaining: Float!
     daily: [SalesmanDaily!]!
@@ -140,6 +144,10 @@ export const salesmanReportTypeDefs = gql`
     isMe: Boolean!
     monthTarget: Float!
     monthAchieved: Float!
+    "Sales returns taken off this month's achievement."
+    monthReturns: Float
+    "Promotions counted against the target this month."
+    monthPromotions: Float
     monthAchievedPct: Float!
     orders: Int!
     productiveCalls: Int!
@@ -171,7 +179,16 @@ export const salesmanReportTypeDefs = gql`
     accuracy: Float
   }
 
+  "What comes off a salesman's sales: returns of his bills and promotions counted against the target."
+  type SalesmanDeduction {
+    salesmanid: ID!
+    returns: Float!
+    promotions: Float!
+  }
+
   extend type Query {
+    "Returns and target promotions per salesman, dateFrom..dateTo (YYYY-MM-DD), for the header branch."
+    getSalesmanDeductions(dateFrom: String!, dateTo: String!): [SalesmanDeduction!]!
     getSalesmanPerformance(filter: SalesmanReportFilter!): [SalesmanPerformance!]!
     getSalesmanCallLog(filter: SalesmanReportFilter!): [SalesmanCallLogRow!]!
     getSalesmanProductSales(filter: SalesmanReportFilter!): [SalesmanProductSalesRow!]!

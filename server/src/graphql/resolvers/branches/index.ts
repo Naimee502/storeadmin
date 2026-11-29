@@ -1,4 +1,6 @@
 import { Branch } from "../../../models/branches";
+import { ApolloError } from "apollo-server-express";
+import { subscriptionEnded } from "../../../utils/subscription";
 import { generateTokens, sendRefreshToken } from "../../../utils/auth";
 import { enforceLoginOtp } from "../../../utils/loginotp";
 import { verifyPassword, upgradePassword } from "../../../utils/password";
@@ -132,6 +134,7 @@ export const branchResolvers = {
         throw new Error("Invalid credentials");
       }
       await upgradePassword(Branch, branch._id, branch.password, password);
+      if (subscriptionEnded((branch as any).admin)) throw new ApolloError("Your business subscription has ended. Ask the owner to renew it.", "SUBSCRIPTION_EXPIRED");
 
       // Business Settings -> login email OTP (no-op when the switch is off).
       await enforceLoginOtp({

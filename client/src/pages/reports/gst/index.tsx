@@ -15,6 +15,8 @@ import {
 import { PRODUCT_REPORT_PRODUCT_OPTIONS } from "../../../graphql/queries/reports/product";
 import { isCustomerParty, isVendorParty } from "../../../utils/partytype";
 import { partyLabel } from "../../../utils/partylabel";
+import { useBranchWise } from "../../../hooks/usebranchwise";
+import { useBranchesQuery } from "../../../graphql/hooks/branches";
 
 // Tabs that read sales / purchase invoices — the other side is not fetched.
 const SALES_TABS = ["GST Summary", "GST Receivable", "GST by Product", "GSTR-1"];
@@ -101,14 +103,31 @@ const GSTReports: React.FC = () => {
   });
 
   const accounts = accountsData?.getAccounts || [];
+  // All Branches with branch-wise on: a branch with its own GSTIN files its own return.
+  const bw = useBranchWise();
+  const { data: branchData } = useBranchesQuery();
+  const settings = useAppSelector((st: any) => st.adminsettings?.settings);
+  const ownGst: any[] = useMemo(
+    () => (bw.on && !branchid ? (branchData?.getBranches || []).filter((b: any) => b.gstin && b.status !== false && !b.isMain) : []),
+    [bw.on, branchid, branchData]
+  );
+  const ourGstin = ownGst.length ? appliedFilters.ourGstin || "" : "";
+  const byGstin = useMemo(() => {
+    const own = new Set(ownGst.map((b: any) => String(b.id)));
+    return (inv: any) => {
+      if (!ourGstin) return true;
+      const b = String(inv?.branchid?.id || inv?.branchid || "");
+      return ourGstin === "business" ? !own.has(b) : b === ourGstin;
+    };
+  }, [ownGst, ourGstin]);
   // Cancelled bills are reversed out of the books — same default as the hooks.
   const salesInvoices = useMemo(
-    () => [...(salesData?.getSalesInvoices || [])].filter((i: any) => i?.cancelStatus !== "cancelled").reverse(),
-    [salesData]
+    () => [...(salesData?.getSalesInvoices || [])].filter((i: any) => i?.cancelStatus !== "cancelled" && byGstin(i)).reverse(),
+    [salesData, byGstin]
   );
   const purchaseInvoices = useMemo(
-    () => [...(purchaseData?.getPurchaseInvoices || [])].filter((i: any) => i?.cancelStatus !== "cancelled").reverse(),
-    [purchaseData]
+    () => [...(purchaseData?.getPurchaseInvoices || [])].filter((i: any) => i?.cancelStatus !== "cancelled" && byGstin(i)).reverse(),
+    [purchaseData, byGstin]
   );
   const products: any[] = useMemo(() => productData?.getProductServices || [], [productData]);
 
@@ -445,6 +464,17 @@ const GSTReports: React.FC = () => {
       break;
   }
 
+  if (ownGst.length) filterFields.push({
+    name: "ourGstin",
+    label: "Our GSTIN",
+    type: "select",
+    searchable: true,
+    options: [
+      { value: "", label: "All GSTINs" },
+      { value: "business", label: `Business${settings?.gstin ? ` - ${settings.gstin}` : ""}` },
+      ...ownGst.map((b: any) => ({ value: String(b.id), label: `${b.branchname} - ${b.gstin}` })),
+    ],
+  });
   filterFields.push(
     { name: "fromDate", label: "From Date", type: "date" },
     { name: "toDate", label: "To Date", type: "date" }

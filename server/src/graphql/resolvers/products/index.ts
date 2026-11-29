@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { salesmanItemClause } from "../../../utils/salesmanitems";
 import { ProductService, cleanJewel } from "../../../models/products";
 import { getStockDetails, manageStock, roundQty } from "../../../utils/stockmanager";
 import { Branch } from "../../../models/branches";
@@ -210,6 +211,9 @@ export async function buildProductListQuery(filter: any, context: any) {
       ...(wise ? [{ branchid: null }] : []),
     ];
   }
+  // Salesman with assigned items (business switch on) sees only those.
+  const sells = await salesmanItemClause(context);
+  if (sells) query.$and = [...(query.$and || []), sells];
   // Entries hidden with Clear never show in the deleted list again.
   if (query.status === false) Object.assign(query, notCleared);
   if (isPublic) await hideOutOfStock(query, tenant);
@@ -530,7 +534,8 @@ export const productServiceResolvers = {
 
     getStoreCategoryCounts: async (_: any, { adminid }: any, context: any) => {
       const { query } = await buildProductListQuery({ adminid }, context);
-      const rows: any[] = await ProductService.find(query).select("categoryid").lean();
+      // Not-for-sale items (raw material, packing) are kept off the shop, as in the POS.
+      const rows: any[] = await ProductService.find({ ...query, cansell: { $ne: false } }).select("categoryid").lean();
       const counts = new Map<string, number>();
       rows.forEach((r) => { const k = r.categoryid ? String(r.categoryid) : ""; counts.set(k, (counts.get(k) || 0) + 1); });
       return [...counts].map(([categoryid, count]) => ({ categoryid: categoryid || null, count }));

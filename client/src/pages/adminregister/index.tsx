@@ -6,7 +6,8 @@ import Button from "../../components/button";
 import registerImage from "../../assets/images/login.jpg";
 import { useCreateAdminMutation } from "../../graphql/hooks/admin";
 import { ADMIN_REGISTER_MODULES, isOptIn } from "../../config/modules";
-import { BUSINESS_TYPE_OPTIONS, kindOptions, profileForType, profileModules, starterMasters, withKind } from "../../config/profiles";
+import { BUSINESS_TYPE_OPTIONS, kindOptions, profileForType, profileModules, withKind } from "../../config/profiles";
+import { BILLING_OPTIONS, PLAN_OPTIONS } from "../../config/plans";
 
 const AdminRegister = () => {
   const navigate = useNavigate();
@@ -23,12 +24,11 @@ const AdminRegister = () => {
   const [subscription, setSubscription] = useState("monthly");
   const [businesstype, setBusinesstype] = useState("retail");
   const [businesskind, setBusinesskind] = useState("");
-  const [addStarter, setAddStarter] = useState(true);
+  const [plan, setPlan] = useState("");
 
   // Type + kind decide the starting modules, form fields and starter masters (Other starts with the core ones).
   const allModules = ADMIN_REGISTER_MODULES.map((m) => m.id).filter((id) => !isOptIn(id));
   const preset = withKind(profileForType(businesstype), businesskind);
-  const starter = starterMasters(preset);
 
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -78,6 +78,11 @@ const AdminRegister = () => {
       setPasswordError("");
     }
 
+    if (!plan) {
+      setSubmitError("Pick the plan.");
+      isValid = false;
+    }
+
     if (!isValid) return;
 
     try {
@@ -92,12 +97,12 @@ const AdminRegister = () => {
             address,
             ...(gstin ? { gstin } : {}),
             noOfBranches: Number(noOfBranches),
-            subscriptionType: subscription,
+            ...(plan ? { plan } : {}),
+            subscriptionType: plan === "lifetime" ? "lifetime" : subscription,
             businesstype,
             ...(businesskind ? { businesskind } : {}),
             allowedmodules: preset ? profileModules(preset) : allModules,
             ...(preset?.fields ? { formfields: preset.fields } : {}),
-            ...(addStarter && starter.units.length ? { starter } : {}),
           },
         },
       });
@@ -245,17 +250,19 @@ const AdminRegister = () => {
                 options={kindOptions(businesstype)} placeholder="Pick what the business sells or does"
                 onChange={(e: any) => setBusinesskind(e.target.value || "")} />
             )}
-            {preset && (
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-[12px] text-slate-600 space-y-1">
-                <div>{preset.note}</div>
-                {starter.units.length > 0 && (
-                  <label className="flex items-start gap-2 cursor-pointer">
-                    <input type="checkbox" className="mt-0.5 h-3.5 w-3.5" checked={addStarter} onChange={(e) => setAddStarter(e.target.checked)} />
-                    <span>Add starter units: {starter.units.map((u) => u.name).join(", ")}</span>
-                  </label>
-                )}
+            <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex-1">
+                <FormField label="Plan" name="plan" type="select" value={plan} searchable required
+                  options={PLAN_OPTIONS} placeholder="Pick the plan"
+                  onChange={(e: any) => setPlan(e.target.value || "")} />
               </div>
-            )}
+              {plan !== "lifetime" && (
+                <div className="sm:w-40">
+                  <FormField label="Billing" name="billing" type="select" value={subscription} searchable
+                    options={BILLING_OPTIONS} onChange={(e: any) => setSubscription(e.target.value || "monthly")} />
+                </div>
+              )}
+            </div>
 
             <Button type="submit" variant="primary" className="w-full h-9 font-semibold !mt-5">
               Register Admin

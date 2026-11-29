@@ -1,7 +1,9 @@
+import { requireBackofficeTenant } from "../../../utils/tenant";
+import { StaffAccount } from "../../../models/staffaccounts";
 import { Visit } from "../../../models/visit";
 import { AdminSettings } from "../../../models/adminsettings";
 import {
-  buildPerformance, buildFieldData, buildProductSales, buildOrderLines, checkGeoFence, istYMD, daysBetween,
+  buildPerformance, buildFieldData, targetDeductions, buildProductSales, buildOrderLines, checkGeoFence, istYMD, daysBetween,
 } from "../../../utils/fieldreport";
 
 const populatePaths = ["salesmanid", "partyacc", "routeid"];
@@ -11,6 +13,13 @@ const shiftYMD = (ymd: string, days: number) =>
 
 export const salesmanReportResolvers = {
   Query: {
+    getSalesmanDeductions: async (_: any, { dateFrom, dateTo }: any, context: any) => {
+      const scope: any = await requireBackofficeTenant(context);
+      const staff: any[] = await StaffAccount.find({ admin: scope.adminid }).select("_id").lean();
+      const { returns, promos } = await targetDeductions(scope.adminid, staff.map((s) => s._id), String(dateFrom).slice(0, 10), String(dateTo).slice(0, 10), scope.branchid);
+      const ids = new Set([...returns.keys(), ...promos.keys()]);
+      return [...ids].map((id) => ({ salesmanid: id, returns: Math.round((returns.get(id) || 0) * 100) / 100, promotions: Math.round((promos.get(id) || 0) * 100) / 100 }));
+    },
     getSalesmanPerformance: async (_: any, { filter }: any) => buildPerformance(filter),
 
     getSalesmanCallLog: async (_: any, { filter }: any) => {

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setSignOut } from '../utils/safelogout';
 
 const AUTH_KEY    = '@is_authenticated';
 const SPLASH_KEY  = '@is_splash_done';
@@ -82,6 +83,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.error('Failed to remove auth state', e);
     }
   };
+
+  // Lets the network layer sign out when the business subscription has ended.
+  useEffect(() => { setSignOut(signOut); });
 
   const finishSplash = async () => {
     try {

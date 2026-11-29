@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApolloClient } from '@apollo/client';
 import Sidebar from '../../components/sidebar';
 import Header from '../../components/header';
@@ -13,6 +13,8 @@ import { setPermissions } from '../../redux/slices/permissions';
 import { setAdminSettings } from '../../redux/slices/adminsettings';
 import OfflineStatusBar from '../../offline/OfflineStatusBar';
 import { offlineOnLogout } from '../../offline/boot';
+
+const BRANCH_LISTS = /^get(Deleted)?(Categories|SubCategories|Brands|Models|Sizes|ProductGroups|Units|ProductServices|Services)/;
 
 const HomeLayout: React.FC<{ children: React.ReactNode; hideNav?: boolean }> = ({ children, hideNav }) => {
   const dispatch = useAppDispatch();
@@ -59,6 +61,20 @@ const HomeLayout: React.FC<{ children: React.ReactNode; hideNav?: boolean }> = (
 
   const { data } = useBranchesQuery();
   const branchesList = data?.getBranches || [];
+
+  // Branch-wise: masters and item lists are asked by business only (branch goes in the header), so drop them on a branch change.
+  const branchWise = useAppSelector((state: any) => state.adminsettings?.settings?.branchWiseMasters === true);
+  const lastBranch = useRef(selectedBranchId);
+  useEffect(() => {
+    if (lastBranch.current === selectedBranchId) return;
+    lastBranch.current = selectedBranchId;
+    if (!branchWise) return;
+    const root: any = (apollo.cache.extract() as any)?.ROOT_QUERY || {};
+    const fields = new Set(Object.keys(root).map((k) => k.split("(")[0]).filter((f) => BRANCH_LISTS.test(f)));
+    fields.forEach((fieldName) => apollo.cache.evict({ id: "ROOT_QUERY", fieldName }));
+    apollo.cache.gc();
+    void apollo.refetchQueries({ include: "active" }).catch(() => {});
+  }, [selectedBranchId, branchWise, apollo]);
 
   /** Follow branch changes made in another tab. */
   useEffect(() => {

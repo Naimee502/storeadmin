@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { partyLabel } from "../../utils/partylabel";
 import { useApolloClient } from "@apollo/client";
 import { useNavigate } from "react-router";
 import * as XLSX from "xlsx";
@@ -18,7 +19,7 @@ import { formatINR, toTitleCase } from "../../utils/helper";
 import { useServerTable, useServerPaging } from "../../hooks/useservertable";
 
 // Columns the server can filter (Outstanding comes from another query, Seq Number is per page).
-const SERVER_FILTER_KEYS = ["accountcode", "name", "mobile", "ledgername", "type", "channelname", "parentname", "city", "status"];
+const SERVER_FILTER_KEYS = ["accountcode", "partyDisplay", "ledgername", "type", "channelname", "parentname", "status"];
 
 const Accounts = () => {
   const actions = useAppSelector(state => selectModuleActions(state, "accounts"));
@@ -53,14 +54,12 @@ const Accounts = () => {
   const columns = [
     { label: "Seq Number", key: "seqNo" },
     { label: "Account Code", key: "accountcode" },
-    { label: "Name", key: "name" },
-    { label: "Mobile", key: "mobile" },
+    { label: "Party", key: "partyDisplay" },
     { label: "Account Ledger", key: "ledgername" },
     { label: "Type", key: "type" },
     // Channel (End User / Retailer / Wholesaler) only when the module is on.
     ...(channelsEnabled ? [{ label: "Channel", key: "channelname" }] : []),
     ...(showParentColumn ? [{ label: "Parent Party", key: "parentname" }] : []),
-    { label: "City", key: "city" },
     { label: "Outstanding", key: "outstandingLabel" },
     { label: "Status", key: "status" },
   ];
@@ -75,6 +74,7 @@ const Accounts = () => {
       ...acc,
       seqNo: table.offset + index + 1,
       ledgername: ledgerName,
+      partyDisplay: partyLabel(acc),
       type: acc.type ? acc.type.charAt(0).toUpperCase() + acc.type.slice(1) : "-", // ✅ Format nicely
       channelname:
         typeof acc.channel === "object" && acc.channel

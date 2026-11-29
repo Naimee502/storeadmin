@@ -35,6 +35,9 @@ const SETTINGS_FIELDS = `
   requirePartyApproval
   enablePaymentDiscountCommission
   branchWiseMasters
+  promotionDeductStock
+  salesmanProductLimit
+  promotionReducesTarget
   showLastPaymentOnStatement
   deleteInvoiceFromInsideOnly
   paymentAutoSettlement

@@ -106,7 +106,8 @@ function mapProduct(p: any): SampleProduct {
   };
 }
 
-const toProducts = (list: any[]) => list.filter((p: any) => p && p.status !== false).map(mapProduct);
+// Same rule as the POS: an item marked "not for sale" (raw material, packing) stays off the shop.
+const toProducts = (list: any[]) => list.filter((p: any) => p && p.status !== false && p.cansell !== false).map(mapProduct);
 
 // A logged-in party sees the rate from the price list assigned to them
 // (customer → channel+region → channel → region), on every card and the
@@ -184,7 +185,8 @@ function usePartyPrices(baseProducts: SampleProduct[]): SampleProduct[] {
 
 const PALETTED = (list: any[], countOf: (id: string) => number): DisplayCategory[] =>
   list
-    .filter((c: any) => c.status !== false)
+    // A category with nothing for sale (only raw material / packing) is not shown.
+    .filter((c: any) => c.status !== false && countOf(c.id) > 0)
     .map((c: any, i: number) => {
       const palette = PALETTE[i % PALETTE.length];
       return { id: c.id, name: c.categoryname, image: c.image || undefined, icon: Package, items: countOf(c.id), from: palette.from, to: palette.to };

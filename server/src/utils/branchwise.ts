@@ -49,6 +49,13 @@ export const withBranchGst = (doc: any, b: any) => {
   return { ...settings, gstin: b.gstin, companyState: b.state || settings?.companyState, legalName: b.legalName || settings?.legalName, tradeName: b.legalName || settings?.tradeName, gstAddress: b.address || settings?.gstAddress, gstCity: b.city || settings?.gstCity, gstPincode: b.pincode || settings?.gstPincode };
 };
 
+/** Branches a staff login works in with the switch on (home + extra); empty when off or not pinned. */
+export const staffBranches = async (context: any): Promise<any[]> => {
+  const { on, scope } = await branchWiseScope(context);
+  if (!on || !scope?.branchPinned) return [];
+  return scope.branchids?.length ? scope.branchids : scope.branchid ? [scope.branchid] : [];
+};
+
 export const branchScopeOf = async (context: any) => {
   const { on, scope } = await branchWiseScope(context);
   return branchFilter(on, scope?.branchid);
@@ -146,9 +153,75 @@ export const withSplitOrders = (map: any) => {
       }
       if (input.invoicediscounttype !== "percentage" && Number(input.invoicediscount) > 0) part.invoicediscount = r2(Number(input.invoicediscount) * share);
       if (input.clientRequestId) part.clientRequestId = `${input.clientRequestId}:${branchid}`;
-      out.push(await add(parent, { input: part }, context, info));
+      context.splitCharges = i === 0 ? { base: Number(input.subtotal ?? input.totalamount ?? 0) } : { skip: true };
+      try {
+        out.push(await add(parent, { input: part }, context, info));
+      } finally {
+        delete context.splitCharges;
+      }
     }
     return out;
   };
   return { ...map, Mutation: { ...map.Mutation, addSalesOrdersByBranch } };
+};
+
+/**
+ * Switch on: one receipt is saved as one payment per branch of the bills it pays, so each branch's cash is right.
+ * Opening balance and on-account money stay in the collector's branch. Off: one payment, as addPayment.
+ */
+export const withSplitPayments = (map: any) => {
+  if (!map?.Mutation?.addPayment) return map;
+  const add = map.Mutation.addPayment;
+  const addPaymentsByBranch = async (parent: any, { input }: any, context: any, info: any) => {
+    const { on, scope } = await branchWiseScope(context);
+    const lines: any[] = input?.invoices || [];
+    if (!on || !scope || !lines.length) return [await add(parent, { input }, context, info)];
+    const mongoose = (await import("mongoose")).default;
+    const byModel = new Map<string, any[]>();
+    for (const l of lines) byModel.set(l.invoicemodel, [...(byModel.get(l.invoicemodel) || []), oid(l.invoiceid)].filter(Boolean));
+    const branchOf = new Map<string, string>();
+    for (const [model, ids] of byModel) {
+      const M: any = mongoose.models[model];
+      if (!M) continue;
+      const docs: any[] = await M.find({ _id: { $in: ids }, adminid: scope.adminid }).select("branchid").lean();
+      docs.forEach((d) => branchOf.set(String(d._id), d.branchid ? String(d.branchid) : ""));
+    }
+    const home = String(input.branchid || scope.branchid || "");
+    const groups = new Map<string, any[]>();
+    for (const l of lines) {
+      const b = branchOf.get(String(l.invoiceid)) || home;
+      groups.set(b, [...(groups.get(b) || []), l]);
+    }
+    const cash = (ls: any[]) => r2(ls.reduce((t, l) => t + (Number(l.settledamount) || 0) - (Number(l.discount) || 0) + (Number(l.commission) || 0), 0));
+    const sum = (ls: any[], k: string) => r2(ls.reduce((t, l) => t + (Number(l[k]) || 0), 0));
+    const others = Array.from(groups.entries()).filter(([b]) => b !== home);
+    const keepHome = groups.has(home) || Number(input.openingsettled) > 0 || Number(input.amount) - others.reduce((t, [, ls]) => t + cash(ls), 0) > 0.005;
+    if (!others.length || (others.length === 1 && !keepHome)) {
+      const only = others.length ? others[0][0] : home;
+      return [await add(parent, { input: { ...input, branchid: only } }, context, info)];
+    }
+    const out: any[] = [];
+    let first = true;
+    const save = async (branchid: string, part: any) => {
+      if (input.clientRequestId) part.clientRequestId = `${input.clientRequestId}:${branchid}`;
+      if (!first) delete part.paymentcode;
+      first = false;
+      out.push(await add(parent, { input: { ...part, branchid } }, context, info));
+    };
+    let spent = 0;
+    let disc = 0;
+    let comm = 0;
+    for (const [branchid, ls] of others) {
+      const amount = cash(ls);
+      spent += amount;
+      disc += sum(ls, "discount");
+      comm += sum(ls, "commission");
+      await save(branchid, { ...input, invoices: ls, amount, discount: sum(ls, "discount"), commission: sum(ls, "commission"), openingsettled: 0, unallocatedamount: 0 });
+    }
+    if (keepHome) {
+      await save(home, { ...input, invoices: groups.get(home) || [], amount: r2(Number(input.amount) - spent), discount: r2(Number(input.discount || 0) - disc), commission: r2(Number(input.commission || 0) - comm) });
+    }
+    return out;
+  };
+  return { ...map, Mutation: { ...map.Mutation, addPaymentsByBranch } };
 };

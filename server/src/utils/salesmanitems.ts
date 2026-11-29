@@ -1,0 +1,62 @@
+import { Types } from "mongoose";
+import { AdminSettings } from "../models/adminsettings";
+import { StaffAccount } from "../models/staffaccounts";
+import { ProductService } from "../models/products";
+import { TenantError } from "./tenant";
+
+const ids = (list: any) => (Array.isArray(list) ? list.filter((x: any) => Types.ObjectId.isValid(String(x))).map((x: any) => new Types.ObjectId(String(x))) : []);
+
+/**
+ * Items a signed-in salesman may sell, as a product query clause, when the business switch
+ * "Salesman sells only assigned products" is on and his staff account lists any; otherwise null.
+ */
+export const salesmanItemClause = async (context: any): Promise<any | null> => {
+  const user = context?.user;
+  if (user?.type !== "staff" || !user.id) return null;
+  if (context.__sellsOnly !== undefined) return context.__sellsOnly;
+  let clause: any = null;
+  const st: any = await StaffAccount.findById(user.id).select("role admin sellsonly").lean();
+  const s = st?.sellsonly;
+  if (st?.role === "salesman" && s) {
+    const parts = [
+      ...(ids(s.categoryids).length ? [{ categoryid: { $in: ids(s.categoryids) } }] : []),
+      ...(ids(s.brandids).length ? [{ brandid: { $in: ids(s.brandids) } }] : []),
+      ...(ids(s.groupids).length ? [{ groupid: { $in: ids(s.groupids) } }] : []),
+      ...(ids(s.productids).length ? [{ _id: { $in: ids(s.productids) } }] : []),
+    ];
+    if (parts.length) {
+      const set: any = await AdminSettings.findOne({ adminid: st.admin }).select("salesmanProductLimit").lean();
+      if (set?.salesmanProductLimit === true) clause = { $or: parts };
+    }
+  }
+  context.__sellsOnly = clause;
+  return clause;
+};
+
+/** Refuses an order line the salesman is not allowed to sell. */
+export const assertSalesmanItems = async (context: any, lines: any[]) => {
+  const clause = await salesmanItemClause(context);
+  if (!clause) return;
+  const wanted = Array.from(new Set((lines || []).map((l: any) => String(l?.productserviceid || "")).filter((x) => Types.ObjectId.isValid(x))));
+  if (!wanted.length) return;
+  const ok = new Set((await ProductService.find({ _id: { $in: wanted }, ...clause }).distinct("_id")).map(String));
+  const bad = wanted.filter((x) => !ok.has(x));
+  if (!bad.length) return;
+  const names: any[] = await ProductService.find({ _id: { $in: bad } }).select("name").lean();
+  throw new TenantError(`Not assigned to you: ${names.map((n) => n.name).join(", ")}.`, "FORBIDDEN");
+};
+
+/** Sales order add / edit / split check the salesman's items first. */
+export const withSalesmanItems = (map: any) => {
+  if (!map?.Mutation) return map;
+  const wrapped: any = {};
+  for (const name of ["addSalesOrder", "addSalesOrdersByBranch", "editSalesOrder"]) {
+    const fn = map.Mutation[name];
+    if (!fn) continue;
+    wrapped[name] = async (parent: any, args: any, context: any, info: any) => {
+      await assertSalesmanItems(context, args?.input?.productservice || []);
+      return fn(parent, args, context, info);
+    };
+  }
+  return { ...map, Mutation: { ...map.Mutation, ...wrapped } };
+};

@@ -134,6 +134,8 @@ const MODULE_LIST: ModuleDef[] = [
   // Inventory operations
   { id: "transferstock",     label: "Transfer Stock",     section: "inventory", actions: CRUD_ACTIONS, inAdminRegister: true },
   { id: "stockadjustments",  label: "Stock Adjustments",  section: "inventory", actions: CRUD_ACTIONS, inAdminRegister: true },
+  // Products a staff member gives a store to try; switches under Business Settings decide stock and target.
+  { id: "promotions",        label: "Promotions",         section: "inventory", actions: CRUD_ACTIONS, inAdminRegister: true },
   // Stock by batch with expiry (pharmacy, food). "edit" = put old stock into a batch, correct dates.
   { id: "batches",           label: "Batch & Expiry",     section: "inventory", actions: ["view", "edit", "export"], inAdminRegister: true },
   // Each unit by its IMEI / serial number (mobiles, electronics) with warranty from the sale.

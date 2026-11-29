@@ -34,3 +34,12 @@ export function safeLogout(dispatch: (a: any) => any, signOut: () => any | Promi
     }, 350);
   });
 }
+
+// Set by the auth provider, so the network layer can sign the device out.
+let signOutRef: (() => any) | null = null;
+export const setSignOut = (fn: () => any) => { signOutRef = fn; };
+
+/** The server says the business subscription has ended: sign this device out. */
+export function forceSignOut(dispatch: (a: any) => any) {
+  if (signOutRef) safeLogout(dispatch, signOutRef);
+}

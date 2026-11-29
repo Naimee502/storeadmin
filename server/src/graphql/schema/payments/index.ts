@@ -201,6 +201,8 @@ export const paymentTypeDefs = gql`
   # Mutations
   type Mutation {
     addPayment(input: PaymentInput!): Payment!
+    "One receipt saved as one payment per branch of the bills it pays (branch-wise on); otherwise one payment, as addPayment."
+    addPaymentsByBranch(input: PaymentInput!): [Payment!]!
     "expectedUpdatedAt: optional; when it differs from the stored updatedAt the edit fails with CONFLICT."
     editPayment(id: ID!, input: PaymentInput!, expectedUpdatedAt: String): Payment!
     deletePayment(id: ID!, expectedUpdatedAt: String): Boolean!

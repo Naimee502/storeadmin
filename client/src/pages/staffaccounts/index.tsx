@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { gql, useQuery } from "@apollo/client";
+import { useCategoriesQuery } from "../../graphql/hooks/categories";
+import { useBrandsQuery } from "../../graphql/hooks/brands";
+import { useProductGroupsQuery } from "../../graphql/hooks/productgroups";
+import { partyLabel } from "../../utils/partylabel";
 import { useOptInOn } from "../../hooks/useoptin";
 import { useNavigate } from "react-router";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -37,7 +42,14 @@ import { fieldOn } from "../../hooks/useformmode";
 import { useBranchWise } from "../../hooks/usebranchwise";
 
 // Columns the server can filter (Seq Number is per page).
-const SERVER_FILTER_KEYS = ["name", "mobile", "email", "salary", "commission", "target", "accountgroupname", "role", "status"];
+// Picker for "Sells Only Products".
+const SELL_ITEMS = gql`
+  query StaffSellItems {
+    getProductServices(filter: { status: true }) { id name }
+  }
+`;
+
+const SERVER_FILTER_KEYS = ["partyDisplay", "email", "salary", "commission", "target", "accountgroupname", "role", "status"];
 
 const EMPTY_DOCTOR = { isdoctor: false, specialization: "", qualification: "", regno: "", experience: "" as any, fee: "" as any, about: "", online: true };
 
@@ -60,6 +72,10 @@ type FormValues = {
   assignedChannels: string[];
   departmentid: string;
   accessroleid: string;
+  sellcategoryids: string[];
+  sellbrandids: string[];
+  sellgroupids: string[];
+  sellproductids: string[];
 };
 
 // Staff types follow Business Modules: Salesman needs Sales Order or Sales Routes,
@@ -139,6 +155,19 @@ const StaffAccounts = () => {
   const businessModules: string[] | null | undefined = useAppSelector((s: any) => s.auth.admin?.allowedmodules);
   const deliveryMode = useAppSelector((s: any) => s.adminsettings.settings?.deliveryMode);
   const { data: roleData } = useAccessRolesQuery(false);
+  // Departments / Access Roles are on until the business's module list leaves them out (same as the menu).
+  const bizList: string[] | null | undefined = useAppSelector((s: any) => s.auth.admin?.allowedmodules ?? s.auth.branch?.admin?.allowedmodules ?? s.auth.staff?.admin?.allowedmodules);
+  const defaultOn = (id: string) => !(Array.isArray(bizList) && bizList.length) || bizList.includes(id);
+  const deptOn = defaultOn("departments");
+  // Business Settings → "Salesman sells only assigned products".
+  const limitOn = useAppSelector((s: any) => s.adminsettings?.settings?.salesmanProductLimit === true);
+  const { data: catData } = useCategoriesQuery();
+  const { data: brandData } = useBrandsQuery();
+  const { data: groupData } = useProductGroupsQuery();
+  const { data: itemData } = useQuery(SELL_ITEMS, { skip: !limitOn });
+  const roleOn = defaultOn("accessroles");
+  const deptName = useMemo(() => new Map((deptData?.getDepartments || []).map((d: any) => [d.id, d.name])), [deptData]);
+  const roleName = useMemo(() => new Map((roleData?.getAccessRoles || []).map((r: any) => [r.id, r.name])), [roleData]);
 
   const bw = useBranchWise();
   const [formValues, setFormValues] = useState<FormValues>({
@@ -160,7 +189,12 @@ const StaffAccounts = () => {
     assignedChannels: [],
     departmentid: "",
     accessroleid: "",
+    sellcategoryids: [],
+    sellbrandids: [],
+    sellgroupids: [],
+    sellproductids: [],
   });
+  const fieldRole = formValues.role === "salesman" || formValues.role === "deliveryboy";
 
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
   // Clinic: doctor profile for this staff member.
@@ -233,6 +267,10 @@ const StaffAccounts = () => {
       assignedChannels: row.assignedChannels?.map((c: any) => c.id) || [],
       departmentid: row.departmentid || "",
       accessroleid: row.accessroleid || "",
+      sellcategoryids: row.sellsonly?.categoryids || [],
+      sellbrandids: row.sellsonly?.brandids || [],
+      sellgroupids: row.sellsonly?.groupids || [],
+      sellproductids: row.sellsonly?.productids || [],
     });
     setDoctor(row.doctor ? { ...EMPTY_DOCTOR, ...row.doctor, isdoctor: true, experience: row.doctor.experience ?? "", fee: row.doctor.fee ?? "", online: row.doctor.online !== false } : EMPTY_DOCTOR);
     setWasDoctor(!!row.doctor);
@@ -276,7 +314,7 @@ const StaffAccounts = () => {
     // main payload
     const payload: any = {
       branchid: formValues.branchid || branchId || null,
-      ...(bw.pickBranch ? { branchids: formValues.branchids.filter((x) => x !== formValues.branchid) } : {}),
+      ...(bw.pickBranch ? { branchids: fieldRole ? formValues.branchids.filter((x) => x !== formValues.branchid) : [] } : {}),
       accountgroupid: formValues.accountgroupid,
       name: formValues.name,
       mobile: formValues.mobile,
@@ -290,8 +328,14 @@ const StaffAccounts = () => {
       admin: adminId,
       role: formValues.role, // <-- include role in payload
       assignedChannels: formValues.role === 'salesman' ? formValues.assignedChannels : [],
-      departmentid: formValues.departmentid || null,
-      accessroleid: formValues.accessroleid || null,
+      ...(deptOn ? { departmentid: formValues.departmentid || null } : {}),
+      ...(roleOn ? { accessroleid: formValues.accessroleid || null } : {}),
+      // Only with the switch on; a staff member who is not a salesman sells everything.
+      ...(limitOn ? {
+        sellsonly: formValues.role === "salesman"
+          ? { categoryids: formValues.sellcategoryids, brandids: formValues.sellbrandids, groupids: formValues.sellgroupids, productids: formValues.sellproductids }
+          : null,
+      } : {}),
     };
     if (clinicOn && doctor.isdoctor) {
       const num = (v: any) => (v === "" || v === null || v === undefined ? null : Number(v));
@@ -356,6 +400,10 @@ const StaffAccounts = () => {
       assignedChannels: [],
       departmentid: "",
       accessroleid: "",
+      sellcategoryids: [],
+      sellbrandids: [],
+      sellgroupids: [],
+      sellproductids: [],
     });
     setDoctor(EMPTY_DOCTOR);
     setWasDoctor(false);
@@ -368,14 +416,15 @@ const StaffAccounts = () => {
   // TABLE COLUMNS
   const columns = [
     { label: "Seq Number", key: "seqNo" },
-    { label: "Name", key: "name" },
-    { label: "Mobile", key: "mobile" },
+    { label: "Staff", key: "partyDisplay" },
     { label: "Email", key: "email" },
     { label: "Salary", key: "salary" },
     { label: "Commission", key: "commission" },
     { label: "Target", key: "target" },
     { label: "Account Group", key: "accountgroupname" },
     { label: "Role", key: "role" },
+    ...(deptOn ? [{ label: "Department", key: "departmentname" }] : []),
+    ...(roleOn ? [{ label: "Access Role", key: "accessrolename" }] : []),
     { label: "Status", key: "status" },
   ];
 
@@ -391,6 +440,9 @@ const StaffAccounts = () => {
       commission: s.commission?.toFixed(2),
       target: s.target?.toFixed(2),
       accountgroupname: s.accountgroupid?.accountgroupname || "-",
+      partyDisplay: partyLabel(s),
+      departmentname: deptName.get(s.departmentid) || "-",
+      accessrolename: roleName.get(s.accessroleid) || "-",
       role,
       status: s.status ? "Active" : "Inactive",
     };
@@ -584,7 +636,7 @@ const StaffAccounts = () => {
             )}
 
             {/* Department and access role (Settings -> Departments / Access Roles) */}
-            <FormField
+            {deptOn && <FormField
               label="Department"
               name="departmentid"
               type="select"
@@ -593,8 +645,8 @@ const StaffAccounts = () => {
               options={(deptData?.getDepartments || []).map((d: any) => ({ label: d.name, value: d.id }))}
               searchable
               placeholder="No department"
-            />
-            <FormField
+            />}
+            {roleOn && <FormField
               label="Access Role"
               name="accessroleid"
               type="select"
@@ -603,9 +655,10 @@ const StaffAccounts = () => {
               options={(roleData?.getAccessRoles || []).map((r: any) => ({ label: r.name, value: r.id }))}
               searchable
               placeholder="No role"
-            />
+            />}
 
-            {bw.pickBranch && isFieldEnabled("branchids") && (
+            {/* Only field staff work across branches; counter staff stay in their home branch. */}
+            {bw.pickBranch && isFieldEnabled("branchids") && fieldRole && (
               <FormField
                 label="Also Works For Branches"
                 name="branchids"
@@ -616,6 +669,24 @@ const StaffAccounts = () => {
                 searchable
                 placeholder="Home branch only"
               />
+            )}
+
+            {/* Items this salesman may sell (switch on); all empty = every item. */}
+            {limitOn && formValues.role === "salesman" && (
+              <>
+                <FormField label="Sells Only Categories" name="sellcategoryids" type="multiselect" searchable placeholder="All categories"
+                  value={formValues.sellcategoryids} onChange={(e) => handleFormChange("sellcategoryids", e.target.value)}
+                  options={(catData?.getCategories || []).map((c: any) => ({ label: c.categoryname, value: c.id }))} />
+                <FormField label="Sells Only Brands" name="sellbrandids" type="multiselect" searchable placeholder="All brands"
+                  value={formValues.sellbrandids} onChange={(e) => handleFormChange("sellbrandids", e.target.value)}
+                  options={(brandData?.getBrands || []).map((b: any) => ({ label: b.brandname, value: b.id }))} />
+                <FormField label="Sells Only Product Groups" name="sellgroupids" type="multiselect" searchable placeholder="All groups"
+                  value={formValues.sellgroupids} onChange={(e) => handleFormChange("sellgroupids", e.target.value)}
+                  options={(groupData?.getProductGroups || []).map((g: any) => ({ label: g.productgroupname, value: g.id }))} />
+                <FormField label="Sells Only Products" name="sellproductids" type="multiselect" searchable placeholder="All products"
+                  value={formValues.sellproductids} onChange={(e) => handleFormChange("sellproductids", e.target.value)}
+                  options={(itemData?.getProductServices || []).map((x: any) => ({ label: x.name, value: x.id }))} />
+              </>
             )}
 
             {/* Assigned Channels (Only for Salesman) */}
