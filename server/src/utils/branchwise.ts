@@ -58,6 +58,8 @@ export const staffBranches = async (context: any): Promise<any[]> => {
 
 export const branchScopeOf = async (context: any) => {
   const { on, scope } = await branchWiseScope(context);
+  // Staff with extra branches (salesman, delivery) see the masters of every branch they work in.
+  if (on && scope?.branchPinned && scope.branchids?.length) return { branchid: { $in: [...scope.branchids.map(oid), null] } };
   return branchFilter(on, scope?.branchid);
 };
 
@@ -200,6 +202,9 @@ export const withSplitPayments = (map: any) => {
       const only = others.length ? others[0][0] : home;
       return [await add(parent, { input: { ...input, branchid: only } }, context, info)];
     }
+    // Check every bill first, so one branch never saves while another fails.
+    const { assertAllocationsFit } = await import("./allocation");
+    await assertAllocationsFit({ invoices: lines, adminid: scope.adminid });
     const out: any[] = [];
     let first = true;
     const save = async (branchid: string, part: any) => {
