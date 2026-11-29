@@ -20,12 +20,15 @@ type OtherChargesSectionProps = {
   otherCharges: OtherCharge[];
   setOtherCharges: React.Dispatch<React.SetStateAction<OtherCharge[]>>;
   type: "sales" | "purchase";
+  /** Form whose permissions apply; returns pass their own. */
+  moduleId?: string;
 };
 
 const OtherChargesSection: React.FC<OtherChargesSectionProps> = ({
   otherCharges,
   setOtherCharges,
   type,
+  moduleId: moduleProp,
 }) => {
   const [selectedCharge, setSelectedCharge] = useState<Partial<OtherCharge>>({
     amount: 0,
@@ -38,7 +41,7 @@ const OtherChargesSection: React.FC<OtherChargesSectionProps> = ({
   const [editingCell, setEditingCell] = useState<{ rowIndex: number; field: string } | null>(null);
   const [editingValue, setEditingValue] = useState<string>("");
 
-  const moduleId = type === "sales" ? "salesinvoice" : "purchaseinvoice";
+  const moduleId = moduleProp || (type === "sales" ? "salesinvoice" : "purchaseinvoice");
   const formPermissions = useAppSelector((state) => state.permissions.permissions?.formPermissions?.[moduleId] || {});
   const formMode = useFormMode();
   const isFieldEnabled = (fieldId: string) => {

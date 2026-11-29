@@ -1,4 +1,5 @@
 import React from 'react';
+import { useFieldVisible } from "../../hooks/useformmode";
 import { useIsCompact } from '../formpage/density';
 
 interface FormSwitchProps {
@@ -69,4 +70,7 @@ const FormSwitch: React.FC<FormSwitchProps> = ({ label, name, checked, onChange,
   );
 };
 
-export default FormSwitch;
+// Hidden when the surrounding <FormRules> has this switch off.
+const RuledFormSwitch: React.FC<FormSwitchProps> = (props) => (useFieldVisible(props.name) ? <FormSwitch {...props} /> : null);
+
+export default RuledFormSwitch;

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useFieldVisible } from "../../hooks/useformmode";
 
 /** The fields this table reads — Sales and Purchase Return lines both have them. */
 export type ReturnItemLine = {
@@ -24,6 +25,8 @@ type Props = {
 
 /** Return item picker: nothing selected until ticked; qty > 0 means selected. */
 export default function ReturnItemsTable({ lines, errors, onSetQtys, emptyText, rowKey }: Props) {
+  // Columns follow the return form's Form Permissions.
+  const show = { returnable: useFieldVisible("returnable_qty"), rate: useFieldVisible("item_rate"), discount: useFieldVisible("item_discount"), gst: useFieldVisible("item_gst"), amount: useFieldVisible("item_amount") };
   const [search, setSearch] = useState("");
   const [selectedOnly, setSelectedOnly] = useState(false);
 
@@ -95,12 +98,12 @@ export default function ReturnItemsTable({ lines, errors, onSetQtys, emptyText, 
                 />
               </th>
               <th className="px-3 py-2">Product</th>
-              <th className="px-3 py-2">Returnable Qty</th>
+              {show.returnable && <th className="px-3 py-2">Returnable Qty</th>}
               <th className="px-3 py-2">Return Qty</th>
-              <th className="px-3 py-2">Rate</th>
-              <th className="px-3 py-2">Discount</th>
-              <th className="px-3 py-2">GST %</th>
-              <th className="px-3 py-2">Amount</th>
+              {show.rate && <th className="px-3 py-2">Rate</th>}
+              {show.discount && <th className="px-3 py-2">Discount</th>}
+              {show.gst && <th className="px-3 py-2">GST %</th>}
+              {show.amount && <th className="px-3 py-2">Amount</th>}
             </tr>
           </thead>
           <tbody>
@@ -135,7 +138,7 @@ export default function ReturnItemsTable({ lines, errors, onSetQtys, emptyText, 
                     <div className={`font-medium ${selected ? "text-gray-900" : ""}`}>{l.productName}</div>
                     {l.variantName && <div className="text-xs text-gray-500">{l.variantName}</div>}
                   </td>
-                  <td className="px-3 py-2">{l.originalQty}</td>
+                  {show.returnable && <td className="px-3 py-2">{l.originalQty}</td>}
                   <td className="px-3 py-2">
                     <input
                       type="number"
@@ -150,10 +153,10 @@ export default function ReturnItemsTable({ lines, errors, onSetQtys, emptyText, 
                       <div className="text-xs text-red-600 mt-1">{errors[`qty_${i}`]}</div>
                     )}
                   </td>
-                  <td className="px-3 py-2">{l.rate}</td>
-                  <td className="px-3 py-2">{l.discount}</td>
-                  <td className="px-3 py-2">{l.gst}</td>
-                  <td className="px-3 py-2">{selected ? Number(l.amount).toFixed(2) : "—"}</td>
+                  {show.rate && <td className="px-3 py-2">{l.rate}</td>}
+                  {show.discount && <td className="px-3 py-2">{l.discount}</td>}
+                  {show.gst && <td className="px-3 py-2">{l.gst}</td>}
+                  {show.amount && <td className="px-3 py-2">{selected ? Number(l.amount).toFixed(2) : "—"}</td>}
                 </tr>
               );
             })}

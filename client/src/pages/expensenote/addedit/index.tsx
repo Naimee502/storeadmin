@@ -20,7 +20,7 @@ import {
 import { useAccountLedgersQuery } from "../../../graphql/hooks/accountledgers";
 import { useStaffQuery } from "../../../graphql/hooks/staffaccounts";
 import { todayYMD, normalizeToYMD } from "../../../utils/helper";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 
 const CATEGORY_OPTIONS = [
   { label: "General Expense", value: "general" },
@@ -419,6 +419,7 @@ const AddEditExpenseNote = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="expensenote">
       <FormPage
         breadcrumb="Expense Notes"
         title={isEdit ? "Edit Expense Note" : "Add Expense Note"}
@@ -630,6 +631,7 @@ const AddEditExpenseNote = () => {
           </div>
         </div>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

@@ -26,7 +26,7 @@ import { OfflineNumberNote, savedOffline as wasSavedOffline, useOfflineNumber } 
 import { OFFLINE_SAVED_MESSAGE } from "../../../offline/billing";
 import { isOfflineEnabled } from "../../../offline/settings";
 import { isOwnDeviceNumber } from "../../../offline/device";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 
 type Line = {
   productserviceid: string;
@@ -559,6 +559,7 @@ const AddEditPurchaseReturn: React.FC = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="purchasereturn">
       <FormPage
         breadcrumb="Purchase Returns"
         title={isEdit ? "Edit Purchase Return" : "Add Purchase Return (Debit Note)"}
@@ -687,6 +688,7 @@ const AddEditPurchaseReturn: React.FC = () => {
 
           {/* Other Charges */}
           <OtherChargesSection
+            moduleId="purchasereturn"
             otherCharges={otherCharges}
             setOtherCharges={setOtherCharges}
             type="purchase"
@@ -791,6 +793,7 @@ const AddEditPurchaseReturn: React.FC = () => {
           )}
         </form>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

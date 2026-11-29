@@ -21,7 +21,7 @@ import { useAccountGroupsQuery } from "../../../graphql/hooks/accountgroups";
 import { useChannelsQuery } from "../../../graphql/hooks/channels";
 import { regionOptions, stateOptions } from "../../../utils/constants";
 import { selectIsModuleAllowed } from "../../../redux/slices/permissions";
-import { fieldOn } from "../../../hooks/useformmode";
+import { fieldOn, FormRules } from "../../../hooks/useformmode";
 
 // Tally-style: auto-map party type to standard account group name patterns + category fallback
 const TYPE_GROUP_MAP: Record<string, { names: string[]; category: string }> = {
@@ -481,6 +481,7 @@ const AddEditAccount = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="accounts">
       <FormPage
         breadcrumb="Party Accounts"
         title={isEdit ? "Edit Account" : "Add Account"}
@@ -797,6 +798,7 @@ const AddEditAccount = () => {
           )}
         </div>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

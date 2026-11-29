@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useQuery, useMutation } from "@apollo/client";
 import { useNavigate, useLocation } from "react-router";
 import {
@@ -1099,7 +1100,7 @@ const Attendance: React.FC = () => {
   const Buttons: React.FC<{ onSubmit: () => void }> = ({ onSubmit }) => (
     <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 mt-3">
       <Button variant="outline" onClick={closeModal}>Cancel</Button>
-      <Button variant="outline" onClick={onSubmit}>Save</Button>
+      <FieldGate name="save_button"><Button variant="outline" onClick={onSubmit}>Save</Button></FieldGate>
     </div>
   );
 
@@ -1244,6 +1245,7 @@ const Attendance: React.FC = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="attendance">
       <div className="w-full p-4">
         <div className="flex items-center justify-between mb-3">
           <h1 className="text-base font-semibold text-slate-900">Attendance &amp; Leave</h1>
@@ -1338,6 +1340,7 @@ const Attendance: React.FC = () => {
           </div>
         )}
       </div>
+      </FormRules>
     </HomeLayout>
   );
 };

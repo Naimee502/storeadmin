@@ -22,7 +22,7 @@ import { BRANCH_REQUIRED } from "../../../utils/branch";
 import { isOfflineSaved, OFFLINE_SAVED_MESSAGE } from "../../../offline/billing";
 import { OfflineNumberNote, savedOffline as wasSavedOffline, useOfflineNumber, useOfflineStock } from "../../../offline/billing";
 import { getBelowCostLines } from "../../../utils/rates";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 import { forUse } from "../../../config/itemtypes";
 
 const AddEditSalesOrder = () => {
@@ -358,6 +358,7 @@ const AddEditSalesOrder = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="salesorder">
       <FormPage
         breadcrumb="Sales Orders"
         title={isEdit ? "Edit Sales Order" : "Add Sales Order"}
@@ -496,6 +497,7 @@ const AddEditSalesOrder = () => {
           mode="customer"
         />
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

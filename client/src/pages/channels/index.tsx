@@ -18,6 +18,7 @@ const Channels = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const actions = useAppSelector(state => selectModuleActions(state, "channels"));
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.channels);
   const { type, admin, branch } = useAppSelector((state: any) => state.auth);
   const adminId = admin?.id;
   
@@ -176,6 +177,7 @@ const Channels = () => {
           }}
           onShowDeleted={() => navigate("/channels/deletedentries")}
           isLoading={isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
             { name: "channelName", label: "Channel Name", type: "text", placeholder: "Enter channel name" },
           ]}

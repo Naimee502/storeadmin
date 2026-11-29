@@ -23,7 +23,7 @@ import { isVendorParty } from "../../../utils/partytype";
 import { BRANCH_REQUIRED } from "../../../utils/branch";
 import { OFFLINE_SAVED_MESSAGE } from "../../../offline/billing";
 import { OfflineNumberNote, savedOffline as wasSavedOffline, useOfflineNumber, useOfflineStock } from "../../../offline/billing";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 import { forUse } from "../../../config/itemtypes";
 
 const AddEditPurchaseOrder = () => {
@@ -336,6 +336,7 @@ const AddEditPurchaseOrder = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="purchaseorder">
       <FormPage
         breadcrumb="Purchase Orders"
         title={isEdit ? "Edit Purchase Order" : "Add Purchase Order"}
@@ -435,6 +436,7 @@ const AddEditPurchaseOrder = () => {
           mode="vendor"
         />
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

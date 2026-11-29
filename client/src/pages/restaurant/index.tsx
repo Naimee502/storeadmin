@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useMutation, useQuery } from "@apollo/client";
 import { useNavigate } from "react-router";
 import { ArrowRightLeft, ChefHat, Pencil, Printer, Receipt, Trash2, X } from "lucide-react";
@@ -70,7 +71,7 @@ function TableForm({ table, branchid, onClose }: { table: any; branchid?: string
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button onClick={submit} disabled={loading || !f.name.trim()}>Save Table</Button>
+        <FieldGate name="save_button"><Button onClick={submit} disabled={loading || !f.name.trim()}>Save Table</Button></FieldGate>
       </div>
     </div>
   );
@@ -288,6 +289,7 @@ const Restaurant = () => {
   const running = orders.reduce((s, o) => s + num(o.total), 0);
   return (
     <HomeLayout>
+      <FormRules module="restaurant" mode={editing?.id ? "edit" : "add"}>
       <div className="w-full space-y-3 px-2 pb-6 pt-4 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -337,6 +339,7 @@ const Restaurant = () => {
       <Modal isOpen={!!current} onClose={() => { setCurrent(null); refetch(); }} type="custom" title={current ? `Table ${current.tablename}` : ""} size="2xl">
         {current && <TableOrderPanel key={current.id} order={current} tables={tables} busy={busy} onClose={() => { setCurrent(null); refetch(); }} />}
       </Modal>
+      </FormRules>
     </HomeLayout>
   );
 };

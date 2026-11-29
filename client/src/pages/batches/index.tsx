@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useMutation, useQuery } from "@apollo/client";
 import DataTable from "../../components/datatable";
 import FormField from "../../components/formfiled";
@@ -41,8 +42,8 @@ function OpeningDialog({ row, onClose }: { row: any; onClose: () => void }) {
         <FormField label="Quantity (base unit)" name="qty" type="number" value={f.qty} onChange={(e: any) => setF({ ...f, qty: e.target.value })} />
         <div className="flex justify-end gap-2">
           <button type="button" className="h-8 rounded-md border border-slate-300 px-3" onClick={onClose}>Cancel</button>
-          <button type="button" disabled={loading || !f.batchno.trim() || !(Number(f.qty) > 0)} onClick={submit}
-            className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">Save</button>
+          <FieldGate name="save_button"><button type="button" disabled={loading || !f.batchno.trim() || !(Number(f.qty) > 0)} onClick={submit}
+            className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">Save</button></FieldGate>
         </div>
       </div>
     </div>
@@ -74,7 +75,7 @@ function EditDialog({ row, onClose }: { row: any; onClose: () => void }) {
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" className="h-8 rounded-md border border-slate-300 px-3" onClick={onClose}>Cancel</button>
-          <button type="button" disabled={loading} onClick={submit} className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">Save</button>
+          <FieldGate name="save_button"><button type="button" disabled={loading} onClick={submit} className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">Save</button></FieldGate>
         </div>
       </div>
     </div>
@@ -108,6 +109,7 @@ const Batches = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="batches" mode={editing?.id ? "edit" : "add"}>
       <div className="w-full space-y-3 px-2 pb-6 pt-4 sm:px-6">
         <div className="flex flex-wrap items-end gap-3">
           <div className="inline-flex h-8 overflow-hidden rounded-md border border-slate-300 text-[13px]">
@@ -151,6 +153,7 @@ const Batches = () => {
       </div>
       {opening && <OpeningDialog row={opening} onClose={() => setOpening(null)} />}
       {editing && <EditDialog row={editing} onClose={() => setEditing(null)} />}
+      </FormRules>
     </HomeLayout>
   );
 };

@@ -23,7 +23,7 @@ import { LostReasonDialog, useChangeStage, waLink } from "..";
 import { CompleteDialog, FollowupDialog, FollowupRow, ShortcutButton } from "../../followups";
 import { AiDraftMessage, AiReadInquiry } from "../../../components/aileadtools";
 import { QUOTATION_STATUS, quotationNo, useQuotationsQuery } from "../../../graphql/hooks/quotation";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 
 // unit = "<unitid>--<pack qty>", the same value the Sales Invoice unit picker uses.
 type ProductLine = { productid: string; variantid: string; unit: string; name: string; qty: string; note: string };
@@ -256,6 +256,7 @@ const AddEditLead = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="leads">
       <FormPage
         breadcrumb="Leads"
         title={isEdit ? `${leadNo(lead)} — ${lead?.name || ""}` : "Add Lead"}
@@ -474,6 +475,7 @@ const AddEditLead = () => {
           </div>
         </div>
       )}
+      </FormRules>
     </HomeLayout>
   );
 };

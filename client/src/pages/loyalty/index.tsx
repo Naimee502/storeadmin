@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useMutation, useQuery } from "@apollo/client";
 import DataTable from "../../components/datatable";
 import FormField from "../../components/formfiled";
@@ -42,8 +43,8 @@ function AdjustDialog({ partyid, onClose }: { partyid?: string; onClose: () => v
         <FormField label="Note" name="note" type="text" value={f.note} placeholder="Reason" onChange={(e: any) => setF({ ...f, note: e.target.value })} />
         <div className="flex justify-end gap-2">
           <button type="button" className="h-8 rounded-md border border-slate-300 px-3" onClick={onClose}>Cancel</button>
-          <button type="button" disabled={loading || !f.partyid || !Number(f.points) || !f.note.trim()} onClick={save}
-            className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">Save</button>
+          <FieldGate name="save_button"><button type="button" disabled={loading || !f.partyid || !Number(f.points) || !f.note.trim()} onClick={save}
+            className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">Save</button></FieldGate>
         </div>
       </div>
     </div>
@@ -108,6 +109,7 @@ const Loyalty = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="loyalty">
       <div className="w-full space-y-3 px-2 pb-6 pt-4 sm:px-6">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {tiles.map(([label, v]) => (
@@ -146,6 +148,7 @@ const Loyalty = () => {
       </div>
       {adjusting && <AdjustDialog partyid={adjusting.partyid} onClose={() => setAdjusting(null)} />}
       {viewing && <HistoryDialog row={viewing} onClose={() => setViewing(null)} />}
+      </FormRules>
     </HomeLayout>
   );
 };

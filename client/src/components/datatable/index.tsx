@@ -242,6 +242,9 @@ const DataTable: React.FC<DataTableProps> = ({
     compact = true,
 }) => {
     const formFields = formRules && allFormFields ? allFormFields.filter((f) => fieldOn(formRules.perms, f.name, formRules.mode)) : allFormFields;
+    // Status switch and Save button follow the same Form Permissions.
+    const statusOn = !formRules || fieldOn(formRules.perms, "status", formRules.mode);
+    const saveOn = !formRules || fieldOn(formRules.perms, "save_button", formRules.mode);
     const tableId = useId();
     useEffect(() => {
         if (!compact) return;
@@ -466,7 +469,7 @@ const DataTable: React.FC<DataTableProps> = ({
                             );
                         })()}
 
-                        <fieldset className="flex items-center max-w-xs">
+                        {statusOn && <fieldset className="flex items-center max-w-xs">
                             <legend className="text-sm sm:text-base font-medium">Status</legend>
                             <FormSwitch
                                 label=""
@@ -474,15 +477,15 @@ const DataTable: React.FC<DataTableProps> = ({
                                 checked={Boolean(formValues.status)}
                                 onChange={(checked: boolean) => onFormChange("status", checked as any)}
                             />
-                        </fieldset>
+                        </fieldset>}
 
-                        <Button
+                        {saveOn && <Button
                             variant="outline"
                             onClick={onFormSubmit}
                             className="whitespace-nowrap"
                         >
                             Save
-                        </Button>
+                        </Button>}
                     </div>
                 );
 
@@ -493,7 +496,7 @@ const DataTable: React.FC<DataTableProps> = ({
                 className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3"
                 onKeyDown={(e) => {
                     const t = e.target as HTMLElement;
-                    if (e.key === "Enter" && !e.defaultPrevented && t.tagName === "INPUT" && (t as HTMLInputElement).type !== "file") {
+                    if (saveOn && e.key === "Enter" && !e.defaultPrevented && t.tagName === "INPUT" && (t as HTMLInputElement).type !== "file") {
                         e.preventDefault();
                         onFormSubmit();
                     }
@@ -540,22 +543,22 @@ const DataTable: React.FC<DataTableProps> = ({
                         </div>
                     );
                 })()}
-                <div className="w-28 shrink-0">
+                {statusOn && <div className="w-28 shrink-0">
                     <FormSwitch
                         label="Status"
                         name="status"
                         checked={Boolean(formValues.status)}
                         onChange={(checked: boolean) => onFormChange("status", checked as any)}
                     />
-                </div>
-                <button
+                </div>}
+                {saveOn && <button
                     type="button"
                     onClick={onFormSubmit}
                     className="inline-flex h-8 items-center gap-1.5 rounded-md bg-indigo-600 px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-indigo-700"
                 >
                     Save
                     <kbd className="ml-1 rounded border border-white/40 px-1 text-[10px] font-medium leading-4 text-white/80">Enter</kbd>
-                </button>
+                </button>}
             </div>
         </FormDensityContext.Provider>
     );

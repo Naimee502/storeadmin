@@ -38,7 +38,7 @@ import { useChannelsQuery } from "../../graphql/hooks/channels";
 import { useAccessRolesQuery, useDepartmentsQuery } from "../../graphql/hooks/accessroles";
 import { selectModuleActions } from "../../redux/slices/permissions";
 import { useServerTable, useServerPaging } from "../../hooks/useservertable";
-import { fieldOn } from "../../hooks/useformmode";
+import { fieldOn, FormRules, FieldGate } from "../../hooks/useformmode";
 import { useBranchWise } from "../../hooks/usebranchwise";
 
 // Columns the server can filter (Seq Number is per page).
@@ -450,6 +450,7 @@ const StaffAccounts = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="staffaccounts" mode={isEditing ? "edit" : "add"}>
       <div className="w-full space-y-3 p-4">
         {/* Quick add / edit card — compact, Enter saves (Tally style) */}
         <FormDensityContext.Provider value="compact">
@@ -483,7 +484,7 @@ const StaffAccounts = () => {
               >
                 <FaTrashRestore className="text-rose-500" /> Deleted
               </button>
-              <button
+              <FieldGate name="save_button"><button
                 type="submit"
                 title={`${isEditing ? "Update" : "Add"} staff (Enter or Alt+N)`}
                 className="inline-flex h-8 items-center gap-1.5 rounded-md bg-indigo-600 px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-indigo-700"
@@ -491,7 +492,7 @@ const StaffAccounts = () => {
                 {!isEditing && <FaPlus className="text-[10px]" />}
                 {isEditing ? "Update Staff" : "Add Staff"}
                 <kbd className="ml-1 rounded border border-white/40 px-1 text-[10px] font-medium leading-4 text-white/80">Alt+N</kbd>
-              </button>
+              </button></FieldGate>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-x-3 gap-y-2 p-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
@@ -781,6 +782,7 @@ const StaffAccounts = () => {
           isLoading={loading || isLoading}
         />
       </div>
+      </FormRules>
     </HomeLayout>
   );
 };

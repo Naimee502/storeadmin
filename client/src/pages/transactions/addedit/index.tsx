@@ -15,7 +15,7 @@ import { useAccountsLiteQuery } from "../../../graphql/hooks/accounts";
 import { partyLabel } from "../../../utils/partylabel";
 import { todayYMD, normalizeToYMD } from "../../../utils/helper";
 import { isCustomerParty, isVendorParty } from "../../../utils/partytype";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 
 const AddEditTransaction = () => {
   const { id } = useParams();
@@ -293,6 +293,7 @@ const formatTransactionDate = (date: any) => normalizeToYMD(date) || todayYMD();
 
   return (
     <HomeLayout>
+      <FormRules module="transactions">
       <FormPage
         breadcrumb="Transactions"
         title={isEdit ? "Edit Transaction" : "Add Transaction"}
@@ -494,6 +495,7 @@ const formatTransactionDate = (date: any) => normalizeToYMD(date) || todayYMD();
           </fieldset>
         </div>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

@@ -29,6 +29,7 @@ import PosAddCustomer from "../../components/posaddcustomer";
 import FormField from "../../components/formfiled";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { selectIsModuleAllowed } from "../../redux/slices/permissions";
+import { fieldOn } from "../../hooks/useformmode";
 import {
   getBaseQuantity,
   getCartItemBaseQty,
@@ -249,6 +250,8 @@ export default function POSDashboard() {
 
   // Staff is mainly an order-taker, not a billing person — default to ORDER mode
   const invoiceOn = useAppSelector((s) => selectIsModuleAllowed(s, "salesinvoice"));
+  const posPerms = useAppSelector((s: any) => s.permissions?.permissions?.formPermissions?.posdashboard);
+  const btnOn = (id: string) => fieldOn(posPerms, id);
   const canInvoice = type !== "staff" && invoiceOn;
   useEffect(() => {
     if (!canInvoice) setIsOrderMode(true);
@@ -803,9 +806,11 @@ export default function POSDashboard() {
     const stock = selectedVariant?.currentstock ?? 0;
     return { sel, selectedVariant, currentUnit, stock, outOfStock: stock <= 0, lowStock: stock > 0 && stock < 10 };
   };
+  // Buttons switched off in Form Permissions also lose their shortcut.
+  const noop = () => {};
   keys.current = {
-    holdCart, recallCart, clearCart, openPay,
-    newParty: () => {
+    holdCart: btnOn("hold") ? holdCart : noop, recallCart: btnOn("recall") ? recallCart : noop, clearCart: btnOn("clear") ? clearCart : noop, openPay,
+    newParty: !btnOn("new_party") ? noop : () => {
       setBarcode((b) => b.replace(/˜$/, ""));
       setSearch((q) => q.replace(/˜$/, ""));
       setAddCustomerOpen(true);
@@ -1391,11 +1396,11 @@ export default function POSDashboard() {
         {/* ===== ACTION BAR ===== */}
         <div className="bg-white text-slate-800 border-t border-slate-300 px-3 h-12 flex items-center gap-2 shrink-0 overflow-x-auto hide-scrollbar">
           {[
-            { label: "+ New Party", on: () => setAddCustomerOpen(true), k: "Alt+N" },
-            { label: "Hold", on: holdCart, k: "F8" },
-            { label: `Recall${heldCarts.length > 0 ? ` (${heldCarts.length})` : ""}`, on: recallCart, k: "F9" },
-            { label: "Clear", on: clearCart, k: "F10" },
-          ].map((b) => (
+            { id: "new_party", label: "+ New Party", on: () => setAddCustomerOpen(true), k: "Alt+N" },
+            { id: "hold", label: "Hold", on: holdCart, k: "F8" },
+            { id: "recall", label: `Recall${heldCarts.length > 0 ? ` (${heldCarts.length})` : ""}`, on: recallCart, k: "F9" },
+            { id: "clear", label: "Clear", on: clearCart, k: "F10" },
+          ].filter((b) => btnOn(b.id)).map((b) => (
             <button
               key={b.label}
               onClick={b.on}

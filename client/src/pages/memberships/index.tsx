@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useNavigate } from "react-router";
 import DataTable from "../../components/datatable";
 import FormField from "../../components/formfiled";
@@ -58,7 +59,7 @@ function PlanDialog({ plan, onClose }: { plan: typeof EMPTY_PLAN; onClose: () =>
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" className="h-8 rounded-md border border-slate-300 px-3" onClick={onClose}>Cancel</button>
-          <button type="button" disabled={saving} className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60" onClick={save}>Save Plan</button>
+          <FieldGate name="save_button"><button type="button" disabled={saving} className="h-8 rounded-md bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60" onClick={save}>Save Plan</button></FieldGate>
         </div>
       </div>
     </div>
@@ -128,6 +129,7 @@ const Memberships = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="memberships" mode={(editing as any)?.id ? "edit" : "add"}>
       <div className="w-full px-2 sm:px-6 pt-4 pb-6 space-y-3">
         <div className="inline-flex h-8 overflow-hidden rounded-md border border-slate-300 text-[13px]">
           {([["members", "Members"], ["plans", "Plans"]] as const).map(([k, label]) => (
@@ -196,6 +198,7 @@ const Memberships = () => {
         )}
       </div>
       {editing && <PlanDialog plan={editing} onClose={() => setEditing(null)} />}
+      </FormRules>
     </HomeLayout>
   );
 };

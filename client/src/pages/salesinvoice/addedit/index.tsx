@@ -34,7 +34,7 @@ import { BRANCH_REQUIRED } from "../../../utils/branch";
 import { isOfflineSaved, OFFLINE_SAVED_MESSAGE } from "../../../offline/billing";
 import { OfflineNumberNote, savedOffline as wasSavedOffline, useOfflineNumber, useOfflineStock } from "../../../offline/billing";
 import { useServiceMutations } from "../../../graphql/hooks/service";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 import { forUse } from "../../../config/itemtypes";
 
 // Numbers of a line's jewellery details, as the server stores them.
@@ -740,6 +740,7 @@ const AddEditSalesInvoice = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="salesinvoice">
       <FormPage
         breadcrumb="Sales Invoices"
         title={isCancelledBill ? "Cancelled Sales Invoice" : isEdit ? "Edit Sales Invoice" : "Add Sales Invoice"}
@@ -1124,6 +1125,7 @@ const AddEditSalesInvoice = () => {
 
         </form>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { FormRules } from "../../../hooks/useformmode";
 import { useNavigate, useParams } from "react-router";
 import { useMutation, useQuery } from "@apollo/client";
 import HomeLayout from "../../../layouts/home";
@@ -95,6 +96,7 @@ const PromotionAddEdit: React.FC = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="promotions">
       <FormPage
         breadcrumb="Promotions"
         title={isEdit ? `Edit Promotion ${saved?.billnumber || ""}` : "New Promotion"}
@@ -173,6 +175,7 @@ const PromotionAddEdit: React.FC = () => {
           </fieldset>
         </div>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

@@ -28,10 +28,11 @@ export const useFormMode = (): FieldMode => (useParams<{ id?: string }>().id ? "
 // Lets FormField hide a switched-off field by its `name`, for forms wrapped in <FormRules>.
 const FormRulesContext = createContext<{ perms: Record<string, any> | undefined; mode: FieldMode } | null>(null);
 
-export const FormRules = ({ module, children }: { module: string; children: ReactNode }) => {
+// Popup forms on a list page pass `mode`; full-page forms read it from the route.
+export const FormRules = ({ module, mode, children }: { module: string; mode?: FieldMode; children: ReactNode }) => {
   const perms = useAppSelector((s: any) => s.permissions?.permissions?.formPermissions?.[module]);
-  const mode = useFormMode();
-  return createElement(FormRulesContext.Provider, { value: { perms, mode } }, children);
+  const routeMode = useFormMode();
+  return createElement(FormRulesContext.Provider, { value: { perms, mode: mode ?? routeMode } }, children);
 };
 
 /** False when the surrounding <FormRules> has this field off for the current mode. */
@@ -39,3 +40,6 @@ export const useFieldVisible = (name?: string): boolean => {
   const rules = useContext(FormRulesContext);
   return !rules || !name || fieldOn(rules.perms, name, rules.mode);
 };
+
+/** Shows children unless the surrounding <FormRules> has this field or button off. */
+export const FieldGate = ({ name, children }: { name: string; children: ReactNode }) => (useFieldVisible(name) ? children : null);

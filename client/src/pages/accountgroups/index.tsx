@@ -19,6 +19,7 @@ const SERVER_FILTER_KEYS = ["accountgroupcode", "accountgroupname", "category", 
 
 const AccountGroups = () => {
   const actions = useAppSelector(state => selectModuleActions(state, "accountgroups"));
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.accountgroups);
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -227,6 +228,7 @@ const AccountGroups = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
             {
               name: "accountgroupname",

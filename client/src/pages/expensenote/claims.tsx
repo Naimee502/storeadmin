@@ -12,6 +12,7 @@ import { selectModuleActions } from "../../redux/slices/permissions";
 import { useExpenseClaimsQuery, useExpenseClaimMutations } from "../../graphql/hooks/expenseclaim";
 import { useAccountLedgersQuery } from "../../graphql/hooks/accountledgers";
 import { formatDateDMY } from "../../utils/helper";
+import { FormRules } from "../../hooks/useformmode";
 
 /** Expense Claims from the app; Approve books an Expense Note, Pay opens Payments → Expense. */
 
@@ -199,6 +200,7 @@ const ExpenseClaimsTab = () => {
     });
 
   return (
+    <FormRules module="expensenote">
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
         {(["pending", "approved", "rejected", "cancelled", ""] as const).map((s) => (
@@ -310,6 +312,7 @@ const ExpenseClaimsTab = () => {
         </div>
       </Modal>
     </div>
+    </FormRules>
   );
 };
 

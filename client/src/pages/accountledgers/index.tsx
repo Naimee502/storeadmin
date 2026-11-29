@@ -18,6 +18,7 @@ const SERVER_FILTER_KEYS = ["ledgercode", "ledgername", "groupName", "ledgertype
 
 const AccountLedgers = () => {
   const actions = useAppSelector(state => selectModuleActions(state, "accountledgers"));
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.accountledgers);
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
@@ -176,6 +177,7 @@ const AccountLedgers = () => {
           entriesOptions={[5, 10, 25]}
           defaultEntriesPerPage={10}
           isLoading={loading || isLoading}
+          formRules={{ perms: formPerms, mode: isEditing ? "edit" : "add" }}
           formFields={[
             { name: "ledgername", label: "Ledger Name", type: "text" },
             {

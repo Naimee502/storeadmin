@@ -17,7 +17,7 @@ import { todayYMD } from "../../../utils/helper";
 import { BRANCH_REQUIRED } from "../../../utils/branch";
 import { OFFLINE_SAVED_MESSAGE, OfflineNumberNote, isOfflineSaved, savedOffline, useOfflineNumber, useOfflineStock } from "../../../offline/billing";
 import { CHALLAN_REASONS, challanNo } from "..";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 import { forUse } from "../../../config/itemtypes";
 
 const idOf = (v: any) => (v && typeof v === "object" ? v.id : v) || null;
@@ -202,6 +202,7 @@ const AddEditDeliveryChallan = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="deliverychallan">
       <FormPage
         breadcrumb="Delivery Challans"
         title={isEdit ? "Edit Delivery Challan" : "Add Delivery Challan"}
@@ -280,6 +281,7 @@ const AddEditDeliveryChallan = () => {
           </fieldset>
         </form>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

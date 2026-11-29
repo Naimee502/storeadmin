@@ -16,7 +16,7 @@ import { PRICING_UNITS, useServiceByIdQuery, useServiceMasterMutations } from ".
 import { useAddNew } from "../../../hooks/useaddnew";
 import { useImageUpload } from "../../../graphql/hooks/uploads";
 import { OFFLINE_SAVED_MESSAGE, isOfflineSaved, savedOffline } from "../../../offline/billing";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 
 type Slot = { day: string[]; from: string; to: string };
 type Variant = {
@@ -205,6 +205,7 @@ const AddEditService = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="services">
       <FormPage breadcrumb="Services" title={isEdit ? "Edit Service" : "Add Service"} onSave={save} onCancel={() => navigate(-1)}
         saveLabel={isEdit ? "Update Service" : "Add Service"} saveDisabled={saving}>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -365,6 +366,7 @@ const AddEditService = () => {
           </button>
         </div>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

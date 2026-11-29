@@ -29,7 +29,7 @@ import CustomFieldsSection, { ITEM_TYPES, cleanCustomFields, missingCustomFields
 import { useAccountLedgersQuery } from "../../../graphql/hooks/accountledgers";
 import Modal from "../../../components/modal";
 import { normalizeToYMD } from "../../../utils/helper";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 import { useQuery } from "@apollo/client";
 import { useOptInOn } from "../../../hooks/useoptin";
 import { GET_BOMS } from "../../../graphql/queries/manufacturing";
@@ -1240,6 +1240,7 @@ const AddEditProductService = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="products">
       <FormPage
         breadcrumb="Products"
         title={isEdit ? "Edit Product" : "Add Product"}
@@ -1539,6 +1540,7 @@ const AddEditProductService = () => {
         categories={categoryData?.getCategories || []}
       />
       </FormPage>
+      </FormRules>
     </HomeLayout>
 
   );

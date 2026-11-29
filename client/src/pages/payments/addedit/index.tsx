@@ -29,7 +29,7 @@ import { savedOffline as wasSavedOffline, useOfflineNumber, useOfflinePartyDelta
 import { OFFLINE_SAVED_MESSAGE } from "../../../offline/billing";
 import { isOfflineEnabled } from "../../../offline/settings";
 import { isNoNetworkError } from "../../../offline/localprice";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 
 type SettledInvoice = {
   invoiceid: string;
@@ -1077,6 +1077,7 @@ const AddEditPayment = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="payments">
       <FormPage
         breadcrumb="Payments"
         title={isEdit ? "Edit Payment" : "Add Payment"}
@@ -2177,6 +2178,7 @@ const AddEditPayment = () => {
           </div>
         </div>
       )}
+      </FormRules>
     </HomeLayout>
   );
 };

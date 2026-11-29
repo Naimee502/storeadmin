@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FormRules } from "../../../hooks/useformmode";
 import { useNavigate, useParams } from "react-router";
 import FormField from "../../../components/formfiled";
 import FormPage from "../../../components/formpage";
@@ -79,6 +80,7 @@ const AddEditSupportTicket = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="supporttickets">
       <FormPage breadcrumb="Support Tickets" title={id ? `Ticket ${ticket?.ticketno || ""}` : "Add Ticket"} onSave={save}
         onCancel={() => navigate("/supporttickets")} saveLabel={id ? "Update Ticket" : "Save Ticket"} saveDisabled={saving}>
         <form onSubmit={(ev) => ev.preventDefault()} className="space-y-6">
@@ -143,6 +145,7 @@ const AddEditSupportTicket = () => {
         </form>
         <PartyQuickAdd open={partyOpen} onClose={() => setPartyOpen(false)} onPicked={(pid) => setF((x) => ({ ...x, partyid: pid }))} />
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useNavigate } from "react-router";
 import { useApolloClient, useMutation, useQuery } from "@apollo/client";
 
@@ -254,6 +255,7 @@ const Announcements = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="announcements" mode={editing ? "edit" : "add"}>
       <div className="w-full px-2 sm:px-6 pt-4 pb-6">
         <DataTable
           title="Announcements"
@@ -510,11 +512,12 @@ const Announcements = () => {
 
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button onClick={save} disabled={saving || uploading}>{saving ? "Saving…" : editing ? "Save" : "Send"}</Button>
+              <FieldGate name="save_button"><Button onClick={save} disabled={saving || uploading}>{saving ? "Saving…" : editing ? "Save" : "Send"}</Button></FieldGate>
             </div>
           </div>
         </Modal>
       </div>
+      </FormRules>
     </HomeLayout>
   );
 };

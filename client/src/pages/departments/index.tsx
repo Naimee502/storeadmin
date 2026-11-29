@@ -25,6 +25,7 @@ export const NamedMasterPage: React.FC<{
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const actions = useAppSelector((s) => selectModuleActions(s, kind));
+  const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.[kind]);
   const t = TEXT[kind];
   const deptQ = useDepartmentsQuery(deleted);
   const roleQ = useAccessRolesQuery(deleted);
@@ -95,6 +96,7 @@ export const NamedMasterPage: React.FC<{
           entriesOptions={[10, 25, 50]}
           defaultEntriesPerPage={25}
           {...(deleted ? {} : {
+            formRules: { perms: formPerms, mode: editingId ? "edit" : "add" },
             formFields: [{ name: "name", label: `${t.one[0].toUpperCase()}${t.one.slice(1)} Name`, type: "text", placeholder: "Enter name" }],
             formValues: form,
             formErrors: errors,

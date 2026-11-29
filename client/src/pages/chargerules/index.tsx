@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useNavigate } from "react-router";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { selectModuleActions } from "../../redux/slices/permissions";
@@ -157,6 +158,7 @@ const ChargeRules = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="chargerules" mode={editingId ? "edit" : "add"}>
       <div className="w-full space-y-3 p-4">
         {/* Add / Edit form — compact card, Save in its header (Enter also saves) */}
         <div
@@ -183,14 +185,14 @@ const ChargeRules = () => {
                   Cancel edit
                 </button>
               )}
-              <button
+              <FieldGate name="save_button"><button
                 type="button"
                 onClick={handleSave}
                 className="inline-flex h-7 items-center gap-1.5 rounded-md bg-indigo-600 px-3 text-[12px] font-semibold text-white shadow-sm hover:bg-indigo-700"
               >
                 {editingId ? "Update Rule" : "Add Rule"}
                 <kbd className="rounded border border-white/40 px-1 text-[10px] font-medium leading-4 text-white/80">Enter</kbd>
-              </button>
+              </button></FieldGate>
             </div>
           </div>
 
@@ -264,6 +266,7 @@ const ChargeRules = () => {
           showExport={false}
         />
       </div>
+      </FormRules>
     </HomeLayout>
   );
 };

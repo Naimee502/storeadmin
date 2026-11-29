@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useFieldVisible } from "../../hooks/useformmode";
 import { FaArrowLeft, FaSave, FaTimes } from "react-icons/fa";
 import { FormDensityContext } from "./density";
 import { OVERLAY_SELECTOR, isOverlayOpen } from "./overlay";
@@ -47,13 +48,15 @@ const FormPage: React.FC<FormPageProps> = ({
   onCancel,
   saveLabel = "Save",
   saveDisabled = false,
-  hideSave = false,
+  hideSave: hideSaveProp = false,
   saveTitle,
   cancelLabel = "Cancel",
   actions,
   autoFocus = true,
   children,
 }) => {
+  // Save can be switched off per form in Form Permissions.
+  const hideSave = hideSaveProp || !useFieldVisible("save_button");
   const bodyRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);

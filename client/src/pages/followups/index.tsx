@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FormRules, FieldGate } from "../../hooks/useformmode";
 import { useNavigate } from "react-router";
 import FormField from "../../components/formfiled";
 import { partyLabel } from "../../utils/partylabel";
@@ -108,7 +109,7 @@ export function FollowupDialog({ leadId, onClose }: { leadId?: string; onClose: 
         <label className="block">Note<input className={input} value={f.note} onChange={set("note")} placeholder="What to talk about" /></label>
         <div className="flex justify-end gap-2">
           <button type="button" className={btn} onClick={onClose}>Cancel</button>
-          <button type="button" className={primary} disabled={saving} onClick={save}>Save</button>
+          <FieldGate name="save_button"><button type="button" className={primary} disabled={saving} onClick={save}>Save</button></FieldGate>
         </div>
       </div>
     </div>
@@ -171,7 +172,7 @@ export function CompleteDialog({ followup, onClose }: { followup: any; onClose: 
         )}
         <div className="flex justify-end gap-2">
           <button type="button" className={btn} onClick={onClose}>Cancel</button>
-          <button type="button" className={primary} disabled={saving} onClick={save}>Save</button>
+          <FieldGate name="save_button"><button type="button" className={primary} disabled={saving} onClick={save}>Save</button></FieldGate>
         </div>
       </div>
     </div>
@@ -253,6 +254,7 @@ const Followups = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="followups">
       <div className="w-full px-2 pb-6 pt-4 sm:px-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-[15px] font-semibold text-slate-800">Follow Ups</h1>
@@ -310,6 +312,7 @@ const Followups = () => {
       </div>
       {adding && <FollowupDialog onClose={() => setAdding(false)} />}
       {doneOf && <CompleteDialog followup={doneOf} onClose={() => setDoneOf(null)} />}
+      </FormRules>
     </HomeLayout>
   );
 };

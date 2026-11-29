@@ -16,7 +16,7 @@ import { partyLabel } from "../../../utils/partylabel";
 import { stateOptions } from "../../../utils/constants";
 import { gstSplit, todayYMD } from "../../../utils/helper";
 import { OFFLINE_SAVED_MESSAGE, OfflineNumberNote, isOfflineSaved, savedOffline, useOfflineNumber, useOfflineStock } from "../../../offline/billing";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 import { forUse } from "../../../config/itemtypes";
 
 type Line = InvoiceProduct & { description?: string; optional?: boolean };
@@ -226,6 +226,7 @@ const AddEditQuotation = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="quotations">
       <FormPage
         breadcrumb="Quotations"
         title={isEdit ? `Edit ${billNumber}` : "Add Quotation"}
@@ -333,6 +334,7 @@ const AddEditQuotation = () => {
           </fieldset>
         </form>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };

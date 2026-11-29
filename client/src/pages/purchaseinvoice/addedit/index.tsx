@@ -26,7 +26,7 @@ import { isVendorParty } from "../../../utils/partytype";
 import { BRANCH_REQUIRED } from "../../../utils/branch";
 import { isOfflineSaved, OFFLINE_SAVED_MESSAGE } from "../../../offline/billing";
 import { OfflineNumberNote, savedOffline as wasSavedOffline, useOfflineNumber, useOfflineStock } from "../../../offline/billing";
-import { fieldOn, useFormMode } from "../../../hooks/useformmode";
+import { fieldOn, useFormMode, FormRules } from "../../../hooks/useformmode";
 import { forUse } from "../../../config/itemtypes";
 
 const AddEditPurchaseInvoice = () => {
@@ -531,6 +531,7 @@ const AddEditPurchaseInvoice = () => {
 
   return (
     <HomeLayout>
+      <FormRules module="purchaseinvoice">
       <FormPage
         breadcrumb="Purchase Invoices"
         title={isCancelledBill ? "Cancelled Purchase Invoice" : isEdit ? "Edit Purchase Invoice" : "Add Purchase Invoice"}
@@ -870,6 +871,7 @@ const AddEditPurchaseInvoice = () => {
 
         </form>
       </FormPage>
+      </FormRules>
     </HomeLayout>
   );
 };
