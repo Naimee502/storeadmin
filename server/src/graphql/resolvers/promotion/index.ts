@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import { Promotion } from "../../../models/promotion";
 import { ProductService } from "../../../models/products";
 import { AdminSettings } from "../../../models/adminsettings";
+import { StaffAccount } from "../../../models/staffaccounts";
 import { manageStock, getStockDetails, type StockAction } from "../../../utils/stockmanager";
 import { moveOf } from "../../../models/stockmove";
 import { nextMainBillNumber } from "../../../utils/billnumber";
@@ -113,6 +114,12 @@ async function load(id: any, scope: any) {
 const context_isStaff = (scope: any) => scope.userType === "staff";
 
 /** Signed-in back-office caller, with the Promotions module on for the business, branch and staff. */
+// Promotions are run by counter / promoter staff, not salesmen or delivery boys.
+async function assertPromoter(staffid: any, adminid: any) {
+  const member: any = await StaffAccount.findOne({ _id: staffid, admin: adminid }).select("role").lean();
+  if (member?.role && member.role !== "staff") throw new TenantError("Promotions are for staff members, not salesmen or delivery boys.", "BAD_USER_INPUT");
+}
+
 async function tenant(context: any) {
   const scope: any = await requireBackofficeTenant(context);
   await assertModuleOn("promotions", "Promotions", {
@@ -143,6 +150,7 @@ async function addNow(_: any, { input }: any, context: any) {
   if (!branchid) throw new TenantError("Select a branch from the top first.", "BAD_USER_INPUT");
   const staffid = staffOf(scope, context, input);
   if (!staffid) throw new TenantError("Select the staff member.", "BAD_USER_INPUT");
+  await assertPromoter(staffid, scope.adminid);
   const settings: any = await AdminSettings.findOne({ adminid: scope.adminid }).select("promotionDeductStock promotionReducesTarget").lean();
   const items = await cleanLines(input.items);
   const deductstock = settings?.promotionDeductStock === true;
@@ -203,6 +211,7 @@ export const promotionResolvers = {
       const scope: any = await tenant(context);
       const old: any = await load(id, scope);
       if (!old.status) throw new TenantError("A deleted promotion cannot be edited.", "BAD_USER_INPUT");
+      if (!context_isStaff(scope) && oid(input.staffid)) await assertPromoter(oid(input.staffid), scope.adminid);
       const items = input.items ? await cleanLines(input.items) : old.items;
       await moveStock(old, "TRANSFER_IN", "Edited");
       try {

@@ -62,7 +62,8 @@ const PromotionAddEdit: React.FC = () => {
   const productOptions = useMemo(() => products.map((p) => ({ value: p.id, label: p.name })), [products]);
   const partyOptions = useMemo(() => (accountData?.getAccounts || []).map((a: any) => ({ value: a.id, label: partyLabel(a) })), [accountData]);
   const staffOptions = useMemo(
-    () => (staffData?.getStaffAccounts || []).filter((s: any) => s.status !== false).map((s: any) => ({ value: s.id, label: s.name })),
+    // Promotions are run by staff, not salesmen or delivery boys.
+    () => (staffData?.getStaffAccounts || []).filter((s: any) => s.status !== false && (!s.role || s.role === "staff")).map((s: any) => ({ value: s.id, label: s.name })),
     [staffData]
   );
   const total = lines.reduce((t, l) => t + l.quantity * l.rate, 0);
