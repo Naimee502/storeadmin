@@ -73,6 +73,7 @@ export const salesmanReportTypeDefs = gql`
     partyid: ID!
     partyname: String!
     partymobile: String
+    partycity: String
     status: String!
     onRoute: Boolean!
     reason: String

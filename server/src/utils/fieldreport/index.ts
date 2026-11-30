@@ -173,7 +173,7 @@ export const buildFieldData = async (f: ReportFilter) => {
   visits.forEach((v) => partyIds.add(String(v.partyacc)));
   orders.forEach((o) => partyIds.add(String(o.partyacc)));
   const parties: any[] = await Account.find({ _id: { $in: Array.from(partyIds).map(oid) } })
-    .select("name mobile latitude longitude").lean();
+    .select("name mobile city latitude longitude").lean();
   const partyMap = new Map(parties.map((p) => [String(p._id), p]));
   const routeMap = new Map(routes.map((r) => [String(r._id), r]));
 
@@ -231,6 +231,7 @@ export const buildFieldData = async (f: ReportFilter) => {
           partyid: pid,
           partyname: (p as any).name || "Unknown party",
           partymobile: (p as any).mobile || null,
+          partycity: (p as any).city || null,
           status,
           onRoute,
           reason: visit?.reason || null,

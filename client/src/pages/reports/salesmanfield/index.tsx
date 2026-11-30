@@ -13,6 +13,7 @@ import { useAppSelector } from "../../../redux/hooks";
 import { formatDateDMY, formatDateTimeDMY, todayYMD, shiftDaysYMD } from "../../../utils/helper";
 import { FaChartBar, FaListAlt, FaBullseye, FaBoxes, FaMapMarkedAlt } from "react-icons/fa";
 import FormField from "../../../components/formfiled";
+import { partyLabel } from "../../../utils/partylabel";
 
 // Salesman Field Report; all figures come from the server, same as the salesman app.
 
@@ -235,8 +236,7 @@ const SalesmanFieldReport: React.FC = () => {
       day: r.day || "",
       salesman: r.salesmanname,
       route: r.routename || "—",
-      party: r.partyname,
-      mobile: r.partymobile || "",
+      party: partyLabel({ name: r.partyname, mobile: r.partymobile, city: r.partycity }),
       status: r.status,
       statusLabel: STATUS[r.status]?.label || r.status,
       plan: r.onRoute ? "On route" : "Off route",
@@ -260,7 +260,6 @@ const SalesmanFieldReport: React.FC = () => {
     { label: "Salesman", key: "salesman" },
     { label: "Route", key: "route" },
     { label: "Party", key: "party" },
-    { label: "Mobile", key: "mobile" },
     {
       label: "Call Status", key: "statusLabel",
       render: (row: any) => (
@@ -407,7 +406,7 @@ const SalesmanFieldReport: React.FC = () => {
         columns: [
           { label: "#", key: "seqNo" }, { label: "Date", key: "date" }, { label: "Order No", key: "orderNo" },
           { label: "Salesman", key: "salesman" }, { label: "Route", key: "route" },
-          { label: "Party", key: "party" }, { label: "Mobile", key: "mobile" }, { label: "City", key: "city" },
+          { label: "Party", key: "party" },
           { label: "Category", key: "category" }, { label: "Product", key: "product" }, { label: "Variant", key: "variant" },
           { label: "Unit", key: "unit" }, { label: "Qty", key: "qty", numeric: true },
           { label: "Rate (₹)", key: "rate" }, { label: "Disc / unit (₹)", key: "discount" }, { label: "Amount (₹)", key: "amount", numeric: true },
@@ -415,7 +414,7 @@ const SalesmanFieldReport: React.FC = () => {
         rows: stLines.map((l, i) => ({
           seqNo: i + 1, date: formatDateDMY(l.date), orderNo: l.billnumber ? `SO-${l.billnumber}` : "—",
           salesman: l.salesmanname, route: l.routename || "—",
-          party: l.partyname || "—", mobile: l.partymobile || "—", city: l.partycity || "—",
+          party: partyLabel({ name: l.partyname, mobile: l.partymobile, city: l.partycity }) || "—",
           category: l.categoryname || "Uncategorised", product: l.productname, variant: l.variantname || "—",
           unit: unitLabel(l), qty: l.qty,
           rate: n2(l.rate), discount: n2(l.discount), amount: n2(l.amount),
@@ -427,14 +426,13 @@ const SalesmanFieldReport: React.FC = () => {
         title: "Party-wise statement",
         file: "SalesStatement_PartyWise",
         columns: [
-          { label: "Rank", key: "rank" }, { label: "Party", key: "party" }, { label: "Mobile", key: "mobile" },
-          { label: "City", key: "city" }, { label: "Salesman", key: "salesman" },
+          { label: "Rank", key: "rank" }, { label: "Party", key: "party" }, { label: "Salesman", key: "salesman" },
           { label: "Orders", key: "orders", numeric: true }, { label: "Items", key: "items", numeric: true },
           { label: "Qty", key: "qty", numeric: true }, { label: "Amount (₹)", key: "amount", numeric: true }, { label: "Share", key: "share" },
         ] as ReportColumn[],
-        rows: group((l) => l.partyid || l.partyname, (l) => ({ party: l.partyname || "—", mobile: l.partymobile || "—", city: l.partycity || "—", partyKey: l.partyid || l.partyname }))
+        rows: group((l) => l.partyid || l.partyname, (l) => ({ party: partyLabel({ name: l.partyname, mobile: l.partymobile, city: l.partycity }) || "—", partyKey: l.partyid || l.partyname }))
           .map((x, i) => ({
-            rank: i + 1, party: x.party, mobile: x.mobile, city: x.city,
+            rank: i + 1, party: x.party,
             salesman: Array.from(new Set(stLines.filter((l) => (l.partyid || l.partyname) === x.partyKey).map((l) => l.salesmanname))).join(", ") || "—",
             orders: x._orders.size, items: x._products.size, qty: qtyOf(x), amount: n2(x.amount), share: share(x.amount),
           })),

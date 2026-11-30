@@ -20,7 +20,7 @@ export const GET_SALESMAN_PERFORMANCE = gql`
 export const GET_SALESMAN_CALL_LOG = gql`
   query GetSalesmanCallLog($filter: SalesmanReportFilter!) {
     getSalesmanCallLog(filter: $filter) {
-      date day salesmanid salesmanname routeid routename partyid partyname partymobile
+      date day salesmanid salesmanname routeid routename partyid partyname partymobile partycity
       status onRoute reason notes visitTime orderNo orderAmount distanceM
     }
   }
