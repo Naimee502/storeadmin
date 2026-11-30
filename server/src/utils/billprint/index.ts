@@ -76,7 +76,8 @@ ${d.footer ? `<div class="inv-note">${d.footer}</div>` : ""}
 };
 
 export const billHtml = (title: string, pages: string[]) =>
-  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${CSS}.bar{text-align:right;padding:12px 16px}.bar button{background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer}@media print{.bar{display:none}}.inv-root{max-width:900px;margin:auto}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save PDF</button></div>${pages.join("")}</body></html>`;
+  // A4-wide page: phones scale the whole bill to fit instead of cutting columns.
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=940"><title>${esc(title)}</title><style>${CSS}.bar{text-align:right;padding:12px 16px}.bar button{background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer}@media print{.bar{display:none}}.inv-root{max-width:900px;margin:auto}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save PDF</button></div>${pages.join("")}</body></html>`;
 
 /** Company block from the logged-in business and Business Settings, same as the invoice header. */
 export const companyOf = (company: any, settings: any) => ({

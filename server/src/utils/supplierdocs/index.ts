@@ -249,7 +249,8 @@ export const docPrintHtml = async (kind: string, d: any, partyid: any, adminid: 
     : "";
   const footer = `<div class="inv-footer">${showTerms ? `<div class="inv-terms"><strong>Terms &amp; Condition :</strong><br/>${terms.map(esc).join("<br/>")}</div>` : ""}<div class="inv-sign${showTerms ? "" : " standalone"}">${s.printShowCompanyNameInSignature !== false ? `<div><strong>For, ${esc(companyName)}</strong></div>` : ""}<div>Authorised Signatory</div></div></div>`;
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} ${esc(docNo)}</title><style>${PRINT_CSS}</style></head>
+  // A4-wide page: phones scale the whole bill to fit instead of cutting columns.
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=940"><title>${title} ${esc(docNo)}</title><style>${PRINT_CSS}</style></head>
 <body><div class="bar"><button onclick="window.print()">Print / Save PDF</button></div><div class="inv-root"><div class="inv-box">${header}
 <div class="inv-titlebar"><span>Online Memo</span><span>${title} &nbsp;|&nbsp; Original</span></div>
 <div class="inv-meta">${meta}</div>
