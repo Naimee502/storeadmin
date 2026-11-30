@@ -402,6 +402,7 @@ export const GET_SALES_ORDERS_PAGE = gql`
         }
         createdby_name
         createdby_type
+        ordersource
         deliveryStatus
         isConverted
         invoiceid

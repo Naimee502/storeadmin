@@ -40,7 +40,7 @@ const ANON_FIELDS: Record<string, string[]> = {
     "appProductImageRatio", "attendanceSelfieRequired", "brandLogo", "deliveryMode", "displayProductPriceOnWebsite",
     "displayStockOnWebsite", "doubleDisplayPrice", "enablePaymentDiscountCommission", "geoFenceEnabled",
     "geoFenceRadiusM", "heroBannerSlides", "partyManagesDownline", "printShowPartyBalance", "privacyPolicyUrl",
-    "promoBanners", "restrictQuantityByStock", "salesmanLeaderboardEnabled", "salesmanOrderDiscountEnabled",
+    "promoBanners", "restrictQuantityByStock", "salesmanLeaderboardEnabled", "salesmanOrderDiscountEnabled", "salesmanPhoneOrder",
     "secureScreenApp", "showPartyLiveLocation", "showWhatsappChat", "supportEmail", "supportPhone",
     "supportWhatsapp", "termsConditionsUrl", "themeBrandColor", "trackPartyStock", "loginTabs", "bookingOn", "onlineBookingAllowed",
   ],

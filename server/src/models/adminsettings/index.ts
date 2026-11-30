@@ -274,6 +274,8 @@ const adminSettingsSchema = new mongoose.Schema(
     promotionDeductStock: { type: Boolean },
     // Salesman sells only the products assigned on his staff account.
     salesmanProductLimit: { type: Boolean },
+    // Salesman can book a phone order from the visit screen without being at the shop.
+    salesmanPhoneOrder: { type: Boolean },
     promotionReducesTarget: { type: Boolean },
     // No default: existing businesses stay off; new settings rows get true.
     offlineBilling: { type: Boolean },

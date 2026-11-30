@@ -312,7 +312,7 @@ const SalesOrders = () => {
       billdateRaw: order.billdate,
       billtype_billnumber: `SO-${order.billnumber}`,
       paymenttype: capitalizeFirst(order.paymenttype),
-      orderedByDisplay: personLabel(order.createdby_name, order.createdby_type),
+      orderedByDisplay: personLabel(order.createdby_name, order.createdby_type) + (order.ordersource === "phone" ? " · Phone" : ""),
       orderStatusCell: (
         <StatusDropdown
           current={order.orderStatus || (order.cancelStatus === "cancelled" ? "cancelled" : "pending")}

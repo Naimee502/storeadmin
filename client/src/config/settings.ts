@@ -97,6 +97,7 @@ export const MODULE_SWITCHES: ModuleSwitch[] = [
   flag("accounts", "trackPartyStock", "Track party stock", "Each party gets its own stock, moved by invoices to it and by its own conversions.", false, (s) => !!s?.partyManagesDownline),
   flag("payments", "enablePaymentDiscountCommission", "Discount & Commission on payment", "Enter a discount / commission per invoice while collecting a payment."),
   flag("payments", "showLastPaymentOnStatement", "Last payment on Outstanding reports", "Adds last payment date, amount and days ago to Customer / Vendor Outstanding."),
+  flag("salesorder", "salesmanPhoneOrder", "Telephonic order (salesman)", "On a route the salesman can book an order over a phone call without being at the shop; it is saved as a Phone order."),
   flag("salesorder", "salesmanProductLimit", "Salesman sells only assigned products", "Pick categories, brands, groups or items on the salesman's staff account; he sees and sells only those."),
   flag("promotions", "promotionDeductStock", "Promotion takes stock out", "Products given to a store to try are taken out of the branch stock."),
   flag("promotions", "promotionReducesTarget", "Promotion reduces staff target", "The value of products given comes off the staff member's achieved target."),

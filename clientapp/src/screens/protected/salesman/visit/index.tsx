@@ -8,7 +8,7 @@ import { useQuery, useMutation, useApolloClient } from '@apollo/client/react';
 import { CHECK_GEO_FENCE } from '../../../../apollo/queries/salesmanreport';
 import { MARK_VISIT } from '../../../../apollo/mutations/tracking';
 import { EDIT_ACCOUNT } from '../../../../apollo/mutations/accounts';
-import { useGeoFence } from '../../../../apollo/hooks/adminsettings';
+import { useGeoFence, useSalesmanPhoneOrder } from '../../../../apollo/hooks/adminsettings';
 import { getCurrentLatLng, getRecentFix, GEO_ACC_CAP_M, haversineM, isWithinFence, partyHasLocation } from '../../../../utils/geo';
 import { offline } from '../../../../apollo/client';
 import { usePaymentsEnabled } from '../../../../apollo/hooks/admin';
@@ -46,6 +46,7 @@ export default function RoutePartyVisit() {
   const route      = useRoute<any>();
   const { colors, isDark } = useTheme();
   const paymentsEnabled = usePaymentsEnabled();
+  const phoneOrderOn = useSalesmanPhoneOrder();
   const dispatch   = useDispatch();
   const cartItems  = useSelector((s: RootState) => s.cart.items);
   const cartPartyId = useSelector((s: RootState) => s.cart.partyId);
@@ -203,6 +204,12 @@ export default function RoutePartyVisit() {
     navigation.navigate('SalesmanCatalog', { partyId, partyName });
   };
 
+  // Order taken on a call: no location check; saved as a Phone order.
+  const handlePhoneOrder = () => {
+    dispatch(setCartParty({ partyId, partyName, routeId, routeDay, orderSource: 'phone' }));
+    navigation.navigate('SalesmanCatalog', { partyId, partyName });
+  };
+
   const submitNoOrder = async () => {
     if (!noOrderReason) { Alert.alert('Select a reason', 'Pick why there was no order.'); return; }
     setSavingNoOrder(true);
@@ -327,6 +334,13 @@ export default function RoutePartyVisit() {
               color: colors.brand,
               onPress: handleTakeOrder,
             },
+            ...(phoneOrderOn ? [{
+              icon: 'phone-in-talk',
+              label: 'Phone Order',
+              sub: 'Order on a call',
+              color: '#0ea5e9',
+              onPress: handlePhoneOrder,
+            }] : []),
             {
               icon: 'cart-off',
               label: 'No Order',

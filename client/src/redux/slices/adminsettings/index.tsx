@@ -36,6 +36,7 @@ interface AdminSettings {
   branchWiseMasters?: boolean | null;
   promotionDeductStock?: boolean | null;
   salesmanProductLimit?: boolean | null;
+  salesmanPhoneOrder?: boolean | null;
   promotionReducesTarget?: boolean | null;
 }
 

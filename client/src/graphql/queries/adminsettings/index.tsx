@@ -37,6 +37,7 @@ const SETTINGS_FIELDS = `
   branchWiseMasters
   promotionDeductStock
   salesmanProductLimit
+  salesmanPhoneOrder
   promotionReducesTarget
   showLastPaymentOnStatement
   deleteInvoiceFromInsideOnly

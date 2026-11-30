@@ -799,6 +799,12 @@ async function addSalesOrderNow(_: any, { input }: any, context: any) {
         const { user } = context;
         const createdbyData = await resolveCreatedBy(user, input);
 
+        // Phone orders only when the business has the switch on.
+        if (input.ordersource === "phone") {
+          const set: any = await AdminSettings.findOne({ adminid: input.adminid }).select("salesmanPhoneOrder").lean();
+          if (set?.salesmanPhoneOrder !== true) throw new TenantError("Telephonic orders are switched off for this business.", "FORBIDDEN");
+        }
+
         // Customer orders can't go past the stock on hand (flag-gated).
         await assertPartyOrderWithinStock({
           isParty: createdbyData.createdby_type === "party",

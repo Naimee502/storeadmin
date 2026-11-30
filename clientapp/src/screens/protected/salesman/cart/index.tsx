@@ -28,6 +28,7 @@ export default function SalesmanCart() {
   const partyName  = useSelector((s: RootState) => s.cart.partyName);
   const routeId    = useSelector((s: RootState) => s.cart.routeId);
   const routeDay   = useSelector((s: RootState) => s.cart.routeDay);
+  const phoneOrder = useSelector((s: RootState) => s.cart.orderSource === 'phone');
   const tenant     = useSelector((s: RootState) => s.tenant);
   const user       = useSelector((s: RootState) => s.auth.user);
   const adminid    = tenant.adminId ?? '';
@@ -105,7 +106,7 @@ export default function SalesmanCart() {
                   partyacc:        partyId,
                   salesmenid:      user?.id,
                   routeid:         routeId || undefined,
-                  ordersource:     'app',
+                  ordersource:     phoneOrder ? 'phone' : 'app',
                   ...(split ? { clientRequestId: `cart-${user?.id}-${Date.now()}` } : {}),
                   paymenttype:     'cash',
                   billdate:        localYMD(),
@@ -154,6 +155,7 @@ export default function SalesmanCart() {
                       day: routeDay || undefined,
                       outcome: 'productive',
                       orderid: orderId,
+                      ...(phoneOrder ? { notes: 'Telephonic order' } : {}),
                       latitude: here?.lat,
                       longitude: here?.lng,
                       accuracy: here?.acc,

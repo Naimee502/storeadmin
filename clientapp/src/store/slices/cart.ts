@@ -30,6 +30,8 @@ interface CartState {
   // "On Route" split + visit records in the admin field report).
   routeId?: string;
   routeDay?: string;
+  // 'phone' when the salesman books it on a call without being at the shop.
+  orderSource?: 'phone';
 }
 
 const initialState: CartState = { items: [] };
@@ -77,12 +79,14 @@ const cartSlice = createSlice({
       state.partyName = undefined;
       state.routeId   = undefined;
       state.routeDay  = undefined;
+      state.orderSource = undefined;
     },
-    setCartParty: (state, action: PayloadAction<{ partyId: string; partyName: string; routeId?: string; routeDay?: string }>) => {
+    setCartParty: (state, action: PayloadAction<{ partyId: string; partyName: string; routeId?: string; routeDay?: string; orderSource?: 'phone' }>) => {
       state.partyId   = action.payload.partyId;
       state.partyName = action.payload.partyName;
       state.routeId   = action.payload.routeId;
       state.routeDay  = action.payload.routeDay;
+      state.orderSource = action.payload.orderSource;
       state.items     = [];
     },
   },

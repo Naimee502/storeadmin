@@ -115,6 +115,7 @@ export const adminSettingsTypeDefs = gql`
     trackPartyStock: Boolean
     promotionDeductStock: Boolean
     salesmanProductLimit: Boolean
+    salesmanPhoneOrder: Boolean
     promotionReducesTarget: Boolean
     offlineBilling: Boolean
     requirePartyApproval: Boolean
@@ -426,6 +427,7 @@ export const adminSettingsTypeDefs = gql`
     trackPartyStock: Boolean
     promotionDeductStock: Boolean
     salesmanProductLimit: Boolean
+    salesmanPhoneOrder: Boolean
     promotionReducesTarget: Boolean
     offlineBilling: Boolean
     requirePartyApproval: Boolean

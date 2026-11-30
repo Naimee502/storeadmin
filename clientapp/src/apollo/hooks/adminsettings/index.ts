@@ -333,6 +333,17 @@ export function useSalesmanOrderDiscount(): boolean {
   return (data as any)?.getAdminSettings?.salesmanOrderDiscountEnabled === true;
 }
 
+/** Business Settings -> "Telephonic order (salesman)". Off by default. */
+export function useSalesmanPhoneOrder(): boolean {
+  const adminid = useSelector((s: RootState) => s.tenant.adminId) ?? '';
+  const { data } = useQuery(GET_ADMIN_SETTINGS, {
+    variables: { adminid },
+    skip: !adminid,
+    fetchPolicy: 'cache-and-network',
+  });
+  return (data as any)?.getAdminSettings?.salesmanPhoneOrder === true;
+}
+
 
 /**
  * Party stock is SHOWN only when the business has "Party manages downline",
