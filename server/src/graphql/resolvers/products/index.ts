@@ -7,7 +7,7 @@ import { ProductBranchStock } from "../../../models/productbranchstock";
 import { BatchStock } from "../../../models/batch";
 import { isModuleOn } from "../../../utils/modulegate";
 import { istDate } from "../../../utils/ist";
-import { branchWiseOn } from "../../../utils/branchwise";
+import { branchWiseOn, buyerScope } from "../../../utils/branchwise";
 import {
   resolveTenant,
   requireBackofficeTenant,
@@ -140,10 +140,10 @@ export async function buildProductListQuery(filter: any, context: any) {
   // adminid the client sent is discarded. A public storefront caller
   // (clientweb, no login) may name the store it is browsing, but only
   // gets active records with cost fields stripped.
-  const tenant = await resolveTenant(context, {
+  const tenant = await buyerScope(await resolveTenant(context, {
     requestedAdminId: filter.adminid,
     requestedBranchId: filter.branchid,
-  });
+  }));
   const isPublic = tenant.mode === "public";
 
   const query: any = {};
@@ -573,10 +573,10 @@ export const productServiceResolvers = {
     getProductServiceById: async (_: any, { id, branchId, adminId }: any, context: any) => {
       if (!Types.ObjectId.isValid(id)) throw new Error("Invalid product ID");
 
-      const tenant = await resolveTenant(context, {
+      const tenant = await buyerScope(await resolveTenant(context, {
         requestedAdminId: adminId,
         requestedBranchId: branchId,
-      });
+      }));
       const isPublic = tenant.mode === "public";
 
       // Scoped at the query, not after it — a wrong-tenant id must read as

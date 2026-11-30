@@ -56,6 +56,10 @@ export const staffBranches = async (context: any): Promise<any[]> => {
   return scope.branchids?.length ? scope.branchids : scope.branchid ? [scope.branchid] : [];
 };
 
+/** Switch on: a customer sees every branch's items; the order is split per branch when saved. */
+export const buyerScope = async <T extends { userType?: string; branchid?: any; adminid?: any }>(tenant: T): Promise<T> =>
+  tenant.userType === "party" && tenant.branchid && (await branchWiseOn(tenant.adminid)) ? { ...tenant, branchid: undefined, branchPinned: false } : tenant;
+
 export const branchScopeOf = async (context: any) => {
   const { on, scope } = await branchWiseScope(context);
   // Staff with extra branches (salesman, delivery) see the masters of every branch they work in.
@@ -123,7 +127,7 @@ export const withSplitOrders = (map: any) => {
     const home = String(input?.branchid || scope?.branchid || "");
     if (!on || !scope || !lines.length) return [await add(parent, { input }, context, info)];
     const allowed = new Set((scope.branchids?.length ? scope.branchids : scope.branchPinned ? [scope.branchid] : []).map(String));
-    const owner = !scope.branchPinned;
+    const owner = !scope.branchPinned || scope.userType === "party";
     const { ProductService } = await import("../models/products");
     const ids = lines.map((l) => oid(l.productserviceid)).filter(Boolean);
     const items: any[] = await ProductService.find({ _id: { $in: ids }, adminid: scope.adminid }).select("branchid").lean();
