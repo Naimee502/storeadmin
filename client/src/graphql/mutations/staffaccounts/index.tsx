@@ -113,6 +113,7 @@ export const LOGIN_STAFF = gql`
           id
           branchname
         }
+        branchids
         allowedmodules
         admin {
           id

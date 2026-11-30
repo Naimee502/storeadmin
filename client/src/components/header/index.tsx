@@ -27,6 +27,8 @@ interface HeaderProps {
   branches?: Branch[];
   selectedBranchId?: string;
   onBranchChange?: (id: string) => void;
+  /** Show the "All Branches" choice (not for staff). */
+  allBranches?: boolean;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -37,6 +39,7 @@ const Header: React.FC<HeaderProps> = ({
   branches = [],
   selectedBranchId,
   onBranchChange,
+  allBranches = true,
 }) => {
   const navigate = useNavigate();
   const selectedBranch = branches.find((b) => b.id === selectedBranchId);
@@ -129,7 +132,7 @@ const Header: React.FC<HeaderProps> = ({
             value={selectedBranchId}
             onChange={(e) => onBranchChange?.(e.target.value)}
           >
-            <option value="">All Branches</option>
+            {allBranches && <option value="">All Branches</option>}
             {branches.map((branch) => (
               <option key={branch.id} value={branch.id}>
                 {branch.branchname}

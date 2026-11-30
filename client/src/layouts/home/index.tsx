@@ -64,6 +64,11 @@ const HomeLayout: React.FC<{ children: React.ReactNode; hideNav?: boolean }> = (
 
   // Branch-wise: masters and item lists are asked by business only (branch goes in the header), so drop them on a branch change.
   const branchWise = useAppSelector((state: any) => state.adminsettings?.settings?.branchWiseMasters === true);
+  const settingsLoaded = useAppSelector((state: any) => !!state.adminsettings?.settings);
+  // Staff with extra branches (branch-wise on) switch among their own branches only.
+  const homeBranch: string = staff?.branchid?.id || "";
+  const staffBranchIds: string[] = type === "staff" && branchWise ? [homeBranch, ...(staff?.branchids || [])].filter(Boolean) : [];
+  const myBranches = type === "staff" ? branchesList.filter((b: any) => staffBranchIds.includes(b.id)) : branchesList;
   const lastBranch = useRef(selectedBranchId);
   useEffect(() => {
     if (lastBranch.current === selectedBranchId) return;
@@ -86,6 +91,13 @@ const HomeLayout: React.FC<{ children: React.ReactNode; hideNav?: boolean }> = (
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [selectedBranchId, dispatch]);
+
+  /** Staff: back to the home branch when the chosen one is no longer theirs. */
+  useEffect(() => {
+    if (type !== "staff" || !settingsLoaded || !homeBranch) return;
+    if (selectedBranchId !== homeBranch && !staffBranchIds.includes(selectedBranchId)) dispatch(setBranchId(homeBranch));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, settingsLoaded, homeBranch, selectedBranchId, staffBranchIds.join(",")]);
 
   /** Drop a saved branch no longer in this admin's list; only the automatic Main branch is auto-selected. */
   useEffect(() => {
@@ -119,8 +131,9 @@ const HomeLayout: React.FC<{ children: React.ReactNode; hideNav?: boolean }> = (
           title={type === 'admin' ? admin?.name : type === 'branch' ? branch?.branchname : staff?.name}
           onMenuClick={toggleSidebar}
           onLogoutClick={handleLogout}
-          isAdmin={type === 'branch' || type === 'staff' || (branchesList.length === 1 && !!branchesList[0].isMain)}
-          branches={branchesList}
+          isAdmin={type === 'branch' || (type === 'staff' && myBranches.length < 2) || (branchesList.length === 1 && !!branchesList[0].isMain)}
+          branches={myBranches}
+          allBranches={type !== 'staff'}
           selectedBranchId={selectedBranchId}
           onBranchChange={(id) => dispatch(setBranchId(id))}
         />
