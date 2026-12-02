@@ -680,9 +680,38 @@ const PartyReports: React.FC = () => {
         });
       });
 
+    // One kind only (e.g. just sales): no opening row; the balance runs over the rows shown.
+    if (appliedFilters.txnType) {
+      let run = 0;
+      return out.slice(1).filter((r) => r.txnType === appliedFilters.txnType).map((r) => {
+        run += Number(r.debit || 0) - Number(r.credit || 0);
+        return { ...r, runningBalance: label(run), balanceAdjust: "0.00" };
+      });
+    }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statementParty, salesInvoices, purchaseInvoices, salesReturns, purchaseReturns, payments, ledgers, appliedFilters]);
+
+  /** Kinds of entry the chosen party's statement can have, for the "Show" filter (follows the picker before Apply). */
+  const pickedParty = useMemo(
+    () => accounts.find((a: any) => a.id === (filters.partyid ?? appliedFilters.partyid)) || null,
+    [accounts, filters.partyid, appliedFilters.partyid]
+  );
+  const txnTypeOptions = useMemo(() => {
+    const t = pickedParty?.type;
+    const buy = isVendorParty(t);
+    const sell = isCustomerParty(t) || !buy;
+    return [
+      ...(sell ? [{ value: "Sale", label: "Sales" }, { value: "Credit Note", label: "Sales Return (Credit Note)" }] : []),
+      ...(buy ? [{ value: "Purchase", label: "Purchases" }, { value: "Debit Note", label: "Purchase Return (Debit Note)" }] : []),
+      { value: "Payment-In", label: "Payment In" },
+      { value: "Payment-Out", label: "Payment Out" },
+    ];
+  }, [pickedParty]);
+  // A kind the newly picked party cannot have is cleared, so Apply never shows an empty statement.
+  useEffect(() => {
+    if (filters.txnType && !txnTypeOptions.some((o) => o.value === filters.txnType)) setFilters((f) => ({ ...f, txnType: "" }));
+  }, [txnTypeOptions, filters.txnType]);
 
   // Table Switcher
 
@@ -698,6 +727,14 @@ const PartyReports: React.FC = () => {
             type: "select",
             options: statementPartyOptions,
             searchable: true,
+          },
+          {
+            name: "txnType",
+            label: "Show",
+            type: "select",
+            options: txnTypeOptions,
+            searchable: true,
+            placeholder: "All transactions",
           },
         ] as ReportFilterField[])
       : []),
