@@ -84,6 +84,144 @@ export const salesmanReportTypeDefs = gql`
     distanceM: Float
   }
 
+  type SalesmanReportRow {
+    salesmanid: ID!
+    salesmanname: String!
+    mobile: String
+    workingDays: Int!
+    plannedVisits: Int!
+    visitsDone: Int!
+    productive: Int!
+    noOrder: Int!
+    missed: Int!
+    pending: Int!
+    orders: Int!
+    phoneOrders: Int!
+    atShopOrders: Int!
+    awayOrders: Int!
+    orderValue: Float!
+    returns: Float!
+    netSales: Float!
+    collections: Float!
+    avgOrder: Float!
+    target: Float!
+    targetPct: Float!
+    monthTarget: Float!
+    km: Float!
+    "Orders of his parties he did not book (party app, website, office); not in his sales or target."
+    partyOrders: Int!
+    partyOrderValue: Float!
+  }
+
+  "One order or one call. result: order | noorder | missed | pending | partyorder. location: atshop | away | noshop | nogps | phone | none."
+  type SalesmanReportEntry {
+    key: ID!
+    date: String!
+    time: String
+    salesmanid: ID!
+    salesmanname: String!
+    routename: String
+    partyid: ID
+    partyname: String
+    partymobile: String
+    partycity: String
+    result: String!
+    reason: String
+    orderid: ID
+    orderNo: String
+    items: Int!
+    qty: Float!
+    amount: Float!
+    source: String
+    location: String!
+    distanceM: Float
+    latitude: Float
+    longitude: Float
+  }
+
+  type SalesmanReportDay {
+    date: String!
+    orders: Int!
+    orderValue: Float!
+    collections: Float!
+    productive: Int!
+    noOrder: Int!
+    missed: Int!
+    target: Float!
+    km: Float!
+  }
+
+  type SalesmanReport {
+    dateFrom: String!
+    dateTo: String!
+    geoRadiusM: Float!
+    rows: [SalesmanReportRow!]!
+    entries: [SalesmanReportEntry!]!
+    daily: [SalesmanReportDay!]!
+    lines: [SalesmanOrderLine!]!
+  }
+
+  type DeliveryReportRow {
+    deliveryboyid: ID!
+    deliveryboyname: String!
+    mobile: String
+    workingDays: Int!
+    delivered: Int!
+    deliveredValue: Float!
+    out: Int!
+    pending: Int!
+    openValue: Float!
+    collections: Float!
+    avgMinutes: Int!
+    atShop: Int!
+    away: Int!
+    km: Float!
+  }
+
+  "One bill. status: delivered | out | pending. location: atshop | away | noshop | nogps | none."
+  type DeliveryReportEntry {
+    key: ID!
+    invoiceid: ID!
+    invoiceNo: String
+    billdate: String!
+    deliveredDate: String
+    deliveredAt: String
+    dispatchedAt: String
+    deliveryboyid: ID!
+    deliveryboyname: String!
+    partyid: ID
+    partyname: String
+    partymobile: String
+    partycity: String
+    status: String!
+    items: Int!
+    amount: Float!
+    paymenttype: String
+    minutes: Int
+    location: String!
+    distanceM: Float
+    latitude: Float
+    longitude: Float
+  }
+
+  type DeliveryReportDay {
+    date: String!
+    delivered: Int!
+    deliveredValue: Float!
+    collections: Float!
+    km: Float!
+  }
+
+  type DeliveryReport {
+    dateFrom: String!
+    dateTo: String!
+    geoRadiusM: Float!
+    rows: [DeliveryReportRow!]!
+    entries: [DeliveryReportEntry!]!
+    daily: [DeliveryReportDay!]!
+    lines: [SalesmanOrderLine!]!
+  }
+
   type SalesmanOrderLine {
     orderid: ID!
     billnumber: String
@@ -194,6 +332,10 @@ export const salesmanReportTypeDefs = gql`
     getSalesmanCallLog(filter: SalesmanReportFilter!): [SalesmanCallLogRow!]!
     getSalesmanProductSales(filter: SalesmanReportFilter!): [SalesmanProductSalesRow!]!
     getSalesmanOrderLines(filter: SalesmanReportFilter!): [SalesmanOrderLine!]!
+    # Business and branch come from the login; a salesman login always gets his own figures.
+    getSalesmanReport(dateFrom: String!, dateTo: String!, salesmanid: ID): SalesmanReport!
+    # A delivery boy login always gets his own figures.
+    getDeliveryReport(dateFrom: String!, dateTo: String!, deliveryboyid: ID): DeliveryReport!
     getSalesmanDashboard(adminid: ID!, salesmanid: ID!, date: String): SalesmanDashboard!
     # Team ranking for a month (YYYY-MM): achievement % of target, then order value.
     getSalesmanLeaderboard(adminid: ID!, month: String, salesmanid: ID): SalesmanLeaderboard!

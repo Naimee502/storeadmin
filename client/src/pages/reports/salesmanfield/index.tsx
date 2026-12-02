@@ -1,792 +1,518 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery } from "@apollo/client";
+import {
+  Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend, Filler,
+} from "chart.js";
+import { Chart, Doughnut } from "react-chartjs-2";
 import HomeLayout from "../../../layouts/home";
 import ReportTable, { type ReportColumn } from "../../../components/reporttable";
-import { useStaffQuery } from "../../../graphql/hooks/staffaccounts";
-import { GET_LOCATION_PINGS, GET_LATEST_LOCATIONS, GET_TRAVEL_SUMMARY } from "../../../graphql/queries/locationping";
-import {
-  GET_SALESMAN_PERFORMANCE, GET_SALESMAN_CALL_LOG, GET_SALESMAN_ORDER_LINES,
-} from "../../../graphql/queries/salesmanreport";
-import { cumulativeKm } from "../../../utils/travel";
+import Modal from "../../../components/modal";
 import LiveTrackingMap from "../../../components/livetrackingmap";
+import FormField from "../../../components/formfiled";
+import { useStaffQuery } from "../../../graphql/hooks/staffaccounts";
+import { GET_LATEST_LOCATIONS, GET_LOCATION_PINGS, GET_TRAVEL_SUMMARY } from "../../../graphql/queries/locationping";
+import { GET_SALESMAN_REPORT } from "../../../graphql/queries/salesmanreport";
 import { useAppSelector } from "../../../redux/hooks";
 import { formatDateDMY, formatDateTimeDMY, todayYMD, shiftDaysYMD } from "../../../utils/helper";
-import { FaChartBar, FaListAlt, FaBullseye, FaBoxes, FaMapMarkedAlt } from "react-icons/fa";
-import FormField from "../../../components/formfiled";
 import { partyLabel } from "../../../utils/partylabel";
+import { FaChartBar, FaListAlt, FaMapMarkedAlt } from "react-icons/fa";
 
-// Salesman Field Report; all figures come from the server, same as the salesman app.
+ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend, Filler);
+
+// Salesman Report: Summary + Orders & Visits; figures come from getSalesmanReport, same as the salesman app.
 
 const TABS = [
-  { id: "overview", label: "Overview", icon: <FaChartBar className="text-[12px] text-amber-500" /> },
-  { id: "calls", label: "Call Statement", icon: <FaListAlt className="text-[12px] text-blue-500" /> },
-  { id: "targets", label: "Target vs Achievement", icon: <FaBullseye className="text-[12px] text-rose-500" /> },
-  { id: "products", label: "Sales Statement", icon: <FaBoxes className="text-[12px] text-violet-500" /> },
-  { id: "live", label: "Live Tracking", icon: <FaMapMarkedAlt className="text-[12px] text-emerald-500" /> },
+  { id: "summary", label: "Summary", icon: <FaChartBar className="text-[12px] text-indigo-500" /> },
+  { id: "detail", label: "Orders & Visits", icon: <FaListAlt className="text-[12px] text-emerald-500" /> },
 ];
 
-const STATUS: Record<string, { label: string; cls: string; bar: string }> = {
-  productive: { label: "Productive", cls: "bg-green-100 text-green-800", bar: "#16a34a" },
-  unproductive: { label: "Unproductive", cls: "bg-amber-100 text-amber-800", bar: "#f59e0b" },
-  missed: { label: "Missed", cls: "bg-red-100 text-red-700", bar: "#dc2626" },
-  pending: { label: "Pending", cls: "bg-gray-100 text-gray-600", bar: "#9ca3af" },
+const RESULT: Record<string, { label: string; cls: string }> = {
+  order: { label: "Order", cls: "bg-green-100 text-green-800" },
+  noorder: { label: "No order", cls: "bg-amber-100 text-amber-800" },
+  missed: { label: "Missed", cls: "bg-red-100 text-red-700" },
+  pending: { label: "Pending", cls: "bg-slate-100 text-slate-600" },
+  partyorder: { label: "Party order", cls: "bg-sky-100 text-sky-800" },
 };
 
-const inr = (n: any) =>
-  "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const RESULT_FILTERS = [
+  { value: "visits", label: "Orders & no-order visits" },
+  { value: "order", label: "Orders only" },
+  { value: "phone", label: "Phone orders" },
+  { value: "noorder", label: "No order" },
+  { value: "missed", label: "Missed" },
+  { value: "pending", label: "Pending today" },
+  { value: "partyorder", label: "Party's own orders (not in sales)" },
+  { value: "all", label: "Everything" },
+];
+
+const inr = (n: any) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
 const n2 = (n: any) => Number(n || 0).toFixed(2);
+const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+const dayLabel = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
-const geocodeCache: Record<string, string> = {};
+/** Where the order / call was made; text is what exports carry. */
+const placeText = (e: any) => {
+  switch (e.location) {
+    case "atshop": return `At shop (${km(e.distanceM)})`;
+    case "away": return `Away from shop (${km(e.distanceM)})`;
+    case "phone": return "Phone order";
+    case "noshop": return "Shop location not saved";
+    case "nogps": return "No GPS";
+    default: return "—";
+  }
+};
+const PLACE_CLS: Record<string, string> = {
+  atshop: "text-green-700", away: "text-red-600 font-semibold", phone: "text-sky-700", noshop: "text-amber-700", nogps: "text-slate-400",
+};
 
-// Compact one-line stat tile (full text on hover).
 const Tile: React.FC<{ label: string; value: string; sub?: string; tone?: string }> = ({ label, value, sub, tone }) => (
-  <div className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 min-w-0" title={sub ? `${label} — ${sub}` : label}>
+  <div className="rounded-md border border-slate-200 bg-white px-3 py-2 min-w-0">
     <div className="text-[11px] text-slate-500 truncate">{label}</div>
-    <div className={`text-[15px] font-semibold leading-tight truncate ${tone || "text-gray-800"}`}>{value}</div>
-    <div className="text-[11px] text-slate-400 truncate h-4">{sub || "\u00a0"}</div>
+    <div className={`text-[17px] font-semibold leading-tight truncate ${tone || "text-slate-800"}`}>{value}</div>
+    <div className="text-[11px] text-slate-400 truncate h-4">{sub || " "}</div>
   </div>
 );
 
 const Progress: React.FC<{ pct: number }> = ({ pct }) => {
-  const p = Math.max(0, Math.min(pct, 100));
-  const color = pct >= 100 ? "#16a34a" : pct >= 60 ? "#2563eb" : pct >= 30 ? "#f59e0b" : "#dc2626";
+  const color = pct >= 100 ? "#16a34a" : pct >= 60 ? "#4f46e5" : pct >= 30 ? "#f59e0b" : "#dc2626";
   return (
-    <div className="flex items-center gap-2 min-w-[140px]">
-      <div className="flex-1 h-2 rounded bg-gray-200 overflow-hidden">
-        <div style={{ width: `${p}%`, background: color }} className="h-2" />
+    <div className="flex items-center gap-2 min-w-[120px]">
+      <div className="flex-1 h-1.5 rounded bg-slate-200 overflow-hidden">
+        <div style={{ width: `${Math.max(0, Math.min(pct, 100))}%`, background: color }} className="h-1.5" />
       </div>
-      <span className="text-xs font-semibold w-12 text-right">{pct.toFixed(0)}%</span>
-    </div>
-  );
-};
-
-/** Day-by-day call outcome bars + order value. */
-const DailyChart: React.FC<{ daily: any[] }> = ({ daily }) => {
-  const maxCalls = Math.max(1, ...daily.map((d) => d.productive + d.unproductive + d.missed + d.pending));
-  const maxAmt = Math.max(1, ...daily.map((d) => d.amount));
-  if (!daily.length) return null;
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3 mb-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <div className="text-[13px] font-semibold text-slate-800">Daily calls &amp; order value</div>
-        <div className="flex flex-wrap gap-3 text-[12px] text-gray-600">
-          {["productive", "unproductive", "missed", "pending"].map((k) => (
-            <span key={k} className="flex items-center gap-1">
-              <span className="inline-block w-3 h-3 rounded-sm" style={{ background: STATUS[k].bar }} />
-              {STATUS[k].label}
-            </span>
-          ))}
-          <span className="flex items-center gap-1">
-            <span className="inline-block w-3 h-1 rounded" style={{ background: "#2563eb" }} /> Order value
-          </span>
-        </div>
-      </div>
-      <div className="overflow-x-auto">
-        <div className="flex items-end gap-1 h-36" style={{ minWidth: daily.length * 22 }}>
-          {daily.map((d) => {
-            const total = d.productive + d.unproductive + d.missed + d.pending;
-            return (
-              <div
-                key={d.date}
-                className="flex-1 flex flex-col items-center justify-end h-full relative"
-                title={`${formatDateDMY(d.date)}\nProductive ${d.productive} · Unproductive ${d.unproductive} · Missed ${d.missed} · Pending ${d.pending}\nOrders ${d.orders} · ${inr(d.amount)}`}
-              >
-                <div
-                  className="absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full"
-                  style={{ bottom: `calc(${(d.amount / maxAmt) * 100}% - 3px)`, background: d.amount ? "#2563eb" : "transparent" }}
-                />
-                <div className="w-full max-w-[18px] flex flex-col-reverse" style={{ height: `${(total / maxCalls) * 100}%` }}>
-                  {["productive", "unproductive", "missed", "pending"].map((k) =>
-                    d[k] ? <div key={k} style={{ flex: d[k], background: STATUS[k].bar }} /> : null
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="flex gap-1 mt-1" style={{ minWidth: daily.length * 22 }}>
-          {daily.map((d, i) => (
-            <div key={d.date} className="flex-1 text-center text-[10px] text-gray-400">
-              {daily.length <= 14 || i % Math.ceil(daily.length / 14) === 0 ? d.date.slice(8, 10) + "/" + d.date.slice(5, 7) : ""}
-            </div>
-          ))}
-        </div>
-      </div>
+      <span className="text-[12px] font-semibold w-10 text-right">{pct.toFixed(0)}%</span>
     </div>
   );
 };
 
 const SalesmanFieldReport: React.FC = () => {
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("summary");
+  const [view, setView] = useState<"order" | "product">("order");
+  const [mapOpen, setMapOpen] = useState(false);
+  const [mapSel, setMapSel] = useState({ date: todayYMD(), salesmanid: "" });
   const { type, admin, branch, staff } = useAppSelector((s: any) => s.auth);
-  const selectedBranchId = useAppSelector((s: any) => s.selectedBranch?.branchId);
-  const adminId = type === "admin" ? admin?.id : type === "branch" ? branch?.admin?.id : type === "staff" ? staff?.admin?.id : undefined;
-  const branchId = type === "admin" ? selectedBranchId : type === "branch" ? branch?.id : type === "staff" ? staff?.branchid?.id : undefined;
+  const adminId = type === "admin" ? admin?.id : type === "branch" ? branch?.admin?.id : staff?.admin?.id;
 
   const { data: staffData } = useStaffQuery();
   const salesmen = [...(staffData?.getStaffAccounts || [])].filter((s: any) => s.role?.toLowerCase() === "salesman");
 
-  // ── Shared filter (all tabs except Live Tracking) ──
-  const [draft, setDraft] = useState({ fromDate: shiftDaysYMD(-29), toDate: todayYMD(), salesmanid: "" });
-  const [applied, setApplied] = useState(draft);
-  const reportFilter = useMemo(() => ({
-    adminid: adminId,
-    branchid: branchId || undefined,
-    salesmanid: applied.salesmanid || undefined,
-    dateFrom: applied.fromDate,
-    dateTo: applied.toDate,
-  }), [adminId, branchId, applied]);
-  const skip = !adminId || !applied.fromDate || !applied.toDate;
+  const blank = { fromDate: todayYMD().slice(0, 8) + "01", toDate: todayYMD(), salesmanid: "" };
+  const [draft, setDraft] = useState(blank);
+  const [applied, setApplied] = useState(blank);
+  // Party / product / result narrow what is already loaded, so they apply at once.
+  const [partyid, setPartyid] = useState("");
+  const [category, setCategory] = useState("");
+  const [productid, setProductid] = useState("");
+  const [unit, setUnit] = useState("");
+  const [groupBy, setGroupBy] = useState<"product" | "category" | "unit">("product");
+  const [result, setResult] = useState("visits");
 
-  const { data: perfLive, previousData: perfPrev, loading: perfLoading } = useQuery(GET_SALESMAN_PERFORMANCE, {
-    variables: { filter: reportFilter }, skip: skip || (tab !== "overview" && tab !== "targets" && tab !== "products"), fetchPolicy: "cache-and-network",
+  const { data: live, previousData, loading } = useQuery(GET_SALESMAN_REPORT, {
+    variables: { dateFrom: applied.fromDate, dateTo: applied.toDate, salesmanid: applied.salesmanid || undefined },
+    skip: !adminId || !applied.fromDate || !applied.toDate,
+    fetchPolicy: "cache-and-network",
   });
-  const { data: logLive, previousData: logPrev, loading: logLoading } = useQuery(GET_SALESMAN_CALL_LOG, {
-    variables: { filter: reportFilter }, skip: skip || tab !== "calls", fetchPolicy: "cache-and-network",
-  });
-  // Keep the previous result visible while a new filter loads.
-  const perfData = perfLive ?? perfPrev;
-  const logData = logLive ?? logPrev;
-  const perf: any[] = (perfData as any)?.getSalesmanPerformance || [];
-  const callLog: any[] = (logData as any)?.getSalesmanCallLog || [];
+  const rep: any = (live ?? previousData)?.getSalesmanReport;
+  const rows: any[] = rep?.rows || [];
+  const entries: any[] = rep?.entries || [];
+  const lines: any[] = rep?.lines || [];
+  const daily: any[] = rep?.daily || [];
 
-  // ReportTable wants filter state even when we render our own filter bar.
+  const totals = useMemo(() => {
+    const t: any = { orders: 0, orderValue: 0, netSales: 0, collections: 0, visitsDone: 0, plannedVisits: 0, target: 0, phone: 0, away: 0, atShop: 0, noOrder: 0, missed: 0, km: 0, partyOrders: 0, partyValue: 0 };
+    rows.forEach((r) => {
+      t.orders += r.orders; t.orderValue += r.orderValue; t.netSales += r.netSales; t.collections += r.collections;
+      t.visitsDone += r.visitsDone; t.plannedVisits += r.plannedVisits; t.target += r.target;
+      t.phone += r.phoneOrders; t.away += r.awayOrders; t.atShop += r.atShopOrders; t.noOrder += r.noOrder; t.missed += r.missed; t.km += r.km || 0; t.partyOrders += r.partyOrders || 0; t.partyValue += r.partyOrderValue || 0;
+    });
+    t.targetPct = t.target ? (t.netSales / t.target) * 100 : 0;
+    return t;
+  }, [rows]);
+
+  const salesmanLabel = useMemo(() => {
+    const m = new Map<string, string>(rows.map((r) => [r.salesmanid, partyLabel({ name: r.salesmanname, mobile: r.mobile })]));
+    return (id: string, name: string) => m.get(id) || name;
+  }, [rows]);
+  const unitOf = (l: any) => l.unitname || l.baseunitname || "";
+  const lineFilterOn = !!(category || productid || unit);
+  const lineMatch = useMemo(() => (l: any) =>
+    (!partyid || l.partyid === partyid) && (!category || (l.categoryname || "Uncategorised") === category) &&
+    (!productid || l.productid === productid) && (!unit || unitOf(l) === unit), [partyid, category, productid, unit]);
+  // Each order's final amount is shared over its lines, so product totals equal the order value.
+  const lineValue = useMemo(() => {
+    const orderAmt = new Map<string, number>(entries.filter((e) => e.orderid).map((e) => [e.orderid, e.amount]));
+    const base = new Map<string, number>();
+    lines.forEach((l) => base.set(l.orderid, (base.get(l.orderid) || 0) + (l.amount || 0)));
+    return (l: any) => {
+      const b = base.get(l.orderid) || 0;
+      return b ? ((orderAmt.get(l.orderid) ?? b) * (l.amount || 0)) / b : 0;
+    };
+  }, [entries, lines]);
+  // Lines of each order that pass the category / product / unit filter.
+  const linesOf = useMemo(() => {
+    const m = new Map<string, any[]>();
+    lines.filter(lineMatch).forEach((l) => m.set(l.orderid, [...(m.get(l.orderid) || []), l]));
+    return m;
+  }, [lines, lineMatch]);
+  const lineText = (l: any) => `${l.productname}${l.variantname ? ` (${l.variantname})` : ""} × ${+Number(l.qty).toFixed(2)} ${unitOf(l)}`.trim();
+
+  // ── Summary ──
+  const summaryRows = useMemo(() => [...rows].sort((a, b) => b.netSales - a.netSales).map((r) => ({
+    ...r,
+    salesman: partyLabel({ name: r.salesmanname, mobile: r.mobile }),
+    visits: `${r.visitsDone} / ${r.plannedVisits}`,
+    orderValueF: n2(r.orderValue), returnsF: n2(r.returns), netSalesF: n2(r.netSales), collectionsF: n2(r.collections), targetF: n2(r.target),
+    achieved: `${r.targetPct.toFixed(0)}%`,
+    kmF: n2(r.km),
+    partyOwn: r.partyOrders ? `${r.partyOrders} · ₹${n2(r.partyOrderValue)}` : "—",
+    where: [r.atShopOrders && `${r.atShopOrders} at shop`, r.awayOrders && `${r.awayOrders} away`, r.phoneOrders && `${r.phoneOrders} phone`].filter(Boolean).join(" · ") || "—",
+  })), [rows]);
+
+  const openSalesman = (id: string) => {
+    const d = { ...applied, salesmanid: id };
+    setDraft(d); setApplied(d); setResult("visits"); setTab("detail");
+  };
+
+  const summaryColumns: ReportColumn[] = [
+    { label: "Salesman", key: "salesman", render: (r: any) => (
+      <button type="button" className="text-left leading-tight" onClick={() => openSalesman(r.salesmanid)}>
+        <div className="font-medium text-indigo-600 hover:underline">{r.salesmanname}</div>
+        {!!r.mobile && <div className="text-[11px] text-slate-500">{r.mobile}</div>}
+      </button>
+    ) },
+    { label: "Working Days", key: "workingDays", numeric: true },
+    { label: "Distance (KM)", key: "kmF", numeric: true },
+    { label: "Visits (Done / Planned)", key: "visits" },
+    { label: "Orders", key: "orders", numeric: true },
+    { label: "Order Value (₹)", key: "orderValueF", numeric: true },
+    { label: "Returns (₹)", key: "returnsF", numeric: true },
+    { label: "Net Sales (₹)", key: "netSalesF", numeric: true },
+    { label: "Collection (₹)", key: "collectionsF", numeric: true },
+    { label: "Target (₹)", key: "targetF", numeric: true },
+    { label: "Achieved", key: "achieved", render: (r: any) => <Progress pct={r.targetPct} /> },
+    { label: "Order Location", key: "where" },
+    { label: "Party's Own Orders", key: "partyOwn" },
+  ];
+
+  const trendData = useMemo(() => ({
+    labels: daily.map((d) => dayLabel(d.date)),
+    datasets: [
+      { type: "bar" as const, label: "Order value (₹)", data: daily.map((d) => d.orderValue), backgroundColor: "rgba(79, 70, 229, 0.75)", borderRadius: 3, order: 2 },
+      { type: "line" as const, label: "Collection (₹)", data: daily.map((d) => d.collections), borderColor: "#10b981", backgroundColor: "rgba(16, 185, 129, 0.15)", fill: true, tension: 0.3, pointRadius: 2, order: 1 },
+      { type: "line" as const, label: "Daily target (₹)", data: daily.map((d) => d.target), borderColor: "#f59e0b", borderDash: [5, 4], pointRadius: 0, fill: false, order: 0 },
+    ],
+  }), [daily]);
+  const trendOptions: any = {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: { legend: { position: "top", labels: { font: { size: 11 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: (c: any) => `${c.dataset.label}: ${inr(c.parsed.y)}` } } },
+    scales: { y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: (v: any) => inr(v) } }, x: { ticks: { font: { size: 10 } } } },
+  };
+  const visitData = {
+    labels: ["Order", "No order", "Missed"],
+    datasets: [{ data: [rows.reduce((a, r) => a + r.productive, 0), totals.noOrder, totals.missed], backgroundColor: ["#16a34a", "#f59e0b", "#dc2626"], borderWidth: 0 }],
+  };
+  const placeData = {
+    labels: ["At shop", "Away from shop", "Phone order", "No GPS"],
+    datasets: [{ data: [totals.atShop, totals.away, totals.phone, Math.max(0, totals.orders - totals.atShop - totals.away - totals.phone)], backgroundColor: ["#16a34a", "#dc2626", "#0ea5e9", "#cbd5e1"], borderWidth: 0 }],
+  };
+  const ringOptions: any = { responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend: { position: "right", labels: { font: { size: 11 }, boxWidth: 12 } } } };
+
+  // ── Orders & Visits ──
+  const detailRows = useMemo(() => entries
+    .filter((e) => !partyid || e.partyid === partyid)
+    .filter((e) => !lineFilterOn || (e.orderid && linesOf.has(e.orderid)))
+    .filter((e) => result === "all" ? true
+      : result === "visits" ? e.result === "order" || e.result === "noorder"
+      : result === "phone" ? e.location === "phone"
+      : e.result === result)
+    .map((e) => {
+      const ls = e.orderid ? linesOf.get(e.orderid) || [] : [];
+      // With a category / product / unit filter the amount is only those lines' share of the order.
+      const amount = lineFilterOn ? ls.reduce((t, l) => t + lineValue(l), 0) : e.amount;
+      return {
+        ...e,
+        when: `${formatDateDMY(e.date)}${e.time ? " " + new Date(e.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : ""}`,
+        salesman: salesmanLabel(e.salesmanid, e.salesmanname),
+        party: partyLabel({ name: e.partyname, mobile: e.partymobile, city: e.partycity }),
+        products: ls.map(lineText),
+        route: e.routename || "—",
+        resultLabel: RESULT[e.result]?.label + (e.reason ? ` (${e.reason})` : ""),
+        order: e.orderNo || "—",
+        amountF: e.result === "order" || e.result === "partyorder" ? n2(amount) : "",
+        place: placeText(e),
+      };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }), [entries, partyid, lineFilterOn, linesOf, lineValue, result, salesmanLabel]);
+
+  const detailColumns: ReportColumn[] = [
+    { label: "Date & Time", key: "when" },
+    { label: "Salesman", key: "salesman" },
+    { label: "Party", key: "party" },
+    { label: "Route", key: "route" },
+    { label: "Result", key: "resultLabel", render: (r: any) => (
+      <span className={`px-2 py-0.5 rounded text-[12px] font-semibold ${RESULT[r.result]?.cls || ""}`} title={r.reason || ""}>{RESULT[r.result]?.label}</span>
+    ) },
+    { label: "Order No", key: "order" },
+    { label: "Products (Qty Unit)", key: "products" },
+    { label: "Amount (₹)", key: "amountF", numeric: true },
+    { label: "Order Location", key: "place", render: (r: any) => (
+      <span className={`text-[12px] ${PLACE_CLS[r.location] || "text-slate-400"}`}>
+        {r.place}
+        {r.latitude != null && r.longitude != null && (
+          <a className="ml-1.5 text-indigo-600 hover:underline" target="_blank" rel="noreferrer"
+            href={`https://www.google.com/maps?q=${r.latitude},${r.longitude}`}>Map</a>
+        )}
+      </span>
+    ) },
+  ];
+
+  // Qty per sold unit ("4 Box, 6 Pkt"); different units are never added together.
+  const qtyText = (byUnit: Map<string, number>) => Array.from(byUnit, ([u, q]) => `${+q.toFixed(2)} ${u}`.trim()).join(", ");
+  const productRows = useMemo(() => {
+    const keyOf = (l: any) => groupBy === "product" ? l.productid : groupBy === "category" ? l.categoryname || "Uncategorised" : unitOf(l) || "—";
+    const m = new Map<string, any>();
+    lines.filter(lineMatch).forEach((l) => {
+      const k = keyOf(l);
+      const x = m.get(k) || { name: groupBy === "product" ? l.productname : k, category: l.categoryname || "Uncategorised", base: l.baseunitname || "",
+        baseQty: 0, byUnit: new Map<string, number>(), value: 0, orders: new Set(), parties: new Set(), products: new Set() };
+      x.byUnit.set(unitOf(l), (x.byUnit.get(unitOf(l)) || 0) + (Number(l.qty) || 0));
+      x.baseQty += Number(l.baseqty ?? l.qty) || 0;
+      x.value += lineValue(l);
+      x.orders.add(l.orderid); x.products.add(l.productid); if (l.partyid) x.parties.add(l.partyid);
+      m.set(k, x);
+    });
+    const all = Array.from(m.values());
+    const total = all.reduce((t, x) => t + x.value, 0) || 1;
+    return all.sort((a, b) => b.value - a.value).map((x, i) => ({
+      rank: i + 1, name: x.name, category: x.category, products: x.products.size, qty: qtyText(x.byUnit),
+      baseQty: `${+x.baseQty.toFixed(2)} ${x.base}`.trim(),
+      orders: x.orders.size, parties: x.parties.size, valueF: n2(x.value), share: `${((x.value / total) * 100).toFixed(1)}%`,
+    }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, lineMatch, lineValue, groupBy]);
+  const productColumns: ReportColumn[] = [
+    { label: "Rank", key: "rank" },
+    { label: groupBy === "product" ? "Product" : groupBy === "category" ? "Category" : "Unit", key: "name" },
+    ...(groupBy === "product" ? [{ label: "Category", key: "category" }] : [{ label: "Products", key: "products", numeric: true }]),
+    { label: "Qty Sold (by Unit)", key: "qty" },
+    ...(groupBy === "product" ? [{ label: "Total in Base Unit", key: "baseQty" }] : []),
+    { label: "Orders", key: "orders", numeric: true },
+    { label: "Parties", key: "parties", numeric: true },
+    { label: "Value (₹)", key: "valueF", numeric: true },
+    { label: "Share", key: "share" },
+  ];
+
+  const partyOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    entries.forEach((e) => e.partyid && m.set(e.partyid, partyLabel({ name: e.partyname, mobile: e.partymobile, city: e.partycity })));
+    return Array.from(m, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [entries]);
+  const productOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    lines.filter((l) => !category || (l.categoryname || "Uncategorised") === category).forEach((l) => m.set(l.productid, l.productname));
+    return Array.from(m, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [lines, category]);
+  const listOf = (vals: string[]) => Array.from(new Set(vals.filter(Boolean))).sort().map((v) => ({ value: v, label: v }));
+  const categoryOptions = useMemo(() => listOf(lines.map((l) => l.categoryname || "Uncategorised")), [lines]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const unitOptions = useMemo(() => listOf(lines.filter((l) => !productid || l.productid === productid).map(unitOf)), [lines, productid]);
+
+  // ── Map: everyone's current location, or one salesman's full route and KM for a day ──
+  const locFilter = { adminid: adminId, role: "salesman", staffid: mapSel.salesmanid || undefined, dateFrom: mapSel.date, dateTo: mapSel.date };
+  const { data: locData } = useQuery(GET_LATEST_LOCATIONS, { variables: { filter: locFilter }, skip: !mapOpen || !adminId, fetchPolicy: "cache-and-network" });
+  const { data: trailData } = useQuery(GET_LOCATION_PINGS, { variables: { filter: locFilter }, skip: !mapOpen || !adminId || !mapSel.salesmanid, fetchPolicy: "cache-and-network" });
+  const { data: travelData } = useQuery(GET_TRAVEL_SUMMARY, { variables: { filter: locFilter }, skip: !mapOpen || !adminId, fetchPolicy: "cache-and-network" });
+  const travel: any[] = (travelData as any)?.getTravelSummary || [];
+  const trip = mapSel.salesmanid ? travel.find((t) => t.staffid === mapSel.salesmanid) : null;
+  const openMap = () => { setMapSel({ date: applied.toDate, salesmanid: applied.salesmanid }); setMapOpen(true); };
+
   const [tf, setTf] = useState<{ [k: string]: any }>({});
   const [taf, setTaf] = useState<{ [k: string]: any }>({});
-
-  // ── Overview ──
-  const totals = useMemo(() => {
-    const t: any = { planned: 0, productive: 0, unproductive: 0, missed: 0, pending: 0, offRoute: 0, orders: 0, amount: 0, collections: 0, km: 0 };
-    perf.forEach((p) => {
-      t.planned += p.plannedCalls; t.productive += p.productiveCalls; t.unproductive += p.unproductiveCalls;
-      t.missed += p.missedCalls; t.pending += p.pendingCalls; t.offRoute += p.offRouteCalls;
-      t.orders += p.orders; t.amount += p.orderAmount; t.collections += p.collections; t.km += p.km;
-    });
-    t.calls = t.productive + t.unproductive;
-    t.productivity = t.calls ? (t.productive / t.calls) * 100 : 0;
-    t.coverage = t.planned ? ((t.planned - t.missed - t.pending) / t.planned) * 100 : 0;
-    t.aov = t.orders ? t.amount / t.orders : 0;
-    return t;
-  }, [perf]);
-
-  const dailyAll = useMemo(() => {
-    const m = new Map<string, any>();
-    perf.forEach((p) => p.daily.forEach((d: any) => {
-      const x = m.get(d.date) || { date: d.date, planned: 0, productive: 0, unproductive: 0, missed: 0, pending: 0, orders: 0, amount: 0, collections: 0 };
-      Object.keys(x).forEach((k) => { if (k !== "date") x[k] += d[k] || 0; });
-      m.set(d.date, x);
-    }));
-    return Array.from(m.values()).sort((a, b) => a.date.localeCompare(b.date));
-  }, [perf]);
-
-  const perfRows = useMemo(() => [...perf]
-    .sort((a, b) => b.orderAmount - a.orderAmount)
-    .map((p, i) => ({
-      rank: i + 1,
-      name: p.salesmanname,
-      route: (p.routes ?? []).join(", ") || "—",
-      planned: p.plannedCalls,
-      productive: p.productiveCalls,
-      unproductive: p.unproductiveCalls,
-      missed: p.missedCalls,
-      pending: p.pendingCalls,
-      offRoute: p.offRouteCalls,
-      productivity: `${p.productivityPct.toFixed(0)}%`,
-      coverage: `${p.coveragePct.toFixed(0)}%`,
-      orders: p.orders,
-      onRoute: p.ordersOnRoute,
-      offRouteOrders: p.ordersOffRoute,
-      amount: n2(p.orderAmount),
-      aov: n2(p.avgOrderValue),
-      qty: p.totalQty,
-      lines: p.linesSold,
-      collections: n2(p.collections),
-      km: n2(p.km),
-      days: p.workingDays,
-    })), [perf]);
-
-  const perfColumns: ReportColumn[] = [
-    { label: "Rank", key: "rank" },
-    { label: "Salesman", key: "name" },
-    { label: "Route", key: "route" },
-    { label: "Planned Calls", key: "planned", numeric: true },
-    { label: "Productive", key: "productive", numeric: true },
-    { label: "Unproductive", key: "unproductive", numeric: true },
-    { label: "Missed", key: "missed", numeric: true },
-    { label: "Pending (today)", key: "pending", numeric: true },
-    { label: "Productivity %", key: "productivity" },
-    { label: "Route Coverage %", key: "coverage" },
-    { label: "Orders", key: "orders", numeric: true },
-    { label: "Order Value (₹)", key: "amount", numeric: true },
-    { label: "Avg Order (₹)", key: "aov", numeric: true },
-    { label: "Qty", key: "qty", numeric: true },
-    { label: "Products Sold", key: "lines", numeric: true },
-    { label: "Collections (₹)", key: "collections", numeric: true },
-    { label: "KM", key: "km", numeric: true },
-    { label: "Working Days", key: "days", numeric: true },
-  ];
-
-  // ── Call statement ──
-  const [statusFilter, setStatusFilter] = useState("all");
-  const callRows = useMemo(() => callLog
-    .filter((r) => statusFilter === "all" || (statusFilter === "offroute" ? !r.onRoute : r.status === statusFilter))
-    .map((r, i) => ({
-      seqNo: i + 1,
-      date: formatDateDMY(r.date),
-      day: r.day || "",
-      salesman: r.salesmanname,
-      route: r.routename || "—",
-      party: partyLabel({ name: r.partyname, mobile: r.partymobile, city: r.partycity }),
-      status: r.status,
-      statusLabel: STATUS[r.status]?.label || r.status,
-      plan: r.onRoute ? "On route" : "Off route",
-      time: r.visitTime ? new Date(r.visitTime).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "",
-      orderNo: r.orderNo || "",
-      amount: r.orderAmount != null ? n2(r.orderAmount) : "",
-      reason: r.reason || "",
-      distance: r.distanceM != null ? `${Math.round(r.distanceM)} m` : "",
-    })), [callLog, statusFilter]);
-
-  const callCounts = useMemo(() => {
-    const c: any = { all: callLog.length, productive: 0, unproductive: 0, missed: 0, pending: 0, offroute: 0 };
-    callLog.forEach((r) => { c[r.status]++; if (!r.onRoute) c.offroute++; });
-    return c;
-  }, [callLog]);
-
-  const callColumns: ReportColumn[] = [
-    { label: "Seq No", key: "seqNo" },
-    { label: "Date", key: "date" },
-    { label: "Day", key: "day" },
-    { label: "Salesman", key: "salesman" },
-    { label: "Route", key: "route" },
-    { label: "Party", key: "party" },
-    {
-      label: "Call Status", key: "statusLabel",
-      render: (row: any) => (
-        <span className={`px-2 py-0.5 rounded text-xs font-semibold ${STATUS[row.status]?.cls || ""}`}>{row.statusLabel}</span>
-      ),
-    },
-    { label: "Plan", key: "plan" },
-    { label: "Visit Time", key: "time" },
-    { label: "Order No", key: "orderNo" },
-    { label: "Order Value (₹)", key: "amount", numeric: true },
-    { label: "No-order Reason", key: "reason" },
-    { label: "Distance from Party", key: "distance" },
-  ];
-
-  // ── Targets ──
-  const targetRows = useMemo(() => [...perf]
-    .sort((a, b) => b.monthTarget - a.monthTarget || b.monthAchieved - a.monthAchieved)
-    .map((p, i) => ({
-      rank: i + 1,
-      name: p.salesmanname,
-      month: p.targetMonth,
-      target: n2(p.monthTarget),
-      achieved: n2(p.monthAchieved),
-      remaining: n2(p.monthRemaining),
-      pctNum: p.monthAchievedPct,
-      pct: `${p.monthAchievedPct.toFixed(0)}%`,
-      status: !p.monthTarget ? "No target set" : p.monthAchievedPct >= 100 ? "Achieved" : "Not achieved",
-    })), [perf]);
-  const targetColumns: ReportColumn[] = [
-    { label: "Rank (by target)", key: "rank" },
-    { label: "Salesman", key: "name" },
-    { label: "Month", key: "month" },
-    { label: "Monthly Target (₹)", key: "target", numeric: true },
-    { label: "Achieved (₹)", key: "achieved", numeric: true },
-    { label: "Remaining (₹)", key: "remaining", numeric: true },
-    { label: "Achieved %", key: "pct", render: (r: any) => <Progress pct={r.pctNum} /> },
-    {
-      label: "Status", key: "status",
-      render: (r: any) => (
-        <span className={`px-2 py-0.5 rounded text-xs font-semibold ${
-          r.status === "Achieved" ? "bg-green-100 text-green-800" : r.status === "No target set" ? "bg-gray-100 text-gray-600" : "bg-red-100 text-red-700"}`}>
-          {r.status}
-        </span>
-      ),
-    },
-  ];
-  const biggestTarget = [...perf].sort((a, b) => b.monthTarget - a.monthTarget)[0];
-  const bestAchiever = [...perf].filter((p) => p.monthTarget > 0).sort((a, b) => b.monthAchievedPct - a.monthAchievedPct)[0];
-  const topSeller = [...perf].sort((a, b) => b.monthAchieved - a.monthAchieved)[0];
-
-  // Sales statement: every order line.
-  const { data: linesLive, previousData: linesPrev, loading: linesLoading } = useQuery(GET_SALESMAN_ORDER_LINES, {
-    variables: { filter: reportFilter }, skip: skip || tab !== "products", fetchPolicy: "cache-and-network",
-  });
-  const linesAll: any[] = ((linesLive ?? linesPrev) as any)?.getSalesmanOrderLines || [];
-  const [stView, setStView] = useState<"order" | "party" | "product" | "category" | "unit">("order");
-  const unitLabel = (l: any) => l.unitname || l.baseunitname || "—";
-  // One party / category / product / unit picked from the dropdown ("" = all).
-  const [stSel, setStSel] = useState("");
-  useEffect(() => { setStSel(""); }, [stView]);
-  const selKeyOf = (l: any) =>
-    stView === "party" || stView === "order" ? String(l.partyid || l.partyname)
-    : stView === "category" ? String(l.categoryid || "none")
-    : stView === "product" ? String(l.productid)
-    : unitLabel(l);
-  const selLabelOf = (l: any) =>
-    stView === "party" || stView === "order" ? `${l.partyname || "—"}${l.partymobile ? ` (${l.partymobile})` : ""}`
-    : stView === "category" ? (l.categoryname || "Uncategorised")
-    : stView === "product" ? l.productname
-    : unitLabel(l);
-  const stOptions = useMemo(() => {
-    const m = new Map<string, string>();
-    linesAll.forEach((l) => m.set(selKeyOf(l), selLabelOf(l)));
-    return Array.from(m, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linesAll, stView]);
-  const stSelName = stOptions.find((o) => o.id === stSel)?.name || "";
-  // Order-wise only: pick one order (list follows the chosen party).
-  const [stOrder, setStOrder] = useState("");
-  useEffect(() => { setStOrder(""); }, [stView, stSel]);
-  const stOrderOptions = useMemo(() => {
-    if (stView !== "order") return [];
-    const m = new Map<string, any>();
-    linesAll.filter((l) => !stSel || selKeyOf(l) === stSel).forEach((l) => {
-      const x = m.get(l.orderid) || { id: l.orderid, date: l.date, bill: l.billnumber, party: l.partyname, amount: 0 };
-      x.amount += l.amount; m.set(l.orderid, x);
-    });
-    return Array.from(m.values()).sort((a, b) => b.date.localeCompare(a.date) || String(b.bill).localeCompare(String(a.bill)))
-      .map((o) => ({ id: o.id, name: `SO-${o.bill} · ${formatDateDMY(o.date)} · ${o.party} · ${inr(o.amount)}` }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linesAll, stView, stSel]);
-  const stLines = useMemo(() => linesAll.filter((l) =>
-    (!stSel || selKeyOf(l) === stSel) && (stView !== "order" || !stOrder || l.orderid === stOrder)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [linesAll, stSel, stView, stOrder]);
-  // One party / category / unit picked → list its products; one product → its orders.
-  const stShow: "order" | "party" | "product" | "category" | "unit" =
-    !stSel ? stView : stView === "product" ? "order" : stView === "order" ? "order" : "product";
-  const stSelLabel = { order: "Party", party: "Party", product: "Product", category: "Category", unit: "Unit" }[stView];
-  const baseLabel = (l: any) => (l.unitqty > 1 && l.baseunitname ? l.baseunitname : "");
-
-  // Header — like the top of the daily sales sheet.
-  const stHead = useMemo(() => {
-    const orders = new Set(stLines.map((l) => l.orderid));
-    const parties = new Set(stLines.map((l) => l.partyid));
-    const routes = new Set<string>();
-    perf.forEach((p) => (p.routes || []).forEach((r: string) => routes.add(r)));
-    const productive = perf.reduce((a, p) => a + p.productiveCalls, 0);
-    const unproductive = perf.reduce((a, p) => a + p.unproductiveCalls, 0);
-    return {
-      salesman: applied.salesmanid ? (salesmen.find((s: any) => s.id === applied.salesmanid)?.name || "—") : "All salesmen",
-      routes: Array.from(routes).join(", ") || "—",
-      tc: productive + unproductive, pc: productive, nc: unproductive,
-      productivity: productive + unproductive ? (productive / (productive + unproductive)) * 100 : 0,
-      orders: orders.size, parties: parties.size,
-      items: new Set(stLines.map((l) => `${l.productid}|${l.variantname}|${l.unitname}`)).size,
-      qty: stLines.reduce((a, l) => a + l.qty, 0),
-      amount: stLines.reduce((a, l) => a + l.amount, 0),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stLines, perf, applied.salesmanid]);
-
-  // One statement, five views, all in the standard report table.
-  const stTable = useMemo(() => {
-    const grand = stLines.reduce((a, l) => a + l.amount, 0) || 1;
-    const share = (amt: number) => `${((amt / grand) * 100).toFixed(1)}%`;
-    const group = (keyOf: (l: any) => string, init: (l: any) => any) => {
-      const m = new Map<string, any>();
-      stLines.forEach((l) => {
-        const k = keyOf(l);
-        const x = m.get(k) || { ...init(l), _orders: new Set(), _products: new Set(), _parties: new Set(), qty: 0, baseqty: 0, amount: 0 };
-        x._orders.add(l.orderid); x._products.add(`${l.productid}|${l.variantname}|${l.unitname}`); x._parties.add(l.partyid);
-        x.qty += l.qty; x.baseqty += l.baseqty; x.amount += l.amount;
-        m.set(k, x);
-      });
-      return Array.from(m.values()).sort((a, b) => b.amount - a.amount);
-    };
-    const qtyOf = (x: any) => Number(x.qty.toFixed(2));
-
-    if (stShow === "order") {
-      return {
-        title: "Order-wise statement",
-        file: "SalesStatement_OrderWise",
-        columns: [
-          { label: "#", key: "seqNo" }, { label: "Date", key: "date" }, { label: "Order No", key: "orderNo" },
-          { label: "Salesman", key: "salesman" }, { label: "Route", key: "route" },
-          { label: "Party", key: "party" },
-          { label: "Category", key: "category" }, { label: "Product", key: "product" }, { label: "Variant", key: "variant" },
-          { label: "Unit", key: "unit" }, { label: "Qty", key: "qty", numeric: true },
-          { label: "Rate (₹)", key: "rate" }, { label: "Disc / unit (₹)", key: "discount" }, { label: "Amount (₹)", key: "amount", numeric: true },
-        ] as ReportColumn[],
-        rows: stLines.map((l, i) => ({
-          seqNo: i + 1, date: formatDateDMY(l.date), orderNo: l.billnumber ? `SO-${l.billnumber}` : "—",
-          salesman: l.salesmanname, route: l.routename || "—",
-          party: partyLabel({ name: l.partyname, mobile: l.partymobile, city: l.partycity }) || "—",
-          category: l.categoryname || "Uncategorised", product: l.productname, variant: l.variantname || "—",
-          unit: unitLabel(l), qty: l.qty,
-          rate: n2(l.rate), discount: n2(l.discount), amount: n2(l.amount),
-        })),
-      };
-    }
-    if (stShow === "party") {
-      return {
-        title: "Party-wise statement",
-        file: "SalesStatement_PartyWise",
-        columns: [
-          { label: "Rank", key: "rank" }, { label: "Party", key: "party" }, { label: "Salesman", key: "salesman" },
-          { label: "Orders", key: "orders", numeric: true }, { label: "Items", key: "items", numeric: true },
-          { label: "Qty", key: "qty", numeric: true }, { label: "Amount (₹)", key: "amount", numeric: true }, { label: "Share", key: "share" },
-        ] as ReportColumn[],
-        rows: group((l) => l.partyid || l.partyname, (l) => ({ party: partyLabel({ name: l.partyname, mobile: l.partymobile, city: l.partycity }) || "—", partyKey: l.partyid || l.partyname }))
-          .map((x, i) => ({
-            rank: i + 1, party: x.party,
-            salesman: Array.from(new Set(stLines.filter((l) => (l.partyid || l.partyname) === x.partyKey).map((l) => l.salesmanname))).join(", ") || "—",
-            orders: x._orders.size, items: x._products.size, qty: qtyOf(x), amount: n2(x.amount), share: share(x.amount),
-          })),
-      };
-    }
-    if (stShow === "product") {
-      return {
-        title: "Product-wise statement",
-        file: "SalesStatement_ProductWise",
-        columns: [
-          { label: "Rank", key: "rank" }, { label: "Category", key: "category" }, { label: "Product", key: "product" },
-          { label: "Variant", key: "variant" }, { label: "Unit", key: "unit" },
-          { label: "Qty", key: "qty", numeric: true },
-          { label: "Parties", key: "parties", numeric: true }, { label: "Orders", key: "orders", numeric: true },
-          { label: "Avg Rate (₹)", key: "rate" }, { label: "Amount (₹)", key: "amount", numeric: true }, { label: "Share", key: "share" },
-        ] as ReportColumn[],
-        rows: group((l) => `${l.productid}|${l.variantname || ""}|${l.unitname || ""}`, (l) => ({
-          category: l.categoryname || "Uncategorised", product: l.productname, variant: l.variantname || "—", unit: unitLabel(l), base: baseLabel(l),
-        })).map((x, i) => ({
-          rank: i + 1, category: x.category, product: x.product, variant: x.variant, unit: x.unit,
-          qty: qtyOf(x),
-          parties: x._parties.size, orders: x._orders.size, rate: n2(x.qty ? x.amount / x.qty : 0),
-          amount: n2(x.amount), share: share(x.amount),
-        })),
-      };
-    }
-    if (stShow === "category") {
-      return {
-        title: "Category-wise statement",
-        file: "SalesStatement_CategoryWise",
-        columns: [
-          { label: "Rank", key: "rank" }, { label: "Category", key: "category" },
-          { label: "Items", key: "items", numeric: true }, { label: "Parties", key: "parties", numeric: true },
-          { label: "Orders", key: "orders", numeric: true }, { label: "Qty", key: "qty", numeric: true },
-          { label: "Amount (₹)", key: "amount", numeric: true }, { label: "Share", key: "share" },
-        ] as ReportColumn[],
-        rows: group((l) => l.categoryid || "none", (l) => ({ category: l.categoryname || "Uncategorised" })).map((x, i) => ({
-          rank: i + 1, category: x.category, items: x._products.size, parties: x._parties.size,
-          orders: x._orders.size, qty: qtyOf(x), amount: n2(x.amount), share: share(x.amount),
-        })),
-      };
-    }
-    return {
-      title: "Unit-wise statement",
-      file: "SalesStatement_UnitWise",
-      columns: [
-        { label: "Rank", key: "rank" }, { label: "Unit", key: "unit" },
-        { label: "Items", key: "items", numeric: true }, { label: "Parties", key: "parties", numeric: true },
-        { label: "Orders", key: "orders", numeric: true }, { label: "Qty", key: "qty", numeric: true },
-        { label: "Amount (₹)", key: "amount", numeric: true }, { label: "Share", key: "share" },
-      ] as ReportColumn[],
-      rows: group((l) => unitLabel(l), (l) => ({ unit: unitLabel(l) })).map((x, i) => ({
-        rank: i + 1, unit: x.unit, items: x._products.size, parties: x._parties.size,
-        orders: x._orders.size, qty: qtyOf(x), amount: n2(x.amount), share: share(x.amount),
-      })),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stLines, stShow]);
-
-  // ── Live tracking (own date + salesman, shown ABOVE the map) ──
-  const [trkDraft, setTrkDraft] = useState({ date: todayYMD(), salesmanid: "" });
-  const [trk, setTrk] = useState(trkDraft);
-  const locFilter = useMemo(() => ({
-    role: "salesman",
-    staffid: trk.salesmanid || undefined,
-    dateFrom: trk.date || undefined,
-    dateTo: trk.date || undefined,
-  }), [trk]);
-  // Location queries only on the Live tab; full trail once a salesman is picked.
-  const isLive = tab === "live";
-  const { data: locationsData } = useQuery(GET_LATEST_LOCATIONS, {
-    variables: { filter: { adminid: adminId, ...locFilter } },
-    skip: !adminId || !isLive,
-    fetchPolicy: "cache-and-network",
-  });
-  const { data: trailData } = useQuery(GET_LOCATION_PINGS, {
-    variables: { filter: { adminid: adminId, ...locFilter } },
-    skip: !adminId || !isLive || !trk.salesmanid,
-    fetchPolicy: "cache-and-network",
-  });
-  const { data: dayTravelData } = useQuery(GET_TRAVEL_SUMMARY, {
-    variables: { filter: { adminid: adminId, ...locFilter } },
-    skip: !adminId || !isLive,
-    fetchPolicy: "cache-and-network",
-  });
-  const dayTravel: any[] = (dayTravelData as any)?.getTravelSummary || [];
-  const locations = (locationsData as any)?.getLatestLocations || [];
-  const trail = trk.salesmanid ? ((trailData as any)?.getLocationPings || []) : [];
-  const showingTrail = !!trk.salesmanid;
-  const trackingPings = showingTrail ? trail : locations;
-  const [locationNames, setLocationNames] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (tab !== "live") return;
-    const keys: string[] = Array.from(new Set<string>(
-      trackingPings.filter((p: any) => p.latitude != null && p.longitude != null)
-        .map((p: any) => `${Number(p.latitude).toFixed(4)},${Number(p.longitude).toFixed(4)}`)
-    )).filter((k: string) => !(k in geocodeCache));
-    if (!keys.length) return;
-    let cancelled = false;
-    const next = (i: number) => {
-      if (cancelled || i >= keys.length) return;
-      const [lat, lon] = keys[i].split(",");
-      fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=16&addressdetails=0`, { headers: { Accept: "application/json" } })
-        .then((r) => r.json())
-        .then((j) => { geocodeCache[keys[i]] = j?.display_name || `${lat}, ${lon}`; })
-        .catch(() => { geocodeCache[keys[i]] = `${lat}, ${lon}`; })
-        .finally(() => {
-          if (!cancelled) {
-            setLocationNames((p) => ({ ...p, [keys[i]]: geocodeCache[keys[i]] }));
-            setTimeout(() => next(i + 1), 1100);
-          }
-        });
-    };
-    next(0);
-    return () => { cancelled = true; };
-  }, [trackingPings, tab]);
-
-  const trackingData = useMemo(() => {
-    const running = showingTrail ? cumulativeKm(trackingPings) : [];
-    const kmOf = (sid?: string) => dayTravel.find((t: any) => t.staffid === sid)?.km ?? 0;
-    return trackingPings.map((p: any, idx: number) => {
-      const key = p.latitude != null && p.longitude != null ? `${Number(p.latitude).toFixed(4)},${Number(p.longitude).toFixed(4)}` : "";
-      return {
-        seqNo: idx + 1,
-        staffName: p.staffid?.name || "-",
-        lastSeen: p.pingedAt ? formatDateTimeDMY(p.pingedAt) : "-",
-        location: key ? (geocodeCache[key] || locationNames[key] || "Resolving…") : "-",
-        accuracy: p.accuracy != null ? Math.round(p.accuracy) : "-",
-        battery: p.battery != null ? `${Math.round(p.battery)}%` : "-",
-        km: (showingTrail ? running[idx] : kmOf(p.staffid?.id)).toFixed(2),
-      };
-    });
-  }, [trackingPings, locationNames, dayTravel, showingTrail]);
-  const trailSummary = showingTrail ? dayTravel.find((t: any) => t.staffid === trk.salesmanid) : null;
-  const trackingColumns: ReportColumn[] = [
-    { label: "Seq No", key: "seqNo" },
-    { label: "Salesman", key: "staffName" },
-    { label: showingTrail ? "Time" : "Last Seen", key: "lastSeen" },
-    { label: "Location", key: "location" },
-    { label: "Accuracy (m)", key: "accuracy" },
-    { label: "Battery", key: "battery" },
-    { label: showingTrail ? "KM (so far)" : "Today's KM", key: "km" },
-  ];
+  const tableProps = { filters: tf, setFilters: setTf, appliedFilters: taf, setAppliedFilters: setTaf, showExport: true, showCsv: true, showPdf: true, moduleId: "reports.salesmanfield" };
+  const salesmanName = salesmen.find((s: any) => s.id === applied.salesmanid)?.name;
+  const period = `${formatDateDMY(applied.fromDate)} to ${formatDateDMY(applied.toDate)}${salesmanName ? ` · ${salesmanName}` : ""}`;
 
   const inputCls = "h-8 rounded-md border border-slate-300 bg-white px-2 text-[13px] w-full";
-  const salesmanSelect = (value: string, onChange: (v: string) => void) => (
-    <FormField label="" name="salesman" type="select" placeholder="All salesmen" value={value}
-      options={salesmen.map((s: any) => ({ value: s.id, label: s.name }))} onChange={(e: any) => onChange(e.target.value || "")} />
-  );
-
-  const FilterBar = (
-    <div className="rounded-lg border border-slate-200 bg-white p-3 mb-3">
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-        <label className="text-[12px] font-medium text-slate-600">From Date
-          <input type="date" className={inputCls} value={draft.fromDate} onChange={(e) => setDraft({ ...draft, fromDate: e.target.value })} />
-        </label>
-        <label className="text-[12px] font-medium text-slate-600">To Date
-          <input type="date" className={inputCls} value={draft.toDate} onChange={(e) => setDraft({ ...draft, toDate: e.target.value })} />
-        </label>
-        <label className="text-[12px] font-medium text-slate-600">Salesman
-          {salesmanSelect(draft.salesmanid, (v) => setDraft({ ...draft, salesmanid: v }))}
-        </label>
-        <div className="flex gap-2">
-          <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-indigo-600 px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-indigo-700" onClick={() => setApplied(draft)}>Apply</button>
-          <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50" onClick={() => {
-            const d = { fromDate: shiftDaysYMD(-29), toDate: todayYMD(), salesmanid: "" };
-            setDraft(d); setApplied(d);
-          }}>Reset</button>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-1.5 mt-2">
-        {[
-          { l: "Today", f: todayYMD(), t: todayYMD() },
-          { l: "Yesterday", f: shiftDaysYMD(-1), t: shiftDaysYMD(-1) },
-          { l: "Last 7 days", f: shiftDaysYMD(-6), t: todayYMD() },
-          { l: "This month", f: todayYMD().slice(0, 8) + "01", t: todayYMD() },
-          { l: "Last 30 days", f: shiftDaysYMD(-29), t: todayYMD() },
-        ].map((q) => (
-          <button key={q.l} type="button" className="inline-flex h-7 items-center rounded-full border border-slate-300 bg-white px-2.5 text-[12px] font-medium text-slate-700 hover:bg-slate-50"
-            onClick={() => { const d = { ...draft, fromDate: q.f, toDate: q.t }; setDraft(d); setApplied(d); }}>
-            {q.l}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-
-  const tableProps = { filters: tf, setFilters: setTf, appliedFilters: taf, setAppliedFilters: setTaf, showExport: true, showCsv: true, showPdf: true };
+  const chip = (on: boolean) => `inline-flex h-7 items-center rounded-full border px-2.5 text-[12px] font-medium ${on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`;
+  const lastMonthEnd = shiftDaysYMD(-Number(todayYMD().slice(8, 10)));
 
   return (
     <HomeLayout>
-      <div className="w-full p-4 font-sans">
-        <div className="flex flex-wrap gap-2 mb-3">
+      <div className="w-full p-4 font-sans text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
           {TABS.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium cursor-pointer ${
-                tab === t.id ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
-              <span>{t.icon}</span><span>{t.label}</span>
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium ${tab === t.id ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
+              {t.icon}<span>{t.label}</span>
             </button>
           ))}
+          <button type="button" onClick={openMap}
+            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50">
+            <FaMapMarkedAlt className="text-emerald-500" /> Map
+          </button>
         </div>
 
-        {tab !== "live" && FilterBar}
-        {tab !== "live" && (perfLoading || logLoading || linesLoading) && (
-          <div className="text-xs text-gray-500 -mt-2 mb-3 flex items-center gap-2">
-            <span className="inline-block w-3 h-3 rounded-full border-2 border-gray-300 border-t-slate-700 animate-spin" />
-            Updating report…
+        <div className="rounded-lg border border-slate-200 bg-white p-3 mb-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-2 items-end">
+            <label className="text-[12px] font-medium text-slate-600">From Date
+              <input type="date" className={inputCls} value={draft.fromDate} onChange={(e) => setDraft({ ...draft, fromDate: e.target.value })} />
+            </label>
+            <label className="text-[12px] font-medium text-slate-600">To Date
+              <input type="date" className={inputCls} value={draft.toDate} onChange={(e) => setDraft({ ...draft, toDate: e.target.value })} />
+            </label>
+            <label className="text-[12px] font-medium text-slate-600">Salesman
+              <FormField label="" name="salesman" type="select" searchable placeholder="All salesmen" value={draft.salesmanid}
+                options={salesmen.map((s: any) => ({ value: s.id, label: s.name }))} onChange={(e: any) => setDraft({ ...draft, salesmanid: e.target.value || "" })} />
+            </label>
+            <label className="text-[12px] font-medium text-slate-600">Party
+              <FormField label="" name="party" type="select" searchable placeholder="All parties" value={partyid}
+                options={partyOptions} onChange={(e: any) => setPartyid(e.target.value || "")} />
+            </label>
+            <label className="text-[12px] font-medium text-slate-600">Category
+              <FormField label="" name="category" type="select" searchable placeholder="All categories" value={category}
+                options={categoryOptions} onChange={(e: any) => { setCategory(e.target.value || ""); setProductid(""); }} />
+            </label>
+            <label className="text-[12px] font-medium text-slate-600">Product
+              <FormField label="" name="product" type="select" searchable placeholder="All products" value={productid}
+                options={productOptions} onChange={(e: any) => { setProductid(e.target.value || ""); setUnit(""); }} />
+            </label>
+            <label className="text-[12px] font-medium text-slate-600">Unit
+              <FormField label="" name="unit" type="select" searchable placeholder="All units" value={unit}
+                options={unitOptions} onChange={(e: any) => setUnit(e.target.value || "")} />
+            </label>
+            <div className="flex gap-2">
+              <button type="button" className="inline-flex h-8 items-center rounded-md bg-indigo-600 px-3.5 text-[13px] font-semibold text-white hover:bg-indigo-700" onClick={() => setApplied(draft)}>Apply</button>
+              <button type="button" className="inline-flex h-8 items-center rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50"
+                onClick={() => { setDraft(blank); setApplied(blank); setPartyid(""); setCategory(""); setProductid(""); setUnit(""); setResult("visits"); }}>Reset</button>
+            </div>
           </div>
-        )}
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {[
+              { l: "Today", f: todayYMD(), t: todayYMD() },
+              { l: "Yesterday", f: shiftDaysYMD(-1), t: shiftDaysYMD(-1) },
+              { l: "Last 7 Days", f: shiftDaysYMD(-6), t: todayYMD() },
+              { l: "This Month", f: todayYMD().slice(0, 8) + "01", t: todayYMD() },
+              { l: "Last Month", f: lastMonthEnd.slice(0, 8) + "01", t: lastMonthEnd },
+            ].map((q) => (
+              <button key={q.l} type="button" className={chip(applied.fromDate === q.f && applied.toDate === q.t)}
+                onClick={() => { const d = { ...draft, fromDate: q.f, toDate: q.t }; setDraft(d); setApplied(d); }}>{q.l}</button>
+            ))}
+            {loading && <span className="text-[12px] text-slate-500 self-center ml-2">Updating…</span>}
+          </div>
+        </div>
 
-        {tab === "overview" && (
-          <>
-            {/* All 9 tiles in one row on a desktop screen; wraps on smaller ones. */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-2 mb-3">
-              <Tile label="Planned" value={String(totals.planned)} sub={`${totals.coverage.toFixed(0)}% covered`} />
-              <Tile label="Productive" value={String(totals.productive)} tone="text-green-700" sub="Visited + order" />
-              <Tile label="Unproductive" value={String(totals.unproductive)} tone="text-amber-600" sub="No order" />
-              <Tile label="Missed" value={String(totals.missed)} tone="text-red-600" sub={totals.pending ? `${totals.pending} pending today` : "Not visited"} />
-              <Tile label="Productivity" value={`${totals.productivity.toFixed(0)}%`} sub={`${totals.calls} calls made`} />
-              <Tile label="Orders" value={String(totals.orders)} sub={`Avg ${inr(totals.aov)}`} />
-              <Tile label="Order value" value={inr(totals.amount)} tone="text-blue-700" sub="Total booked" />
-              <Tile label="Collections" value={inr(totals.collections)} tone="text-emerald-700" sub="Received" />
-              <Tile label="Distance" value={`${totals.km.toFixed(1)} km`} sub="Travelled" />
-            </div>
-            <DailyChart daily={dailyAll} />
-            <ReportTable moduleId="reports.salesmanfield" title="Salesman Performance (ranked by order value)"
-              columns={perfColumns} data={perfRows} isLoading={false} exportFileName="SalesmanPerformance" showTotals {...tableProps} />
-          </>
-        )}
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 mb-3">
+          <Tile label="Orders" value={String(totals.orders)} sub={[totals.phone && `${totals.phone} by phone`, totals.partyOrders && `+${totals.partyOrders} by party ${inr(totals.partyValue)}`].filter(Boolean).join(" · ") || "Booked by salesmen"} />
+          <Tile label="Order Value" value={inr(totals.orderValue)} tone="text-indigo-700" sub="With GST" />
+          <Tile label="Net Sales" value={inr(totals.netSales)} sub="After returns" />
+          <Tile label="Collection" value={inr(totals.collections)} tone="text-emerald-700" sub="Received" />
+          <Tile label="Visits" value={`${totals.visitsDone} / ${totals.plannedVisits}`} sub={`${totals.missed} missed on working days`} />
+          <Tile label="Distance" value={`${totals.km.toFixed(1)} km`} sub="Travelled (GPS)" />
+          <Tile label="Target Achieved" value={`${totals.targetPct.toFixed(0)}%`} tone={totals.targetPct >= 100 ? "text-green-700" : "text-slate-800"} sub={`of ${inr(totals.target)}`} />
+        </div>
 
-        {tab === "calls" && (
+        {tab === "summary" && (
           <>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {[
-                { k: "all", l: "All calls" }, { k: "productive", l: "Productive" }, { k: "unproductive", l: "Unproductive" },
-                { k: "missed", l: "Missed" }, { k: "pending", l: "Pending" }, { k: "offroute", l: "Off route" },
-              ].map((c) => (
-                <button key={c.k} type="button" onClick={() => setStatusFilter(c.k)}
-                  className={`inline-flex h-7 items-center rounded-full border px-2.5 text-[12px] font-medium ${statusFilter === c.k ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
-                  {c.l} ({callCounts[c.k] ?? 0})
-                </button>
-              ))}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-3">
+              <div className="lg:col-span-2 rounded-md border border-slate-200 bg-white p-3">
+                <div className="text-[13px] font-semibold text-slate-800">Daily order value vs collection</div>
+                <div className="text-[11px] text-slate-500 mb-2">Bars: orders booked · Green: money received · Dashed: target per day</div>
+                <div className="h-64"><Chart type="bar" data={trendData as any} options={trendOptions} /></div>
+              </div>
+              <div className="grid grid-rows-2 gap-3">
+                <div className="rounded-md border border-slate-200 bg-white p-3">
+                  <div className="text-[13px] font-semibold text-slate-800 mb-1">Visit result</div>
+                  <div className="h-24"><Doughnut data={visitData} options={ringOptions} /></div>
+                </div>
+                <div className="rounded-md border border-slate-200 bg-white p-3">
+                  <div className="text-[13px] font-semibold text-slate-800 mb-1">Where orders were taken</div>
+                  <div className="h-24"><Doughnut data={placeData} options={ringOptions} /></div>
+                </div>
+              </div>
             </div>
-            <ReportTable moduleId="reports.salesmanfield" title="Call Statement (every planned and visited party, day by day)"
-              columns={callColumns} data={callRows} isLoading={false} exportFileName="SalesmanCallStatement" showTotals {...tableProps} />
-          </>
-        )}
-
-        {tab === "targets" && (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
-              <Tile label="Biggest monthly target" value={biggestTarget ? inr(biggestTarget.monthTarget) : "—"} sub={biggestTarget?.salesmanname} />
-              <Tile label="Highest achievement" value={bestAchiever ? `${bestAchiever.monthAchievedPct.toFixed(0)}%` : "—"} tone="text-green-700" sub={bestAchiever?.salesmanname} />
-              <Tile label="Top seller this month" value={topSeller ? inr(topSeller.monthAchieved) : "—"} tone="text-blue-700" sub={topSeller?.salesmanname} />
-            </div>
-            <p className="text-xs text-gray-500 mb-2">
-              Target month = the month of the To Date ({applied.toDate.slice(0, 7)}). Target comes from Staff Accounts → Target Amount; achieved = order value booked by the salesman in that month (cancelled orders excluded).
+            <ReportTable title="Salesman Summary" columns={summaryColumns} data={summaryRows} isLoading={loading && !rep}
+              exportFileName="SalesmanSummary" pdfSubtitle={[period]} showTotals {...tableProps} />
+            <p className="text-[11px] text-slate-500 mt-2">
+              Working days come from attendance or field activity; missed visits count only on those days. Party's own orders (party app, website or office) are shown apart and are not in the salesman's sales or target. Target is the monthly target for the days in the range. Click a salesman to see his orders and visits.
             </p>
-            <ReportTable moduleId="reports.salesmanfield" title="Monthly Target vs Achievement"
-              columns={targetColumns} data={targetRows} isLoading={false} exportFileName="SalesmanTargets" showTotals {...tableProps} />
           </>
         )}
 
-        {tab === "products" && (
+        {tab === "detail" && (
           <>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {[
-                { k: "order", l: "Order-wise" }, { k: "party", l: "Party-wise" }, { k: "product", l: "Product-wise" },
-                { k: "category", l: "Category-wise" }, { k: "unit", l: "Unit-wise" },
-              ].map((v) => (
-                <button key={v.k} type="button" onClick={() => setStView(v.k as any)}
-                  className={`inline-flex h-7 items-center rounded-full border px-2.5 text-[12px] font-medium ${stView === v.k ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>
-                  {v.l}
+            <div className="flex flex-wrap items-center gap-2 mb-3">
+              <div className="inline-flex rounded-md border border-slate-300 overflow-hidden">
+                {[{ k: "order", l: "Order-wise" }, { k: "product", l: "Product-wise" }].map((v) => (
+                  <button key={v.k} type="button" onClick={() => setView(v.k as any)}
+                    className={`h-8 px-3 text-[13px] font-medium ${view === v.k ? "bg-indigo-600 text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`}>{v.l}</button>
+                ))}
+              </div>
+              {view === "product" && (
+                <div className="inline-flex items-center gap-1.5 text-[12px] text-slate-600">
+                  Group by
+                  {(["product", "category", "unit"] as const).map((g) => (
+                    <button key={g} type="button" onClick={() => setGroupBy(g)} className={chip(groupBy === g)}>
+                      {g === "product" ? "Product" : g === "category" ? "Category" : "Unit"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {view === "order" && (
+                <div className="min-w-[220px]">
+                  <FormField label="" name="result" type="select" searchable value={result} options={RESULT_FILTERS}
+                    onChange={(e: any) => setResult(e.target.value || "visits")} />
+                </div>
+              )}
+            </div>
+            {view === "order" ? (
+              <ReportTable key={`o|${result}|${partyid}|${category}|${productid}|${unit}`} title="Orders & Visits" columns={detailColumns} data={detailRows}
+                isLoading={loading && !rep} exportFileName="SalesmanOrdersVisits" pdfSubtitle={[period]} showTotals {...tableProps} />
+            ) : (
+              <ReportTable key={`p|${groupBy}|${partyid}|${category}|${productid}|${unit}`} title={groupBy === "product" ? "Product-wise Sales" : groupBy === "category" ? "Category-wise Sales" : "Unit-wise Sales"} columns={productColumns} data={productRows}
+                isLoading={loading && !rep} exportFileName="SalesmanProductSales" pdfSubtitle={[period]} showTotals {...tableProps} />
+            )}
+          </>
+        )}
+
+        <Modal isOpen={mapOpen} onClose={() => setMapOpen(false)} title={mapSel.salesmanid ? "Salesman Route" : "Current Location of Salesmen"} size="xl">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end mb-2">
+            <label className="text-[12px] font-medium text-slate-600">Date
+              <input type="date" className={inputCls} value={mapSel.date} onChange={(e) => setMapSel({ ...mapSel, date: e.target.value })} />
+            </label>
+            <label className="text-[12px] font-medium text-slate-600 sm:col-span-2">Salesman
+              <FormField label="" name="mapSalesman" type="select" searchable placeholder="All salesmen (current location)" value={mapSel.salesmanid}
+                options={salesmen.map((s: any) => ({ value: s.id, label: s.name }))} onChange={(e: any) => setMapSel({ ...mapSel, salesmanid: e.target.value || "" })} />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+            {mapSel.salesmanid ? (
+              <>
+                <Tile label="Distance" value={`${(trip?.km ?? 0).toFixed(2)} km`} sub="Whole day" />
+                <Tile label="Started" value={trip?.firstAt ? formatDateTimeDMY(trip.firstAt) : "—"} sub="First location" />
+                <Tile label="Last Seen" value={trip?.lastAt ? formatDateTimeDMY(trip.lastAt) : "—"} sub="Current location" />
+                <Tile label="GPS Points" value={String(trip?.points ?? 0)} />
+              </>
+            ) : (
+              <>
+                <Tile label="Salesmen on Map" value={String(((locData as any)?.getLatestLocations || []).length)} />
+                <Tile label="Total Distance" value={`${travel.reduce((a, t) => a + (t.km || 0), 0).toFixed(2)} km`} sub="All salesmen, this day" />
+              </>
+            )}
+          </div>
+          <LiveTrackingMap latest={(locData as any)?.getLatestLocations || []} trail={mapSel.salesmanid ? (trailData as any)?.getLocationPings || [] : []} height={440} />
+          {!mapSel.salesmanid && travel.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-600">
+              {travel.map((t) => (
+                <button key={t.staffid} type="button" className="hover:text-indigo-600" onClick={() => setMapSel({ ...mapSel, salesmanid: t.staffid })}>
+                  {t.staffname}: <b>{Number(t.km || 0).toFixed(2)} km</b>
                 </button>
               ))}
             </div>
-            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-              <label className="text-[12px] font-medium text-slate-600 flex items-center gap-2">
-                {stSelLabel}
-                <div className="min-w-[220px]">
-                  <FormField label="" name="stSel" type="select" placeholder="All" value={stSel}
-                    options={stOptions.map((o) => ({ value: o.id, label: o.name }))} onChange={(e: any) => setStSel(e.target.value || "")} />
-                </div>
-              </label>
-              {stView === "order" && (
-                <label className="text-[12px] font-medium text-slate-600 flex items-center gap-2">
-                  Order
-                  <div className="min-w-[260px]">
-                    <FormField label="" name="stOrder" type="select" placeholder="All orders" value={stOrder}
-                      options={stOrderOptions.map((o) => ({ value: o.id, label: o.name }))} onChange={(e: any) => setStOrder(e.target.value || "")} />
-                  </div>
-                </label>
-              )}
-              <div className="text-xs text-gray-500 flex flex-wrap gap-x-4 gap-y-1">
-                <span>Salesman <b className="text-gray-800">{stHead.salesman}</b></span>
-                <span>Calls <b className="text-gray-800">{stHead.tc}</b></span>
-                <span>Productive <b className="text-green-700">{stHead.pc}</b></span>
-                <span>No order <b className="text-amber-600">{stHead.nc}</b></span>
-                <span>Orders <b className="text-gray-800">{stHead.orders}</b></span>
-                <span>Parties <b className="text-gray-800">{stHead.parties}</b></span>
-                <span>Amount <b className="text-blue-700">{inr(stHead.amount)}</b></span>
-              </div>
-            </div>
-            <ReportTable key={`${stView}|${stSel}|${stOrder}`} moduleId="reports.salesmanfield" title={stOrder ? `Order ${stOrderOptions.find((o) => o.id === stOrder)?.name.split(" · ")[0] || ""}`.trim() : stSel ? `${stSelLabel}: ${stSelName}` : stTable.title}
-              columns={stTable.columns} data={stTable.rows} isLoading={linesLoading && !linesAll.length}
-              exportFileName={stSel ? `${stTable.file}_${stSelName.replace(/[^A-Za-z0-9]+/g, "_")}` : stTable.file} showTotals {...tableProps} />
-          </>
-        )}
-
-        {tab === "live" && (
-          <>
-            <div className="rounded-lg border border-slate-200 bg-white p-3 mb-3">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-                <label className="text-[12px] font-medium text-slate-600">Date
-                  <input type="date" className={inputCls} value={trkDraft.date} onChange={(e) => setTrkDraft({ ...trkDraft, date: e.target.value })} />
-                </label>
-                <label className="text-[12px] font-medium text-slate-600">Salesman
-                  {salesmanSelect(trkDraft.salesmanid, (v) => setTrkDraft({ ...trkDraft, salesmanid: v }))}
-                </label>
-                <div className="flex gap-2">
-                  <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-indigo-600 px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-indigo-700" onClick={() => setTrk(trkDraft)}>Apply</button>
-                  <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50" onClick={() => {
-                    const d = { date: todayYMD(), salesmanid: "" }; setTrkDraft(d); setTrk(d);
-                  }}>Reset</button>
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mt-2">
-                {showingTrail
-                  ? "Full trail of the selected salesman for the day (green = punch-in / start, blue = latest)."
-                  : "Latest known location of every salesman. Pick a salesman to see the full route for the day."}
-                {" "}GPS is recorded only while the salesman is punched in with the app open.
-              </p>
-            </div>
-
-            {showingTrail && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-                <Tile label="Distance covered" value={`${(trailSummary?.km ?? 0).toFixed(2)} km`} />
-                <Tile label="First location" value={trailSummary?.firstAt ? formatDateTimeDMY(trailSummary.firstAt) : "-"} />
-                <Tile label="Last location" value={trailSummary?.lastAt ? formatDateTimeDMY(trailSummary.lastAt) : "-"} />
-                <Tile label="Points recorded" value={String(trailSummary?.points ?? 0)} />
-              </div>
-            )}
-
-            <div className="mb-3">
-              <LiveTrackingMap latest={locations} trail={trail} height={440} />
-            </div>
-
-            <ReportTable moduleId="reports.salesmanfield"
-              title={showingTrail ? "Live Location (Full Day Trail)" : "Live Location (Latest per Salesman)"}
-              columns={trackingColumns} data={trackingData} exportFileName="SalesmanLiveLocation"
-              filters={tf} setFilters={setTf} appliedFilters={taf} setAppliedFilters={setTaf} showCsv />
-          </>
-        )}
+          )}
+          <p className="text-[11px] text-slate-500 mt-2">Green pin = start of the day, blue = current location, line = route taken. GPS is recorded only while the salesman is punched in with the app open.</p>
+        </Modal>
       </div>
     </HomeLayout>
   );

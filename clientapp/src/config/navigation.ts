@@ -7,9 +7,9 @@ import {
   ProductDetail, OrderDetail, OrderEdit, CartScreen, AddLedgerEntry, SubParties, PartyStock, SubPartyDetail, Booking, MyBookings, MyTickets, MyTicket, MyRepairs, MyRepair, MyContracts, MyMemberships, MyPoints, MyPrescriptions, MyPrescription, MyStitching, MyStitchingOrder,
   // Salesman
   SalesmanDashboard, SalesmanRoutes, SalesmanOrders, SalesmanAttendance, SalesmanProfile,
-  RoutePartyVisit, SalesmanCatalog, SalesmanCart, CollectPayment, AddPartyToRoute, ManagePartyRoute, SalesmanCreateParty, SalesmanParties, SalesmanLeaderboard,
+  RoutePartyVisit, SalesmanCatalog, SalesmanCart, CollectPayment, AddPartyToRoute, ManagePartyRoute, SalesmanCreateParty, SalesmanParties, SalesmanLeaderboard, SalesmanMyReport,
   // Delivery boy
-  DeliveryDashboard, DeliveryList, DeliveryCollections, DeliveryAttendance, DeliveryProfile, DeliveryCollectPayment,
+  DeliveryDashboard, DeliveryList, DeliveryCollections, DeliveryAttendance, DeliveryProfile, DeliveryCollectPayment, DeliveryMyReport,
   // Staff
   StaffDashboard, StaffOrders, StaffAttendance, StaffProfile,
   StaffParties, StaffCreateParty, StaffCatalog, StaffCart,
@@ -81,6 +81,7 @@ export const Screens: any = {
   SalesmanCreateParty,
   SalesmanParties,
   SalesmanLeaderboard,
+  SalesmanMyReport,
   // Delivery boy
   DeliveryDashboard,
   DeliveryList,
@@ -88,6 +89,7 @@ export const Screens: any = {
   DeliveryAttendance,
   DeliveryProfile,
   DeliveryCollectPayment,
+  DeliveryMyReport,
   // Staff
   StaffDashboard,
   StaffOrders,
@@ -278,6 +280,7 @@ export const NavConfig: any = {
       { name: 'SalesmanCreateParty', options: { headerShown: false } },
       { name: 'SalesmanParties', options: { headerShown: false } },
       { name: 'SalesmanLeaderboard', options: { headerShown: false } },
+      { name: 'SalesmanMyReport', options: { headerShown: false } },
       { name: 'SalesReturns',      options: { headerShown: false } },
       { name: 'SalesReturnCreate', options: { headerShown: false } },
     ],
@@ -314,6 +317,7 @@ export const NavConfig: any = {
         },
       },
       { name: 'DeliveryCollectPayment', options: { headerShown: false } },
+      { name: 'DeliveryMyReport', options: { headerShown: false } },
       { name: 'OrderDetail', options: { headerShown: false } },
       { name: 'SalesReturns',      options: { headerShown: false } },
       { name: 'SalesReturnCreate', options: { headerShown: false } },

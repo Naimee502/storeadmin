@@ -75,7 +75,9 @@ export const DateRangeSheet: React.FC<{
   value: DateRange;
   onApply: (r: DateRange) => void;
   onClose: () => void;
-}> = ({ visible, value, onApply, onClose }) => {
+  /** Hide "All time" (reports work on a bounded range). */
+  noAllTime?: boolean;
+}> = ({ visible, value, onApply, onClose, noAllTime }) => {
   const { colors } = useTheme();
   const today = ymd(new Date());
   const [draft, setDraft] = useState<DateRange>(value);
@@ -138,7 +140,7 @@ export const DateRangeSheet: React.FC<{
 
           <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
             <View style={styles.presetWrap}>
-              {PRESETS.map((p) => {
+              {PRESETS.filter((p) => !noAllTime || p.key !== 'all').map((p) => {
                 const active = draft.preset === p.key;
                 return (
                   <Pressable

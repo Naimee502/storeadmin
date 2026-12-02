@@ -3,7 +3,7 @@ import { StaffAccount } from "../../../models/staffaccounts";
 import { Visit } from "../../../models/visit";
 import { AdminSettings } from "../../../models/adminsettings";
 import {
-  buildPerformance, buildFieldData, targetDeductions, buildProductSales, buildOrderLines, checkGeoFence, istYMD, daysBetween,
+  buildPerformance, buildFieldData, targetDeductions, buildProductSales, buildOrderLines, checkGeoFence, istYMD, daysBetween, buildSalesmanReport, buildDeliveryReport,
 } from "../../../utils/fieldreport";
 
 const populatePaths = ["salesmanid", "partyacc", "routeid"];
@@ -31,6 +31,33 @@ export const salesmanReportResolvers = {
 
     getSalesmanProductSales: async (_: any, { filter }: any) => buildProductSales(filter),
     getSalesmanOrderLines: async (_: any, { filter }: any) => buildOrderLines(filter),
+    getDeliveryReport: async (_: any, { dateFrom, dateTo, deliveryboyid }: any, context: any) => {
+      const scope: any = await requireBackofficeTenant(context);
+      const ymd = /^\d{4}-\d{2}-\d{2}$/;
+      if (!ymd.test(dateFrom) || !ymd.test(dateTo) || dateFrom > dateTo) throw new Error("Choose a valid date range.");
+      if (daysBetween(dateFrom, dateTo).length > 366) throw new Error("Choose a range of one year or less.");
+      let id = deliveryboyid || undefined;
+      let branchid = scope.branchid ? String(scope.branchid) : undefined;
+      if (scope.userType === "staff") {
+        const me: any = await StaffAccount.findById(scope.userId).select("role").lean();
+        if (me?.role === "deliveryboy") { id = String(scope.userId); branchid = undefined; }
+      }
+      return buildDeliveryReport({ adminid: String(scope.adminid), branchid, deliveryboyid: id, dateFrom, dateTo });
+    },
+    getSalesmanReport: async (_: any, { dateFrom, dateTo, salesmanid }: any, context: any) => {
+      const scope: any = await requireBackofficeTenant(context);
+      const ymd = /^\d{4}-\d{2}-\d{2}$/;
+      if (!ymd.test(dateFrom) || !ymd.test(dateTo) || dateFrom > dateTo) throw new Error("Choose a valid date range.");
+      if (daysBetween(dateFrom, dateTo).length > 366) throw new Error("Choose a range of one year or less.");
+      let sid = salesmanid || undefined;
+      let branchid = scope.branchid ? String(scope.branchid) : undefined;
+      if (scope.userType === "staff") {
+        const me: any = await StaffAccount.findById(scope.userId).select("role").lean();
+        // A salesman's own report covers every branch he books for.
+        if (me?.role === "salesman") { sid = String(scope.userId); branchid = undefined; }
+      }
+      return buildSalesmanReport({ adminid: String(scope.adminid), branchid, salesmanid: sid, dateFrom, dateTo });
+    },
 
     // Salesman app home: today, this month (target) and the last 7 days.
     getSalesmanDashboard: async (_: any, { adminid, salesmanid, date }: any) => {

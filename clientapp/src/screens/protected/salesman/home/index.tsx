@@ -1,6 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, StatusBar, Alert,
+  View, Text, StyleSheet, Pressable, ScrollView, StatusBar, Alert, useWindowDimensions,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -11,7 +11,8 @@ import { useSelector } from 'react-redux';
 import { COLORS, FONTS, useTheme } from '../../../../config';
 import { AppHeader, useNotificationCenter } from '../../../../components';
 import { formatINR } from '../../../../utils';
-import { GET_SALESMAN_DASHBOARD, GET_SALESMAN_LEADERBOARD } from '../../../../apollo/queries/salesmanreport';
+import { GET_SALESMAN_DASHBOARD, GET_SALESMAN_LEADERBOARD, GET_SALESMAN_REPORT } from '../../../../apollo/queries/salesmanreport';
+import { SalesTrendChart } from '../myreport/charts';
 import { localYMD } from '../../../../utils/geo';
 import { useLeaderboardEnabled } from '../../../../apollo/hooks/adminsettings';
 import { GET_ACCOUNTS, GET_SALES_ORDERS } from '../../../../apollo/queries/accounts';
@@ -26,7 +27,6 @@ const CALL = {
   missed:       { color: '#ef4444', label: 'Missed' },
   pending:      { color: '#9ca3af', label: 'Pending' },
 };
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function SalesmanDashboard() {
   const navigation = useNavigation<any>();
@@ -80,9 +80,18 @@ export default function SalesmanDashboard() {
     fetchPolicy: 'cache-and-network',
   });
 
+  // Last 7 days from the same report the owner sees in the admin panel.
+  const weekFrom = localYMD(new Date(Date.now() - 6 * 86400000));
+  const { data: weekData, refetch: refetchWeek } = useQuery(GET_SALESMAN_REPORT, {
+    variables: { dateFrom: weekFrom, dateTo: localYMD() },
+    skip: !adminid || !user?.id,
+    fetchPolicy: 'cache-and-network',
+  });
+  const { width } = useWindowDimensions();
+
   useFocusEffect(useCallback(() => {
-    refetch?.(); refetchParties?.(); refetchLb?.(); refetchOrd?.();
-  }, [refetch, refetchParties, refetchLb, refetchOrd]));
+    refetch?.(); refetchParties?.(); refetchLb?.(); refetchOrd?.(); refetchWeek?.();
+  }, [refetch, refetchParties, refetchLb, refetchOrd, refetchWeek]));
 
   const leaderboardOn = useLeaderboardEnabled();
   const lbRows: any[] = (lbData as any)?.getSalesmanLeaderboard?.rows ?? [];
@@ -95,7 +104,8 @@ export default function SalesmanDashboard() {
   const dash  = (data as any)?.getSalesmanDashboard;
   const today = dash?.today;
   const month = dash?.month;
-  const last7: any[] = dash?.last7 ?? [];
+  const week: any = (weekData as any)?.getSalesmanReport;
+  const last7: any[] = week?.daily ?? [];
 
   const parties = useMemo(() => (partyData as any)?.getAccounts ?? [], [partyData]);
   const totalOutstanding = useMemo(
@@ -108,10 +118,10 @@ export default function SalesmanDashboard() {
   const hasPlan = (today?.plannedCalls ?? 0) > 0;
   const targetPct = Math.min(100, Math.max(0, month?.monthAchievedPct ?? 0));
   const targetColor = (month?.monthAchievedPct ?? 0) >= 100 ? '#16a34a' : targetPct >= 60 ? colors.brand : targetPct >= 30 ? '#f59e0b' : '#ef4444';
-  const maxCalls = Math.max(1, ...last7.map((d) => d.productive + d.unproductive + d.missed + d.pending));
-  const weekAmount = last7.reduce((s, d) => s + (d.amount || 0), 0);
-  const weekProductive = last7.reduce((s, d) => s + (d.productive || 0), 0);
-  const weekCalls = last7.reduce((s, d) => s + (d.productive || 0) + (d.unproductive || 0), 0);
+  const weekAmount = week?.rows?.[0]?.orderValue ?? 0;
+  const weekCollected = week?.rows?.[0]?.collections ?? 0;
+  const today0 = localYMD();
+  const daysLeft = new Date(Number(today0.slice(0, 4)), Number(today0.slice(5, 7)), 0).getDate() - Number(today0.slice(8, 10)) + 1;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -124,8 +134,9 @@ export default function SalesmanDashboard() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
 
         {/* Today summary — clean card, brand only as accent */}
-        <Animated.View
-          entering={FadeInUp.duration(400).delay(50)}
+        <Animated.View entering={FadeInUp.duration(400).delay(50)}>
+        <Pressable
+          onPress={() => navigation.navigate('SalesmanMyReport', { period: 'today' })}
           style={[styles.todayCard, { backgroundColor: colors.cardGlass, borderColor: colors.border }]}
         >
           <View style={styles.todayHalf}>
@@ -147,6 +158,8 @@ export default function SalesmanDashboard() {
               </View>
             </>
           )}
+          <Icon name="chevron-right" size={18} color={colors.subText} style={{ marginLeft: 6 }} />
+        </Pressable>
         </Animated.View>
 
         {/* Compact stat strip */}
@@ -280,6 +293,11 @@ export default function SalesmanDashboard() {
                   </View>
                   <Text style={[styles.targetPct, { color: targetColor }]}>{Math.round(month.monthAchievedPct)}%</Text>
                 </View>
+                {month.monthAchievedPct < 100 && (
+                  <Text style={[styles.perfFoot, { color: colors.subText }]}>
+                    {`Sell ${inr0(month.monthRemaining / Math.max(1, daysLeft))} a day to reach the target (${daysLeft} days left)`}
+                  </Text>
+                )}
               </>
             ) : (
               <Text style={[styles.perfFoot, { color: colors.subText }]}>
@@ -293,8 +311,8 @@ export default function SalesmanDashboard() {
         <Animated.View entering={FadeInUp.duration(400).delay(115)} style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Last 7 Days</Text>
-            <Pressable onPress={() => goWithPunch('SalesmanOrders')}>
-              <Text style={[styles.viewAll, { color: colors.brand }]}>My orders</Text>
+            <Pressable onPress={() => navigation.navigate('SalesmanMyReport', { period: 'week' })}>
+              <Text style={[styles.viewAll, { color: colors.brand }]}>Full report</Text>
             </Pressable>
           </View>
           <View style={[styles.perfCard, { backgroundColor: colors.cardGlass, borderColor: colors.border }]}>
@@ -303,40 +321,14 @@ export default function SalesmanDashboard() {
                 <Text style={[styles.callLabel, { color: colors.subText }]}>Order value</Text>
                 <Text style={[styles.weekVal, { color: colors.text }]}>{formatINR(weekAmount)}</Text>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[styles.callLabel, { color: colors.subText }]}>Productive calls</Text>
-                <Text style={[styles.weekVal, { color: CALL.productive.color }]}>{weekProductive}/{weekCalls}</Text>
-              </View>
-            </View>
-            <View style={styles.chart}>
-              {last7.map((d) => {
-                const total = d.productive + d.unproductive + d.missed + d.pending;
-                const dow = DOW[new Date(`${d.date}T00:00:00`).getDay()];
-                return (
-                  <View key={d.date} style={styles.chartCol}>
-                    <Text style={[styles.chartAmt, { color: colors.subText }]} numberOfLines={1}>
-                      {d.amount ? (d.amount >= 1000 ? `${Math.round(d.amount / 1000)}k` : Math.round(d.amount)) : ''}
-                    </Text>
-                    <View style={styles.chartBarArea}>
-                      <View style={[styles.chartBar, { height: `${(total / maxCalls) * 100}%` }]}>
-                        {(['pending', 'missed', 'unproductive', 'productive'] as const).map((k) =>
-                          d[k] ? <View key={k} style={{ flex: d[k], backgroundColor: CALL[k].color }} /> : null,
-                        )}
-                      </View>
-                    </View>
-                    <Text style={[styles.chartDay, { color: colors.subText }]}>{dow}</Text>
-                  </View>
-                );
-              })}
-            </View>
-            <View style={styles.legend}>
-              {(['productive', 'unproductive', 'missed', 'pending'] as const).map((k) => (
-                <View key={k} style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: CALL[k].color }]} />
-                  <Text style={[styles.legendText, { color: colors.subText }]}>{CALL[k].label}</Text>
+              {paymentsEnabled && (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[styles.callLabel, { color: colors.subText }]}>Collected</Text>
+                  <Text style={[styles.weekVal, { color: '#16a34a' }]}>{formatINR(weekCollected)}</Text>
                 </View>
-              ))}
+              )}
             </View>
+            {last7.length > 0 && <View style={{ marginTop: 12 }}><SalesTrendChart daily={last7} width={width - 36 - 24} /></View>}
           </View>
         </Animated.View>
 
@@ -405,16 +397,6 @@ const styles = StyleSheet.create({
   progressTrack: { flex: 1, height: 8, borderRadius: 5, overflow: 'hidden' },
   weekTop:       { flexDirection: 'row', justifyContent: 'space-between' },
   weekVal:       { fontSize: 16, fontFamily: FONTS.bold, marginTop: 2 },
-  chart:         { flexDirection: 'row', alignItems: 'flex-end', height: 130, marginTop: 12, gap: 6 },
-  chartCol:      { flex: 1, alignItems: 'center', height: '100%' },
-  chartAmt:      { fontSize: 9, fontFamily: FONTS.regular, height: 12 },
-  chartBarArea:  { flex: 1, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
-  chartBar:      { width: '70%', maxWidth: 22, borderRadius: 4, overflow: 'hidden', flexDirection: 'column', minHeight: 2 },
-  chartDay:      { fontSize: 10, fontFamily: FONTS.regular, marginTop: 4 },
-  legend:        { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, justifyContent: 'center' },
-  legendItem:    { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  legendDot:     { width: 8, height: 8, borderRadius: 2 },
-  legendText:    { fontSize: 10.5, fontFamily: FONTS.regular },
 
   emptyCard: { borderRadius: 16, borderWidth: 1, paddingVertical: 22, alignItems: 'center', justifyContent: 'center', gap: 8 },
   emptyText: { fontSize: 13, fontFamily: FONTS.regular },

@@ -41,3 +41,34 @@ export const GET_SALESMAN_LEADERBOARD = gql`
     }
   }
 `;
+
+// Salesman's own report (server always returns the logged-in salesman's figures).
+export const GET_SALESMAN_REPORT = gql`
+  query GetSalesmanReport($dateFrom: String!, $dateTo: String!) {
+    getSalesmanReport(dateFrom: $dateFrom, dateTo: $dateTo) {
+      dateFrom dateTo geoRadiusM
+      rows {
+        salesmanid workingDays plannedVisits visitsDone productive noOrder missed pending orders phoneOrders
+        atShopOrders awayOrders orderValue returns netSales collections avgOrder target targetPct monthTarget km partyOrders partyOrderValue
+      }
+      entries {
+        key date time partyid partyname partycity result reason orderid orderNo items amount location distanceM
+      }
+      daily { date orders orderValue collections productive noOrder missed target }
+      lines { orderid partyid productid productname baseunitname unitname qty baseqty gst amount }
+    }
+  }
+`;
+
+// Delivery boy's own report (server always returns the logged-in delivery boy's figures).
+export const GET_DELIVERY_REPORT = gql`
+  query GetDeliveryReport($dateFrom: String!, $dateTo: String!) {
+    getDeliveryReport(dateFrom: $dateFrom, dateTo: $dateTo) {
+      dateFrom dateTo geoRadiusM
+      rows { deliveryboyid workingDays delivered deliveredValue out pending openValue collections avgMinutes atShop away km }
+      entries { key invoiceid invoiceNo billdate deliveredAt partyid partyname partycity status items amount paymenttype minutes location distanceM }
+      daily { date delivered deliveredValue collections km }
+      lines { orderid productname qty unitname baseunitname }
+    }
+  }
+`;

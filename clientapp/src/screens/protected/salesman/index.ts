@@ -12,3 +12,4 @@ export { default as ManagePartyRoute }   from './manageparty';
 export { default as SalesmanCreateParty } from './createparty';
 export { default as SalesmanParties }     from './parties';
 export { default as SalesmanLeaderboard } from './leaderboard';
+export { default as SalesmanMyReport } from './myreport';

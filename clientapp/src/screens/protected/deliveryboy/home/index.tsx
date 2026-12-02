@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, StatusBar, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, StatusBar, Alert, useWindowDimensions } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -10,6 +10,9 @@ import { COLORS, FONTS, useTheme } from '../../../../config';
 import { AppHeader, useNotificationCenter } from '../../../../components';
 import { formatINR, formatBillNumber } from '../../../../utils';
 import { GET_DELIVERY_POOL, GET_MY_DELIVERIES, GET_PAYMENTS } from '../../../../apollo/queries/accounts';
+import { GET_DELIVERY_REPORT } from '../../../../apollo/queries/salesmanreport';
+import { localYMD } from '../../../../utils/geo';
+import { SalesTrendChart } from '../../salesman/myreport/charts';
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { usePaymentsEnabled } from '../../../../apollo/hooks/admin';
 import type { RootState } from '../../../../store/rootreducer';
@@ -24,6 +27,15 @@ export default function DeliveryDashboard() {
   const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
   const paymentsEnabled = usePaymentsEnabled();
+  const { width } = useWindowDimensions();
+  const { data: weekData, refetch: refetchWeek } = useQuery(GET_DELIVERY_REPORT, {
+    variables: { dateFrom: localYMD(new Date(Date.now() - 6 * 86400000)), dateTo: localYMD() },
+    fetchPolicy: 'cache-and-network',
+  });
+  useFocusEffect(useCallback(() => { refetchWeek?.(); }, [refetchWeek]));
+  const weekRow: any = (weekData as any)?.getDeliveryReport?.rows?.[0];
+  const weekDaily: any[] = useMemo(() => ((weekData as any)?.getDeliveryReport?.daily ?? [])
+    .map((d: any) => ({ date: d.date, orderValue: d.deliveredValue, collections: d.collections })), [weekData]);
   const user    = useSelector((s: RootState) => s.auth.user);
   const adminId = useSelector((s: RootState) => s.tenant.adminId);
   const { bellIcon, NotificationsModal } = useNotificationCenter();
@@ -178,6 +190,32 @@ export default function DeliveryDashboard() {
               </Pressable>
             ))}
           </View>
+        </Animated.View>
+
+        {/* Last 7 days, from the same report the owner sees */}
+        <Animated.View entering={FadeInUp.duration(400).delay(150)} style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Last 7 Days</Text>
+            <Pressable onPress={() => navigation.navigate('DeliveryMyReport', { period: 'week' })}>
+              <Text style={[styles.viewAll, { color: colors.brand }]}>Full report</Text>
+            </Pressable>
+          </View>
+          <Pressable onPress={() => navigation.navigate('DeliveryMyReport', { period: 'week' })}
+            style={[styles.deliveryCard, { backgroundColor: colors.cardGlass, borderColor: colors.border, flexDirection: 'column', alignItems: 'stretch' }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <View>
+                <Text style={[styles.address, { color: colors.subText }]}>Delivered</Text>
+                <Text style={[styles.amount, { color: colors.text }]}>{`${weekRow?.delivered ?? 0} bills · ${formatINR(weekRow?.deliveredValue ?? 0)}`}</Text>
+              </View>
+              {paymentsEnabled && (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[styles.address, { color: colors.subText }]}>Collected</Text>
+                  <Text style={[styles.amount, { color: '#16a34a' }]}>{formatINR(weekRow?.collections ?? 0)}</Text>
+                </View>
+              )}
+            </View>
+            {weekDaily.length > 0 && <View style={{ marginTop: 10 }}><SalesTrendChart daily={weekDaily} width={width - 36 - 32} barLabel="Delivered value" /></View>}
+          </Pressable>
         </Animated.View>
 
         {/* Today's deliveries */}
