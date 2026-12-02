@@ -10,7 +10,7 @@ import FormField from "../../components/formfiled";
 import Button from "../../components/button";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { showMessage } from "../../redux/slices/message";
-import { selectModuleActions } from "../../redux/slices/permissions";
+import { selectModuleActions, selectIsModuleAllowed } from "../../redux/slices/permissions";
 import { useImageUpload } from "../../graphql/hooks/uploads";
 import { useBranchesQuery } from "../../graphql/hooks/branches";
 import { formatDateDMY } from "../../utils/helper";
@@ -79,6 +79,7 @@ const Announcements = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const actions = useAppSelector((s) => selectModuleActions(s, "announcements"));
+  const channelsOn = useAppSelector((s) => selectIsModuleAllowed(s, "channels"));
   const authType = useAppSelector((s) => s.auth.type);
   const myId = useAppSelector((s: any) =>
     s.auth.type === "admin" ? s.auth.admin?.id : s.auth.type === "branch" ? s.auth.branch?.id : s.auth.staff?.id
@@ -495,7 +496,7 @@ const Announcements = () => {
                   {checkbox("All parties", "partyAll")}
                   {!form.partyAll && (
                     <>
-                      {channelOptions.length > 0 && (
+                      {channelsOn && channelOptions.length > 0 && (
                         <FormField label="Channel-wise" name="partyChannels" type="multiselect" searchable options={channelOptions} value={form.partyChannels} onChange={onChange} />
                       )}
                       <FormField label="Particular parties" name="partyIds" type="multiselect" searchable options={partyOptions} value={form.partyIds} onChange={onChange} />
