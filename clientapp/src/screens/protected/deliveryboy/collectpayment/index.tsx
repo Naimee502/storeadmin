@@ -16,6 +16,7 @@ import { offline } from '../../../../apollo/client';
 import { PREVIEW_ALLOCATION } from '../../../../apollo/queries/accounts';
 import { GET_ACCOUNT_LEDGERS } from '../../../../apollo/queries/accounts';
 import type { RootState } from '../../../../store/rootreducer';
+import { deliveryFix } from '../../../../utils/geo';
 
 type PaymentMode = 'cash' | 'bank' | 'upi' | 'card' | 'cheque' | 'other';
 
@@ -189,7 +190,7 @@ export default function DeliveryCollectPayment() {
               });
               // Mark the order delivered on COD collection.
               if (orderId) {
-                try { await markDelivered({ variables: { id: orderId, byId: user?.id, byName: user?.name, byType: 'deliveryboy' } }); } catch {}
+                try { await markDelivered({ variables: { id: orderId, byId: user?.id, byName: user?.name, byType: 'deliveryboy', ...(await deliveryFix()) } }); } catch {}
               }
               Alert.alert(
                 'Payment Recorded!',

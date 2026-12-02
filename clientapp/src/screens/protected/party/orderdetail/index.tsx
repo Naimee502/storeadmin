@@ -20,6 +20,7 @@ import { useModuleEnabled, useUserModuleEnabled } from '../../../../apollo/hooks
 import { formatINR, formatSignedINR, formatDate, formatBillNumber } from '../../../../utils';
 import { BackHeader, AppImage, AppModal } from '../../../../components';
 import type { RootState } from '../../../../store/rootreducer';
+import { deliveryFix } from '../../../../utils/geo';
 
 const STATUS_COLOR: Record<string, string> = {
   Confirmed:  '#3b82f6',
@@ -323,7 +324,7 @@ export default function OrderDetail() {
           setMarking(true);
           try {
             const vars = { id, byId: user?.id, byName: user?.name, byType: user?.role || 'staff' };
-            if (isInvoice) await markInvoiceDelivered({ variables: vars });
+            if (isInvoice) await markInvoiceDelivered({ variables: { ...vars, ...(await deliveryFix()) } });
             else await markOrderDelivered({ variables: vars });
             refetch?.();
           } catch (e: any) {

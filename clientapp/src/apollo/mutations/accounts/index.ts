@@ -138,8 +138,8 @@ export const ASSIGN_ORDER_DELIVERY_BOY = gql`
 `;
 
 export const MARK_SALES_INVOICE_DELIVERED = gql`
-  mutation MarkSalesInvoiceDelivered($id: ID!, $byId: ID, $byName: String, $byType: String) {
-    markSalesInvoiceDelivered(id: $id, byId: $byId, byName: $byName, byType: $byType) {
+  mutation MarkSalesInvoiceDelivered($id: ID!, $byId: ID, $byName: String, $byType: String, $latitude: Float, $longitude: Float, $accuracy: Float) {
+    markSalesInvoiceDelivered(id: $id, byId: $byId, byName: $byName, byType: $byType, latitude: $latitude, longitude: $longitude, accuracy: $accuracy) {
       id deliveryStatus deliveredAt
     }
   }

@@ -1383,7 +1383,7 @@ export const salesInvoiceResolvers = {
 
     // ── Delivery transitions (sync back to the canonical source order) ────
     markSalesInvoiceDispatched: async (_: any, { id, deliveryboyid }: any, context: any) => {
-      const update: any = { deliveryStatus: "dispatched" };
+      const update: any = { deliveryStatus: "dispatched", dispatchedAt: new Date() };
       if (deliveryboyid) update.deliveryboyid = deliveryboyid;
       const updated = await SalesInvoice.findByIdAndUpdate(id, update, { new: true })
         .populate(populateFields).lean();
@@ -1393,7 +1393,7 @@ export const salesInvoiceResolvers = {
       return formatInvoice(updated);
     },
 
-    markSalesInvoiceDelivered: async (_: any, { id, byId, byName, byType }: any, context: any) => {
+    markSalesInvoiceDelivered: async (_: any, { id, byId, byName, byType, latitude, longitude, accuracy }: any, context: any) => {
       const user = context?.user;
       const deliveredAt = new Date();
       const by = {
@@ -1403,7 +1403,10 @@ export const salesInvoiceResolvers = {
       };
       const updated = await SalesInvoice.findByIdAndUpdate(
         id,
-        { deliveryStatus: "delivered", deliveredAt, ...by },
+        {
+          deliveryStatus: "delivered", deliveredAt, ...by,
+          ...(typeof latitude === "number" && typeof longitude === "number" ? { deliveredLat: latitude, deliveredLng: longitude, deliveredAcc: accuracy ?? null } : {}),
+        },
         { new: true }
       ).populate(populateFields).lean();
       if (!updated) throw new Error("Invoice not found");
@@ -1437,7 +1440,7 @@ export const salesInvoiceResolvers = {
     assignInvoiceDeliveryBoy: async (_: any, { id, deliveryboyid }: any, context: any) => {
       const updated = await SalesInvoice.findByIdAndUpdate(
         id,
-        { deliveryboyid, deliveryStatus: "dispatched" },
+        { deliveryboyid, deliveryStatus: "dispatched", dispatchedAt: new Date() },
         { new: true }
       ).populate(populateFields).lean();
       if (!updated) throw new Error("Invoice not found");

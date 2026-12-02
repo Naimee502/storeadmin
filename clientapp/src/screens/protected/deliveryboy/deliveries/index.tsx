@@ -14,6 +14,7 @@ import { ASSIGN_INVOICE_DELIVERY_BOY, MARK_SALES_INVOICE_DELIVERED } from '../..
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { usePaymentsEnabled } from '../../../../apollo/hooks/admin';
 import type { RootState } from '../../../../store/rootreducer';
+import { deliveryFix } from '../../../../utils/geo';
 
 type FilterKey = 'available' | 'out' | 'delivered';
 type LatLng    = { lat: number; lng: number };
@@ -200,7 +201,7 @@ export default function DeliveryList() {
       {
         text: 'Confirm',
         onPress: async () => {
-          try { await markDelivered({ variables: { id: item.id, byId: user?.id, byName: user?.name, byType: 'deliveryboy' } }); refetchMine?.(); }
+          try { await markDelivered({ variables: { id: item.id, byId: user?.id, byName: user?.name, byType: 'deliveryboy', ...(await deliveryFix()) } }); refetchMine?.(); }
           catch (e: any) { Alert.alert('Error', e?.message || 'Could not update.'); }
         },
       },

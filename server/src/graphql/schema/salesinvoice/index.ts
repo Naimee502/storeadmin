@@ -248,7 +248,7 @@ export const salesInvoiceTypeDefs = gql`
     cancelSalesInvoice(id: ID!, reason: String, expectedUpdatedAt: String): SalesInvoice
     reopenSalesInvoice(id: ID!, expectedUpdatedAt: String): SalesInvoice
     markSalesInvoiceDispatched(id: ID!, deliveryboyid: ID, expectedUpdatedAt: String): SalesInvoice!
-    markSalesInvoiceDelivered(id: ID!, byId: ID, byName: String, byType: String, expectedUpdatedAt: String): SalesInvoice!
+    markSalesInvoiceDelivered(id: ID!, byId: ID, byName: String, byType: String, expectedUpdatedAt: String, latitude: Float, longitude: Float, accuracy: Float): SalesInvoice!
     assignInvoiceDeliveryBoy(id: ID!, deliveryboyid: ID!, expectedUpdatedAt: String): SalesInvoice!
     "Save the IRN / QR / e-Way Bill details the GST portal gave for this invoice."
     saveInvoiceGstDetails(id: ID!, input: InvoiceGstInput!, expectedUpdatedAt: String): SalesInvoice!

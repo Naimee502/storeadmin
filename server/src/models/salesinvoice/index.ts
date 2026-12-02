@@ -149,6 +149,11 @@ const salesInvoiceSchema = new mongoose.Schema(
     deliveredByName: { type: String },
     deliveredByType: { type: String },
     deliveryboyid: { type: mongoose.Schema.Types.ObjectId, ref: "StaffAccount" },
+    // Set when handed to a delivery boy, and where it was marked delivered (delivery report).
+    dispatchedAt: { type: Date },
+    deliveredLat: { type: Number },
+    deliveredLng: { type: Number },
+    deliveredAcc: { type: Number },
 
     // Cancellation. A bill entered by mistake is cancelled rather than deleted:
     // the document stays on record with its number intact (a gap in a bill

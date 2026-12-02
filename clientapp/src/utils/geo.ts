@@ -125,3 +125,9 @@ export async function getCurrentLatLng(
 /** Local (device) calendar day as YYYY-MM-DD — toISOString() is UTC and gives yesterday before 05:30 IST. */
 export const localYMD = (d: Date = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Where a bill was marked delivered (for the delivery report); empty when no fix comes in time. */
+export async function deliveryFix(): Promise<{ latitude?: number; longitude?: number; accuracy?: number | null }> {
+  const f = await getCurrentLatLng({ timeoutMs: 6000 }).catch(() => null);
+  return f ? { latitude: f.lat, longitude: f.lng, accuracy: f.acc ?? null } : {};
+}
