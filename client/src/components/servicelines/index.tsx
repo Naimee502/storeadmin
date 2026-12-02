@@ -39,7 +39,7 @@ export const itemChoices = (products: any[], kind: "service" | "goods" | "all") 
     .flatMap((p: any) => {
       const vs = (p.isservice ? p.servicevariants : p.productvariants) || [];
       if (vs.length <= 1) return [{ value: `${p.id}|${vs[0]?.id || ""}`, label: p.name }];
-      return vs.map((v: any) => ({ value: `${p.id}|${v.id}`, label: `${p.name} - ${v.name}` }));
+      return vs.map((v: any) => ({ value: `${p.id}|${v.id}`, label: v.name && v.name !== p.name ? `${p.name} - ${v.name}` : p.name }));
     });
 
 export const pickLine = (products: any[], value: string): Partial<SvcLine> => {

@@ -126,7 +126,9 @@ const ProductSection: React.FC<ProductSectionProps> = ({
 }) => {
   // Memoised: the catalogue is large and the form re-renders on every keystroke.
   const normalizedProducts = useMemo(() => productData.map(normalizeProduct), [productData]);
-  const lineLabel = (p: any, v: any) => p?.isservice ? `${p?.name} - ${v?.name}` : `${p?.name} - ${v?.name} - (Stock: ${v?.currentstock ?? 0})`;
+  // Variant name only when the product has one (a single-variant item has none, which printed "null").
+  const nameOf = (p: any, v: any) => [p?.name, v?.name && v.name !== p?.name ? v.name : null].filter(Boolean).join(" - ");
+  const lineLabel = (p: any, v: any) => p?.isservice ? nameOf(p, v) : `${nameOf(p, v)} - (Stock: ${v?.currentstock ?? 0})`;
   // Services have no unit; the column shows only when a goods line is on the bill.
   const showUnit = type === "sales" && products.some((x) => !normalizedProducts.find((pd) => pd.id === x.productserviceid)?.isservice);
   // Product picker options; on sales forms nothing-in-stock items go to the bottom.
@@ -135,7 +137,7 @@ const ProductSection: React.FC<ProductSectionProps> = ({
     const opts = [...normalizedProducts.filter((p) => p.isservice && iservice), ...normalizedProducts.filter((p) => !p.isservice)].flatMap((p) =>
       p.productvariants.map((v: any) => ({
         value: `${p.id}--${v.id}`,
-        label: p.isservice ? `${p.name} - ${v.name} - ₹${Number(v.servicerate || 0).toFixed(2)}` : `${p.name} - ${v.name} - (Stock: ${v.currentstock ?? 0})`,
+        label: p.isservice ? `${nameOf(p, v)} - ₹${Number(v.servicerate || 0).toFixed(2)}` : `${nameOf(p, v)} - (Stock: ${v.currentstock ?? 0})`,
         empty: !p.isservice && Number(v.currentstock ?? 0) <= 0,
       }))
     );

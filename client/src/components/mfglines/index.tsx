@@ -78,7 +78,7 @@ export const itemOptions = (products: any[], goodsOnly = true, types?: string[])
     .flatMap((p: any) => {
       const vs = p.productvariants || [];
       if (vs.length <= 1) return [{ value: `${p.id}|${vs[0]?.id || ""}`, label: p.name }];
-      return vs.map((v: any) => ({ value: `${p.id}|${v.id}`, label: `${p.name} - ${v.name}` }));
+      return vs.map((v: any) => ({ value: `${p.id}|${v.id}`, label: v.name && v.name !== p.name ? `${p.name} - ${v.name}` : p.name }));
     });
 
 export const MAKES = ["finished", "semifinished"];
