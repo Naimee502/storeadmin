@@ -10,7 +10,8 @@ import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { showMessage } from "../../../redux/slices/message";
 import { todayYMD, normalizeToYMD } from "../../../utils/helper";
 import { partyLabel } from "../../../utils/partylabel";
-import { useAddNew, PARTY_QUERIES, ITEM_QUERIES } from "../../../hooks/useaddnew";
+import { useAddNew, ITEM_QUERIES } from "../../../hooks/useaddnew";
+import { PartyQuickAdd } from "../../../components/posaddcustomer";
 import { useAccountsLiteQuery } from "../../../graphql/hooks/accounts";
 import { useStaffQuery } from "../../../graphql/hooks/staffaccounts";
 import { ADD_PROMOTION, EDIT_PROMOTION, GET_PROMOTION_BY_ID, GET_PROMOTION_PRODUCTS } from "../../../graphql/queries/promotion";
@@ -42,7 +43,7 @@ const PromotionAddEdit: React.FC = () => {
   const { data: staffData } = useStaffQuery();
   const { data: productData } = useQuery(GET_PROMOTION_PRODUCTS, { variables: { filter: { status: true } }, fetchPolicy: "cache-and-network" });
   const products: any[] = useMemo(() => productData?.getProductServices || [], [productData]);
-  const addParty = useAddNew("/accounts/addedit", PARTY_QUERIES);
+  const [partyOpen, setPartyOpen] = useState(false);
   const addItem = useAddNew("/products/addedit", ITEM_QUERIES);
   const { data: editData } = useQuery(GET_PROMOTION_BY_ID, { variables: { id }, skip: !id, fetchPolicy: "network-only" });
   const [addPromotion] = useMutation(ADD_PROMOTION);
@@ -113,7 +114,7 @@ const PromotionAddEdit: React.FC = () => {
               <FormField label="Date" name="promotiondate" type="date" value={date} onChange={(e: any) => setDate(e.target.value)} required />
               <FormField label="Staff Member" name="staffid" type="select" searchable value={staffid} options={staffOptions}
                 onChange={(e: any) => setStaffid(e.target.value)} disabled={type === "staff"} required />
-              <FormField label="Party (Store)" name="partyid" type="select" searchable addable onAddNew={addParty} value={partyid}
+              <FormField label="Party (Store)" name="partyid" type="select" searchable addable onAddNew={() => setPartyOpen(true)} value={partyid}
                 options={partyOptions} onChange={(e: any) => setPartyid(e.target.value)} />
               <FormField label="Store Name (if not a party)" name="storename" value={storename} onChange={(e: any) => setStorename(e.target.value)} />
               <div className="sm:col-span-2">
@@ -175,6 +176,7 @@ const PromotionAddEdit: React.FC = () => {
             </div>
           </fieldset>
         </div>
+        <PartyQuickAdd open={partyOpen} onClose={() => setPartyOpen(false)} onPicked={(id) => setPartyid(id)} />
       </FormPage>
       </FormRules>
     </HomeLayout>

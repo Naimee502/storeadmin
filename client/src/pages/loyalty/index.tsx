@@ -8,7 +8,7 @@ import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { selectModuleActions } from "../../redux/slices/permissions";
 import { showMessage } from "../../redux/slices/message";
 import { useAccountsLiteQuery } from "../../graphql/hooks/accounts";
-import { useAddNew, PARTY_QUERIES } from "../../hooks/useaddnew";
+import { PartyQuickAdd } from "../../components/posaddcustomer";
 import { ADJUST_LOYALTY_POINTS, GET_LOYALTY_SUMMARY, GET_PARTY_LOYALTY } from "../../graphql/queries/loyalty";
 import { partyLabel } from "../../utils/partylabel";
 import { formatDateDMY } from "../../utils/helper";
@@ -20,7 +20,7 @@ const KIND: Record<string, string> = { earn: "Earned", redeem: "Redeemed", expir
 function AdjustDialog({ partyid, onClose }: { partyid?: string; onClose: () => void }) {
   const dispatch = useAppDispatch();
   const { data: accountData } = useAccountsLiteQuery();
-  const addParty = useAddNew("/accounts/addedit", PARTY_QUERIES);
+  const [partyOpen, setPartyOpen] = useState(false);
   const [f, setF] = useState({ partyid: partyid || "", points: "", note: "" });
   const [adjust, { loading }] = useMutation(ADJUST_LOYALTY_POINTS, { refetchQueries: ["GetLoyaltySummary", "GetPartyLoyalty"] });
   const save = async () => {
@@ -33,10 +33,11 @@ function AdjustDialog({ partyid, onClose }: { partyid?: string; onClose: () => v
     }
   };
   return (
+    <>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
       <div className="w-full max-w-md space-y-3 rounded-lg bg-white p-4 text-[13px] shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="font-semibold text-slate-800">Adjust Points</div>
-        <FormField label="Party" name="partyid" type="select" searchable addable onAddNew={addParty} value={f.partyid}
+        <FormField label="Party" name="partyid" type="select" searchable addable onAddNew={() => setPartyOpen(true)} value={f.partyid}
           options={(accountData?.getAccounts || []).map((a: any) => ({ value: a.id, label: partyLabel(a) }))}
           onChange={(e: any) => setF({ ...f, partyid: e.target.value })} />
         <FormField label="Points (minus to remove)" name="points" type="number" value={f.points} onChange={(e: any) => setF({ ...f, points: e.target.value })} />
@@ -48,6 +49,8 @@ function AdjustDialog({ partyid, onClose }: { partyid?: string; onClose: () => v
         </div>
       </div>
     </div>
+    <PartyQuickAdd open={partyOpen} onClose={() => setPartyOpen(false)} onPicked={(id) => setF((x) => ({ ...x, partyid: id }))} />
+    </>
   );
 }
 
