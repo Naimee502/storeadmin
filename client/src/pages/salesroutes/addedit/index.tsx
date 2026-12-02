@@ -256,7 +256,7 @@ const SalesRouteAddEdit: React.FC = () => {
         saveLabel={loading ? "Saving..." : isEdit ? "Update Route" : "Save Route"}
         saveDisabled={loading}
         actions={
-          <div className="flex gap-2 text-sm">
+          <div className="flex gap-2 text-[12px]">
             <span className="bg-blue-100 text-blue-800 rounded-full px-3 py-1 font-medium">
               📅 {visitdays.length} Day{visitdays.length !== 1 ? "s" : ""}
             </span>
@@ -270,10 +270,10 @@ const SalesRouteAddEdit: React.FC = () => {
           <div className="space-y-6">
             {/* ── Section 1: Basic Info ────────────────────────────────────────────── */}
             <fieldset className="border rounded-xl p-4">
-              <legend className="text-sm sm:text-base font-medium px-2">Route Information</legend>
+              <legend className="text-sm font-medium px-2">Route Information</legend>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <FormField
-                label="Route Name *"
+                label="Route Name"
                 name="routename"
                 type="text"
                 value={routename}
@@ -283,7 +283,7 @@ const SalesRouteAddEdit: React.FC = () => {
               />
 
               <FormField
-                label="Assign Salesman *"
+                label="Assign Salesman"
                 name="salesmanid"
                 type="select"
                 value={salesmanid}
@@ -309,7 +309,7 @@ const SalesRouteAddEdit: React.FC = () => {
 
           {/* ── Section 2: Visit Days ─────────────────────────────────────────────── */}
           <fieldset className="border rounded-xl p-4">
-            <legend className="text-sm sm:text-base font-medium px-2">Select Visit Days</legend>
+            <legend className="text-sm font-medium px-2">Select Visit Days</legend>
             <div className="flex flex-wrap gap-2">
               {ALL_DAYS.map(({ key, label, short }) => {
                 const active = visitdays.includes(key);
@@ -321,15 +321,15 @@ const SalesRouteAddEdit: React.FC = () => {
                     type="button"
                     onClick={() => toggleDay(key)}
                     className={`
-                      relative flex flex-col items-center gap-1 px-4 py-3 rounded-xl border-2 font-semibold text-sm
+                      relative flex flex-col items-center justify-center gap-0 w-[84px] px-1 py-1 rounded-lg border-2 font-semibold text-[13px]
                       transition-all duration-200 cursor-pointer select-none
                       ${active
-                        ? `${col.bg} ${col.border} ${col.text} shadow-sm scale-105`
+                        ? `${col.bg} ${col.border} ${col.text} shadow-sm`
                         : "bg-gray-50 border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-600"
                       }
                     `}
                   >
-                    <span className="text-base font-bold">{short}</span>
+                    <span className="text-sm font-bold">{short}</span>
                     <span className={`text-[10px] ${active ? col.text : "text-gray-400"}`}>{label}</span>
                     {active && count > 0 && (
                       <span className={`absolute -top-1.5 -right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${col.badge}`}>
@@ -353,9 +353,9 @@ const SalesRouteAddEdit: React.FC = () => {
           {/* ── Section 3: Day-wise Party Assignment ─────────────────────────────── */}
           {visitdays.length > 0 && (
             <fieldset className="border rounded-xl p-4">
-              <legend className="text-sm sm:text-base font-medium px-2">
+              <legend className="text-sm font-medium px-2">
                 Day-wise Party Assignment
-                <span className="ml-3 text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+                <span className="ml-2 text-[11px] font-normal text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
                   {totalUniqueParties} unique {totalUniqueParties === 1 ? "party" : "parties"} total
                 </span>
               </legend>
@@ -382,15 +382,15 @@ const SalesRouteAddEdit: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setExpandedDay(isOpen ? null : key)}
-                        className={`w-full flex items-center justify-between px-4 py-3 ${col.bg} hover:brightness-95 transition`}
+                        className={`w-full flex items-center justify-between px-3 py-2 ${col.bg} hover:brightness-95 transition`}
                       >
-                        <div className="flex items-center gap-3">
-                          <span className={`w-8 h-8 rounded-full ${col.badge} font-bold text-sm flex items-center justify-center`}>
+                        <div className="flex items-center gap-2">
+                          <span className={`w-7 h-7 rounded-full ${col.badge} font-bold text-[11px] flex items-center justify-center`}>
                             {short}
                           </span>
                           <div className="text-left">
-                            <p className={`font-semibold text-sm ${col.text}`}>{label}</p>
-                            <p className="text-xs text-gray-500">
+                            <p className={`font-semibold text-[12px] ${col.text}`}>{label}</p>
+                            <p className="text-[11px] text-gray-500">
                               {entry.accounts.length > 0
                                 ? `${entry.accounts.length} ${entry.accounts.length === 1 ? "party" : "parties"} assigned`
                                 : "No parties assigned yet"}
@@ -399,7 +399,7 @@ const SalesRouteAddEdit: React.FC = () => {
                         </div>
                         <div className="flex items-center gap-2">
                           {entry.accounts.length > 0 && (
-                            <span className={`text-xs font-bold px-2 py-1 rounded-full ${col.badge}`}>
+                            <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${col.badge}`}>
                               {entry.accounts.length}
                             </span>
                           )}
@@ -416,18 +416,18 @@ const SalesRouteAddEdit: React.FC = () => {
                       {isOpen && (
                         <div className="border-t border-gray-100 bg-white">
                           {/* Search & select-all toolbar */}
-                          <div className="flex items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-100">
+                          <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 border-b border-gray-100">
                             <input
                               type="text"
                               value={search}
                               onChange={(e) => setPartySearch((prev) => ({ ...prev, [key]: e.target.value }))}
                               placeholder="Search parties..."
-                              className="flex-1 text-xs px-3 py-1.5 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-300"
+                              className="flex-1 text-[12px] px-2.5 py-1 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-300"
                             />
                             <button
                               type="button"
                               onClick={() => selectAllForDay(key)}
-                              className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition whitespace-nowrap
+                              className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition whitespace-nowrap
                                 ${allFilteredSelected
                                   ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
                                   : `${col.bg} ${col.border} ${col.text} hover:brightness-95`
@@ -449,20 +449,20 @@ const SalesRouteAddEdit: React.FC = () => {
                                 return (
                                   <label
                                     key={acc.id}
-                                    className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer transition-colors
+                                    className={`flex items-center gap-2.5 px-3 py-1.5 cursor-pointer transition-colors
                                       ${checked ? col.bg : "hover:bg-gray-50"}`}
                                   >
                                     <input
                                       type="checkbox"
                                       checked={checked}
                                       onChange={() => toggleAccountForDay(key, acc.id)}
-                                      className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
+                                      className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
                                     />
                                     <div className="flex-1 min-w-0">
-                                      <p className={`text-sm font-medium truncate ${checked ? col.text : "text-gray-700"}`}>
+                                      <p className={`text-[12px] font-medium truncate ${checked ? col.text : "text-gray-700"}`}>
                                         {acc.name}
                                       </p>
-                                      <p className="text-[11px] text-gray-400">{acc.accountcode}</p>
+                                      <p className="text-[10px] text-gray-400">{acc.accountcode}</p>
                                     </div>
                                     {checked && (
                                       <svg className={`w-4 h-4 flex-shrink-0 ${col.text}`} fill="currentColor" viewBox="0 0 20 20">
@@ -477,8 +477,8 @@ const SalesRouteAddEdit: React.FC = () => {
 
                           {/* Footer count */}
                           {entry.accounts.length > 0 && (
-                            <div className={`px-4 py-2 ${col.bg} border-t ${col.border} flex items-center justify-between`}>
-                              <p className={`text-xs font-semibold ${col.text}`}>
+                            <div className={`px-3 py-1.5 ${col.bg} border-t ${col.border} flex items-center justify-between`}>
+                              <p className={`text-[11px] font-semibold ${col.text}`}>
                                 {entry.accounts.length} {entry.accounts.length === 1 ? "party" : "parties"} selected for {label}
                               </p>
                               <button
@@ -488,7 +488,7 @@ const SalesRouteAddEdit: React.FC = () => {
                                     prev.map((e) => (e.day === key ? { ...e, accounts: [] } : e))
                                   )
                                 }
-                                className="text-xs text-red-500 hover:text-red-700 font-medium"
+                                className="text-[11px] text-red-500 hover:text-red-700 font-medium"
                               >
                                 Clear
                               </button>
@@ -506,7 +506,7 @@ const SalesRouteAddEdit: React.FC = () => {
           {/* ── Summary Card ────────────────────────────────────────────────────── */}
           {visitdays.length > 0 && (
             <fieldset className="border rounded-xl p-4">
-              <legend className="text-sm sm:text-base font-medium px-2 text-blue-700">📋 Route Summary</legend>
+              <legend className="text-sm font-medium px-2 text-blue-700">📋 Route Summary</legend>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {ALL_DAYS.filter((d) => visitdays.includes(d.key)).map(({ key, short }) => {
                   const count = getDayEntry(key).accounts.length;

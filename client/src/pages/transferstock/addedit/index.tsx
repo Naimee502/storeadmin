@@ -392,12 +392,7 @@ const TransferStockAddEdit: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
               {/* From Branch — read-only display */}
-              <div className="flex flex-col gap-1">
-                <label className="text-sm font-medium text-gray-700">From Branch</label>
-                <div className="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2 bg-gray-50 h-[42px]">
-                  <span className="text-gray-700 font-medium text-sm">{fromBranchName || "—"}</span>
-                </div>
-              </div>
+              <FormField label="From Branch" name="frombranch" type="text" value={fromBranchName || "—"} onChange={() => {}} disabled />
 
               {/* To Branch */}
               <FormField
@@ -442,7 +437,7 @@ const TransferStockAddEdit: React.FC = () => {
             <legend className="text-sm font-semibold px-2">Transfer Items</legend>
 
             {/* Desktop column headers */}
-            <div className="hidden lg:grid lg:grid-cols-[2fr_1fr_90px_100px_100px_90px_90px_36px] gap-2 mb-2 px-1 text-xs font-semibold text-gray-500 uppercase tracking-wide border-b pb-2">
+            <div className="hidden lg:grid lg:grid-cols-[2fr_1fr_90px_100px_100px_90px_90px_32px] gap-2 mb-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-200 pb-1.5">
               <div>Product</div>
               <div>Variant</div>
               <div className="text-center">Avail. Stock</div>
@@ -464,11 +459,13 @@ const TransferStockAddEdit: React.FC = () => {
               return (
                 <div
                   key={rowIdx}
-                  className="grid grid-cols-1 lg:grid-cols-[2fr_1fr_90px_100px_100px_90px_90px_36px] gap-2 items-end mb-3 pb-3 border-b border-gray-100 last:border-0 last:pb-0 last:mb-0"
+                  className="grid grid-cols-1 lg:grid-cols-[2fr_1fr_90px_100px_100px_90px_90px_32px] gap-2 items-start mb-2 pb-2 border-b border-slate-100 last:border-0 last:pb-0 last:mb-0"
                 >
                   {/* Product */}
+                  <div className="flex flex-col gap-0.5">
+                  <span className="text-[12px] font-medium text-slate-600 lg:hidden">Product</span>
                   <FormField
-                    label="Product"
+                    label=""
                     name={`productid-${rowIdx}`}
                     type="select"
                     searchable
@@ -481,10 +478,13 @@ const TransferStockAddEdit: React.FC = () => {
                     options={productOptions}
                     placeholder="Search product…"
                   />
+                  </div>
 
                   {/* Variant */}
+                  <div className="flex flex-col gap-0.5">
+                  <span className="text-[12px] font-medium text-slate-600 lg:hidden">Variant</span>
                   <FormField
-                    label="Variant"
+                    label=""
                     name={`variantid-${rowIdx}`}
                     type="select"
                     searchable={item._variants.length > 6}
@@ -494,25 +494,26 @@ const TransferStockAddEdit: React.FC = () => {
                     disabled={!item.productid || item._variants.length <= 1}
                     placeholder="Variant"
                   />
+                  </div>
 
                   {/* Available Stock */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium text-gray-700 lg:hidden">Avail. Stock</span>
-                    <div className={`flex items-center justify-center border rounded-lg px-2 h-[38px] ${
-                      overStock ? "border-red-400 bg-red-50" : "border-gray-200 bg-gray-50"
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-medium text-slate-600 lg:hidden">Avail. Stock</span>
+                    <div className={`flex items-center justify-center border rounded-md px-2 h-8 ${
+                      overStock ? "border-rose-400 bg-rose-50" : "border-slate-200 bg-slate-50"
                     }`}>
-                      <span className={`font-medium text-sm ${overStock ? "text-red-600" : "text-gray-600"}`}>
+                      <span className={`font-medium text-[13px] ${overStock ? "text-rose-600" : "text-slate-600"}`}>
                         {item.availablestock}
                       </span>
                     </div>
                     {overStock && (
-                      <span className="text-xs text-red-500">Exceeds stock!</span>
+                      <span className="text-[11px] text-rose-600">Exceeds stock</span>
                     )}
                   </div>
 
                   {/* Unit */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium text-gray-700 lg:hidden">Unit</span>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-medium text-slate-600 lg:hidden">Unit</span>
                     {item.unitOptions.length > 1 ? (
                       <FormField label="" name={`unit${rowIdx}`} type="select" value={item.transferunitid} options={item.unitOptions}
                         onChange={(e: any) =>
@@ -523,8 +524,8 @@ const TransferStockAddEdit: React.FC = () => {
                           })
                         } />
                     ) : (
-                      <div className="flex items-center border border-gray-200 rounded-lg px-2 h-[38px] bg-gray-50">
-                        <span className="text-gray-600 text-sm truncate">
+                      <div className="flex items-center border border-slate-200 rounded-md px-2 h-8 bg-slate-50">
+                        <span className="text-slate-600 text-[13px] truncate">
                           {item.unitOptions[0]?.label || "—"}
                         </span>
                       </div>
@@ -532,12 +533,12 @@ const TransferStockAddEdit: React.FC = () => {
                   </div>
 
                   {/* Transfer Qty */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium text-gray-700 lg:hidden">Transfer Qty</span>
-                    <div className={`flex items-center border rounded-lg px-2 h-[38px] focus-within:ring-2 ${
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-medium text-slate-600 lg:hidden">Transfer Qty</span>
+                    <div className={`flex items-center border rounded-md px-2 h-8 ${
                       overStock
-                        ? "border-red-400 focus-within:ring-red-400"
-                        : "border-indigo-400 focus-within:ring-indigo-400"
+                        ? "border-rose-400 focus-within:ring-1 focus-within:ring-rose-400"
+                        : "border-slate-300 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500"
                     }`}>
                       <input
                         type="number"
@@ -547,17 +548,17 @@ const TransferStockAddEdit: React.FC = () => {
                         onChange={(e) => updateField(rowIdx, "transferqty", e.target.value)}
                         onFocus={(e) => e.target.select()}
                         placeholder="0"
-                        className={`w-full text-right bg-transparent outline-none text-sm font-bold ${
-                          overStock ? "text-red-700" : "text-indigo-700"
+                        className={`w-full text-right bg-transparent outline-none text-[13px] font-semibold ${
+                          overStock ? "text-rose-700" : "text-slate-800"
                         }`}
                       />
                     </div>
                   </div>
 
                   {/* Rate */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium text-gray-700 lg:hidden">Rate (₹)</span>
-                    <div className="flex items-center border border-gray-300 rounded-lg px-2 h-[38px] focus-within:ring-2 focus-within:ring-blue-500">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-medium text-slate-600 lg:hidden">Rate (₹)</span>
+                    <div className="flex items-center border border-slate-300 rounded-md px-2 h-8 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500">
                       <input
                         type="number"
                         min="0"
@@ -565,27 +566,27 @@ const TransferStockAddEdit: React.FC = () => {
                         value={item.rate}
                         onChange={(e) => updateField(rowIdx, "rate", e.target.value)}
                         onFocus={(e) => e.target.select()}
-                        className="w-full text-right bg-transparent outline-none text-sm"
+                        className="w-full text-right bg-transparent outline-none text-[13px]"
                       />
                     </div>
                   </div>
 
                   {/* Amount */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-medium text-gray-700 lg:hidden">Amount (₹)</span>
-                    <div className="flex items-center justify-end border border-gray-200 rounded-lg px-3 h-[38px] bg-gray-50">
-                      <span className="text-gray-800 font-semibold text-sm">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[12px] font-medium text-slate-600 lg:hidden">Amount (₹)</span>
+                    <div className="flex items-center justify-end border border-slate-200 rounded-md px-2 h-8 bg-slate-50">
+                      <span className="text-slate-800 font-semibold text-[13px]">
                         {item.amount.toFixed(2)}
                       </span>
                     </div>
                   </div>
 
                   {/* Delete */}
-                  <div className="flex items-end justify-center">
+                  <div className="flex items-start justify-center">
                     <button
                       type="button"
                       onClick={() => removeRow(rowIdx)}
-                      className="w-9 h-9 flex items-center justify-center border border-red-300 text-red-400 hover:bg-red-500 hover:text-white rounded-lg transition-colors"
+                      className="w-8 h-8 flex items-center justify-center border border-rose-200 text-rose-500 hover:bg-rose-50 rounded-md transition-colors"
                       title="Remove row"
                     >
                       <FaTrash size={12} />
@@ -598,7 +599,7 @@ const TransferStockAddEdit: React.FC = () => {
             <button
               type="button"
               onClick={addRow}
-              className="mt-2 text-sm text-indigo-600 hover:text-indigo-800 border border-indigo-300 hover:border-indigo-500 rounded-lg px-4 py-1.5 transition-colors"
+              className="mt-2 inline-flex h-8 items-center rounded-md border border-indigo-300 bg-white px-3 text-[13px] font-medium text-indigo-600 hover:bg-indigo-50"
             >
               + Add Row
             </button>
@@ -609,20 +610,20 @@ const TransferStockAddEdit: React.FC = () => {
           {/* ── Summary ─────────────────────────────────────────────────────── */}
           <fieldset className="border rounded-xl p-4">
             <legend className="text-sm font-semibold px-2">Summary</legend>
-            <div className="flex flex-wrap gap-6 justify-end items-center text-sm">
+            <div className="flex flex-wrap gap-6 justify-end items-center text-[13px]">
               <div className="flex items-center gap-2">
-                <span className="text-gray-500">Total Items:</span>
-                <span className="font-bold text-gray-700">
+                <span className="text-slate-500">Total Items:</span>
+                <span className="font-semibold text-slate-800">
                   {items.filter((i) => i.productid).length}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-gray-500">Total Qty Transferred:</span>
-                <span className="font-bold text-indigo-600">{totalQty.toFixed(2)}</span>
+                <span className="text-slate-500">Total Qty Transferred:</span>
+                <span className="font-semibold text-slate-800">{totalQty.toFixed(2)}</span>
               </div>
-              <div className="flex items-center gap-2 text-base">
-                <span className="text-gray-500">Total Value:</span>
-                <span className="font-bold text-blue-700 text-lg">₹{totalAmount.toFixed(2)}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500">Total Value:</span>
+                <span className="font-semibold text-indigo-700 text-[15px]">₹{totalAmount.toFixed(2)}</span>
               </div>
             </div>
           </fieldset>
