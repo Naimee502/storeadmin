@@ -57,6 +57,7 @@ export default function Promotions() {
     const term = itemSearch.trim().toLowerCase();
     const out: any[] = [];
     for (const p of (prodData as any)?.getProductServices ?? []) {
+      if (p.cansell === false) continue; // raw material is for production, not given out
       for (const v of p.productvariants ?? []) {
         const label = v.name && v.name !== p.name ? `${p.name} (${v.name})` : p.name;
         if (!term || label.toLowerCase().includes(term)) out.push({ key: `${p.id}_${v.id}`, productid: p.id, variantid: v.id, label, stock: Number(v.currentstock) || 0, rate: rateOf(v) });

@@ -18,6 +18,7 @@ export const GET_PROMOTION_PRODUCTS = gql`
   query GetPromotionProducts($filter: ProductServiceFilterInput) {
     getProductServices(filter: $filter) {
       id
+      cansell
       name
       productvariants { id name currentstock unitprices { salesrate } }
     }

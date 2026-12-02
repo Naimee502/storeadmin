@@ -49,7 +49,8 @@ export default function SalesmanCatalog() {
   });
   const partyAccount = (accountData as any)?.getAccountById;
 
-  const products = (data as any)?.getProductServices ?? [];
+  // Items for sale only (raw material is for production), as in the POS.
+  const products = ((data as any)?.getProductServices ?? []).filter((p: any) => p.cansell !== false);
 
   // Party-specific price list resolution. The base unit price on each product is
   // overridden by the price list assigned to this party's channel / region /

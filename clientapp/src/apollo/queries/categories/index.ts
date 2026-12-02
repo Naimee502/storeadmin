@@ -31,3 +31,13 @@ export const GET_SUBCATEGORIES = gql`
     }
   }
 `;
+
+// Items for sale per category (raw material and other not-for-sale items left out by the server).
+export const GET_STORE_CATEGORY_COUNTS = gql`
+  query GetStoreCategoryCounts($adminid: ID) {
+    getStoreCategoryCounts(adminid: $adminid) {
+      categoryid
+      count
+    }
+  }
+`;

@@ -13,6 +13,7 @@ export const GET_PRODUCTS = gql`
       imageurl
       imageurls
       status
+      cansell
       categoryid { id categoryname image }
       subcategoryid { id subcategoryname }
       productvariants {

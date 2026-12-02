@@ -8,6 +8,7 @@ import { useQuery } from '@apollo/client/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import { FONTS, useTheme } from '../../../../config';
+import { useShopCategoryIds } from '../../../../apollo/hooks/products';
 import { GET_CATEGORIES, GET_SUBCATEGORIES } from '../../../../apollo/queries/categories';
 import { GET_PRODUCTS } from '../../../../apollo/queries/accounts';
 import { AppHeader, AppTextInput, AppTour, HeroBanner, tourRef, useNotificationCenter } from '../../../../components';
@@ -92,6 +93,7 @@ export default function CatalogBrowse({ navigation, variant = 'home' }: any) {
   const [qty, setQty] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<string | null>(null);
 
+  const forSale = useShopCategoryIds(adminid);
   const { data: catData } = useQuery(GET_CATEGORIES, {
     variables: { adminId: adminid },
     skip: !adminid,
@@ -171,9 +173,9 @@ export default function CatalogBrowse({ navigation, variant = 'home' }: any) {
   const categoryTiles: Tile[] = useMemo(
     () =>
       categories
-        .filter((c: any) => c?.status !== false && matches(c.categoryname ?? ''))
+        .filter((c: any) => c?.status !== false && (!forSale || forSale.has(c.id)) && matches(c.categoryname ?? ''))
         .map((c: any) => ({ id: c.id, label: c.categoryname, image: c.image })),
-    [categories, matches],
+    [categories, matches, forSale],
   );
 
   const subTilesFor = useCallback(

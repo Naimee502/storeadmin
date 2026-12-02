@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@apollo/client/react';
 import { useSelector } from 'react-redux';
 import { FONTS, STRINGS, useTheme } from '../../../../config';
+import { useShopCategoryIds } from '../../../../apollo/hooks/products';
 import { GET_CATEGORIES } from '../../../../apollo/queries/categories';
 import { AppHeader, AppTextInput, AppTour, CategoryStrip, ProductCatalog, tourRef, useNotificationCenter, WhatsAppChatButton } from '../../../../components';
 import type { CategoryItem, TourStep } from '../../../../components';
@@ -64,15 +65,16 @@ export default function PartyHome() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string | null>(null);
 
+  const forSale = useShopCategoryIds(adminid);
   const { data: categoriesData } = useQuery(GET_CATEGORIES, {
     variables: { adminId: adminid },
     skip: !adminid,
   });
   const categories = useMemo<CategoryItem[]>(
     () => (((categoriesData as any)?.getCategories ?? []) as any[])
-      .filter((c: any) => c && c.status !== false)
+      .filter((c: any) => c && c.status !== false && (!forSale || forSale.has(c.id)))
       .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image })),
-    [categoriesData],
+    [categoriesData, forSale],
   );
 
   // Banner + categories ride INSIDE the product list as its header, so they

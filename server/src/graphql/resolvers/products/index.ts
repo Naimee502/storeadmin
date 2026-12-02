@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { salesmanItemClause } from "../../../utils/salesmanitems";
+import { salesmanItemClause, isSalesmanLogin } from "../../../utils/salesmanitems";
 import { ProductService, cleanJewel } from "../../../models/products";
 import { getStockDetails, manageStock, roundQty } from "../../../utils/stockmanager";
 import { Branch } from "../../../models/branches";
@@ -214,6 +214,8 @@ export async function buildProductListQuery(filter: any, context: any) {
   // Salesman with assigned items (business switch on) sees only those.
   const sells = await salesmanItemClause(context);
   if (sells) query.$and = [...(query.$and || []), sells];
+  // Shop website, party app and salesman app list only items for sale (raw material stays out), as the POS does.
+  if (isPublic || (await isSalesmanLogin(context))) query.cansell = { $ne: false };
   // Entries hidden with Clear never show in the deleted list again.
   if (query.status === false) Object.assign(query, notCleared);
   if (isPublic) await hideOutOfStock(query, tenant);
@@ -584,7 +586,7 @@ export const productServiceResolvers = {
       const product = await ProductService.findOne({
         _id: id,
         adminid: tenant.adminid,
-        ...(isPublic ? { status: true } : {}),
+        ...(isPublic ? { status: true, cansell: { $ne: false } } : {}),
       })
         .populate("categoryid", "id categoryname")
         .populate("subcategoryid", "id subcategoryname")

@@ -295,13 +295,19 @@ export default function POSDashboard() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // Only tabs and chips that have an item for sale here (no empty "Raw Material" tab).
+  const shownCategories = useMemo(() => {
+    const used = new Set(PRODUCTS.filter((p) => p.status).map((p) => p.categoryId));
+    return categoryList.filter((c: any) => used.has(c.id));
+  }, [PRODUCTS, categoryList]);
+
   /* Filtered subcategories */
   const subcategoriesForActive = useMemo(() => {
-    if (!activeCategory) return subCategoryList;
+    const used = new Set(PRODUCTS.filter((p) => p.status).map((p) => p.subcategoryId));
     return subCategoryList.filter(
-      (s: any) => s.category?.id === activeCategory
+      (s: any) => used.has(s.id) && (!activeCategory || s.category?.id === activeCategory)
     );
-  }, [activeCategory, subCategoryList]);
+  }, [activeCategory, subCategoryList, PRODUCTS]);
 
   /* Filtered products */
   const filteredProducts = useMemo(() => {
@@ -922,7 +928,7 @@ export default function POSDashboard() {
             >
               All Categories
             </button>
-            {categoryList.map((cat: any) => (
+            {shownCategories.map((cat: any) => (
               <button
                 key={cat.id}
                 onClick={() => {

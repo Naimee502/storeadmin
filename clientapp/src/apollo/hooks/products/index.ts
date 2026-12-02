@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client/react';
 import { GET_PRODUCTS } from '../../queries/accounts';
+import { GET_STORE_CATEGORY_COUNTS } from '../../queries/categories';
 
 /**
  * One page of the catalogue at a time, with the search box and the category
@@ -145,4 +146,13 @@ export function useProductPage({
     loadMore,
     refetch,
   };
+}
+
+/** Categories that have items for sale, so the shop shows no empty "Raw Material" chip; null until loaded. */
+export function useShopCategoryIds(adminid?: string | null): Set<string> | null {
+  const { data } = useQuery(GET_STORE_CATEGORY_COUNTS, { variables: { adminid }, skip: !adminid, fetchPolicy: 'cache-and-network' });
+  return useMemo(() => {
+    const rows: any[] | undefined = (data as any)?.getStoreCategoryCounts;
+    return rows ? new Set(rows.filter((r) => r.count > 0 && r.categoryid).map((r) => String(r.categoryid))) : null;
+  }, [data]);
 }

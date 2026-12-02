@@ -5,6 +5,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQuery } from '@apollo/client/react';
 import { useSelector } from 'react-redux';
 import { STRINGS, useTheme } from '../../../../config';
+import { useShopCategoryIds } from '../../../../apollo/hooks/products';
 import { GET_CATEGORIES } from '../../../../apollo/queries/categories';
 import { AppHeader, AppTextInput, CategoryStrip, ProductCatalog } from '../../../../components';
 import type { CategoryItem } from '../../../../components';
@@ -41,15 +42,16 @@ export default function Catalog() {
 
   // Categories come from the category list, not from whichever products are on
   // the current page — otherwise the chips would change as the user scrolls.
+  const forSale = useShopCategoryIds(adminid);
   const { data: categoriesData } = useQuery(GET_CATEGORIES, {
     variables: { adminId: adminid },
     skip: !adminid,
   });
   const categories = useMemo<CategoryItem[]>(
     () => (((categoriesData as any)?.getCategories ?? []) as any[])
-      .filter((c: any) => c && c.status !== false)
+      .filter((c: any) => c && c.status !== false && (!forSale || forSale.has(c.id)))
       .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image })),
-    [categoriesData],
+    [categoriesData, forSale],
   );
 
   return (

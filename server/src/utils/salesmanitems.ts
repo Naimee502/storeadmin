@@ -60,3 +60,14 @@ export const withSalesmanItems = (map: any) => {
   }
   return { ...map, Mutation: { ...map.Mutation, ...wrapped } };
 };
+
+/** A salesman login (app catalogue): sells only "Can Sell" items, like the POS. */
+export const isSalesmanLogin = async (context: any): Promise<boolean> => {
+  const user = context?.user;
+  if (user?.type !== "staff" || !user.id) return false;
+  if (context.__isSalesman === undefined) {
+    const st: any = await StaffAccount.findById(user.id).select("role").lean();
+    context.__isSalesman = st?.role === "salesman";
+  }
+  return context.__isSalesman;
+};
