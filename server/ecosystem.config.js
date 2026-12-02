@@ -18,8 +18,8 @@ module.exports = {
         // production server; dotenv loads it at startup.
         SMTP_HOST: "smtp.hostinger.com",
         SMTP_PORT: 465,
-        SMTP_USER: "info@digisysindiatech.com",
-        MAIL_FROM: "Rudra ERP <info@digisysindiatech.com>"
+        SMTP_USER: "rudra@digisysindiatech.com",
+        MAIL_FROM: "Rudra ERP <rudra@digisysindiatech.com>"
       }
     }
   ]
