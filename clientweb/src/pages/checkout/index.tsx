@@ -89,14 +89,18 @@ export default function CheckoutPage() {
   const myService = useMyService();
   const { data: loyaltyData } = useQuery(GET_MY_LOYALTY, { skip: !isLoggedIn || !!orderFor || !myService.loyalty, fetchPolicy: "cache-and-network" });
   const loyalty = loyaltyData?.getMyLoyalty;
-  const [usePoints, setUsePoints] = useState(false);
+  const [pointsText, setPointsText] = useState("");
   const beforePoints = subtotal - totaldiscount + totalgst;
   const pointValue = loyalty?.rules?.pointValue || 1;
   const maxPoints = loyalty?.rules?.enabled
     ? Math.max(0, Math.min(Math.floor(loyalty.balance || 0), Math.floor(((beforePoints * (loyalty.rules.maxRedeemPercent ?? 100)) / 100) / pointValue)))
     : 0;
   const canRedeem = maxPoints > 0 && maxPoints >= (loyalty?.rules?.minRedeem || 0);
-  const redeemPoints = usePoints && canRedeem && !orderFor ? maxPoints : 0;
+  // The customer picks how many points to use (up to the allowed maximum), as in the admin.
+  const minRedeem = loyalty?.rules?.minRedeem || 0;
+  const wanted = Math.max(0, Math.min(maxPoints, Math.floor(Number(pointsText) || 0)));
+  const belowMin = wanted > 0 && wanted < minRedeem;
+  const redeemPoints = canRedeem && !orderFor && !belowMin ? wanted : 0;
   const pointsDiscount = Math.round(redeemPoints * pointValue * 100) / 100;
   const total = beforePoints - pointsDiscount + charges.total;
 
@@ -413,18 +417,31 @@ export default function CheckoutPage() {
                     ))}
                   </div>
                   {loyalty?.rules?.enabled && !orderFor && (loyalty.balance || 0) > 0 && (
-                    <label className={`mt-3 flex items-start gap-2.5 rounded-lg border p-3 text-sm ${canRedeem ? "cursor-pointer border-brand-200 bg-brand-50" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
-                      <input type="checkbox" className="mt-0.5" checked={usePoints && canRedeem} disabled={!canRedeem} onChange={(e) => setUsePoints(e.target.checked)} />
-                      <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
-                      <span>
-                        <span className="font-semibold text-ink-900">
-                          {canRedeem ? `Use ${maxPoints} points, save ${formatPrice(maxPoints * pointValue)}` : `You have ${loyalty.balance} points`}
-                        </span>
-                        <span className="block text-xs text-slate-500">
-                          {canRedeem ? `Balance ${loyalty.balance} points` : `At least ${loyalty.rules.minRedeem} points are needed to use them.`}
-                        </span>
-                      </span>
-                    </label>
+                    <div className={`mt-3 rounded-lg border p-3 text-sm ${canRedeem ? "border-brand-200 bg-brand-50" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
+                      <div className="flex items-center gap-2">
+                        <Gift className="h-4 w-4 shrink-0 text-brand-700" />
+                        <span className="flex-1 font-semibold text-ink-900">Loyalty points</span>
+                        <span className="text-xs text-slate-500">Balance {loyalty.balance}</span>
+                      </div>
+                      {canRedeem ? (
+                        <>
+                          <div className="mt-2 flex items-center gap-2">
+                            <input type="number" min={0} max={maxPoints} inputMode="numeric" value={pointsText} placeholder={`0 – ${maxPoints}`}
+                              onChange={(e) => setPointsText(e.target.value.replace(/[^0-9]/g, ""))}
+                              className="h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-ink-900" />
+                            <button type="button" onClick={() => setPointsText(redeemPoints ? "" : String(maxPoints))}
+                              className="h-9 shrink-0 rounded-md border border-brand-300 bg-white px-3 text-xs font-semibold text-brand-700 hover:bg-brand-50">
+                              {redeemPoints ? "Clear" : "Use Max"}
+                            </button>
+                          </div>
+                          <span className={`mt-1.5 block text-xs ${belowMin ? "text-rose-600" : "text-slate-500"}`}>
+                            {belowMin ? `Use at least ${minRedeem} points.` : `Up to ${maxPoints} points on this order · 1 point = ${formatPrice(pointValue)}`}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="mt-1 block text-xs text-slate-500">At least {minRedeem} points are needed to use them.</span>
+                      )}
+                    </div>
                   )}
                   {pointsDiscount > 0 && (
                     <div className="mt-2 flex justify-between text-sm text-slate-600">

@@ -47,11 +47,11 @@ const LoyaltyRedeem: React.FC<Props> = ({ partyId, billTotal, points, heldPoints
   return (
     <div className={compact ? "flex items-end gap-1.5" : "flex items-end gap-1.5"}>
       <div className="flex-1">
-        <FormField label={`Loyalty Points (${available} available)`} name="loyaltyPoints" type="number" value={points}
+        <FormField label={`Loyalty (${available} pts)`} name="loyaltyPoints" type="number" value={points}
           onChange={(e: any) => set(Number(e.target.value))} />
       </div>
       <button type="button" onClick={() => set(value ? 0 : max)} disabled={!max && !value}
-        title={value ? "Remove points" : `Use ${max} points (₹${(max * r.pointValue).toFixed(2)})`}
+        title={value ? "Remove points" : `${available} points available. Use ${max} points (₹${(max * r.pointValue).toFixed(2)})`}
         className="h-8 shrink-0 inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 text-[12px] font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
         <Gift size={13} /> {value ? `-₹${(value * r.pointValue).toFixed(2)}` : "Use Max"}
       </button>

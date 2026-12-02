@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, StatusBar, Alert, Modal, ScrollView, TouchableOpacity,
+  View, Text, StyleSheet, Pressable, StatusBar, Alert, Modal, ScrollView, TouchableOpacity, TextInput,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -59,13 +59,17 @@ export default function CartScreen() {
   const loyaltyOn = (svcData as any)?.getMyServiceSummary?.loyaltyPoints != null;
   const { data: loyaltyData } = useQuery(GET_MY_LOYALTY, { skip: !loyaltyOn, fetchPolicy: 'cache-and-network' });
   const loyalty = (loyaltyData as any)?.getMyLoyalty;
-  const [usePoints, setUsePoints] = useState(false);
+  const [pointsText, setPointsText] = useState('');
   const pointValue = loyalty?.rules?.pointValue || 1;
   const maxPoints = loyalty?.rules?.enabled
     ? Math.max(0, Math.min(Math.floor(loyalty.balance || 0), Math.floor(((beforePoints * (loyalty.rules.maxRedeemPercent ?? 100)) / 100) / pointValue)))
     : 0;
   const canRedeem = maxPoints > 0 && maxPoints >= (loyalty?.rules?.minRedeem || 0);
-  const redeemPoints = usePoints && canRedeem ? maxPoints : 0;
+  // The party picks how many points to use (up to the allowed maximum), as on the website and admin.
+  const minRedeem = loyalty?.rules?.minRedeem || 0;
+  const wanted = Math.max(0, Math.min(maxPoints, Math.floor(Number(pointsText) || 0)));
+  const belowMin = wanted > 0 && wanted < minRedeem;
+  const redeemPoints = canRedeem && !belowMin ? wanted : 0;
   const pointsDiscount = Math.round(redeemPoints * pointValue * 100) / 100;
   const total = beforePoints - pointsDiscount;
 
@@ -123,7 +127,7 @@ export default function CartScreen() {
         },
       });
       dispatch(clearCart());
-      setUsePoints(false);
+      setPointsText('');
 
       // Refetch orders to show new order immediately
       await apolloClient.refetchQueries({
@@ -258,19 +262,38 @@ export default function CartScreen() {
             </View>
           ))}
           {loyalty?.rules?.enabled && (loyalty.balance || 0) > 0 && (
-            <TouchableOpacity activeOpacity={0.8} disabled={!canRedeem} onPress={() => setUsePoints(!usePoints)}
-              style={[styles.summaryRow, { borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, opacity: canRedeem ? 1 : 0.6 }]}>
-              <Icon name={usePoints && canRedeem ? 'checkbox-marked' : 'checkbox-blank-outline'} size={20} color={colors.brand} />
-              <View style={{ flex: 1, marginLeft: 8 }}>
-                <Text style={[styles.summaryValue, { color: colors.text }]}>
-                  {canRedeem ? `Use ${maxPoints} points, save ${formatINR(maxPoints * pointValue)}` : `You have ${loyalty.balance} points`}
-                </Text>
-                <Text style={[styles.summaryLabel, { color: colors.subText, fontSize: 11 }]}>
-                  {canRedeem ? `Balance ${loyalty.balance} points` : `At least ${loyalty.rules.minRedeem} points are needed to use them.`}
-                </Text>
+            <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, marginBottom: 10, opacity: canRedeem ? 1 : 0.6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name="gift-outline" size={18} color={colors.brand} />
+                <Text style={[styles.summaryValue, { color: colors.text, flex: 1 }]}>Loyalty points</Text>
+                <Text style={[styles.summaryLabel, { color: colors.subText, fontSize: 11 }]}>{`Balance ${loyalty.balance}`}</Text>
               </View>
-              <Icon name="gift-outline" size={18} color={colors.brand} />
-            </TouchableOpacity>
+              {canRedeem ? (
+                <>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                    <TextInput
+                      value={pointsText}
+                      onChangeText={(t) => setPointsText(t.replace(/[^0-9]/g, ''))}
+                      keyboardType="number-pad"
+                      placeholder={`0 – ${maxPoints}`}
+                      placeholderTextColor={colors.subText}
+                      style={{ flex: 1, height: 40, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 10, color: colors.text, fontSize: 15 }}
+                    />
+                    <TouchableOpacity onPress={() => setPointsText(redeemPoints ? '' : String(maxPoints))}
+                      style={{ height: 40, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.brand, justifyContent: 'center' }}>
+                      <Text style={[styles.summaryValue, { color: colors.brand }]}>{redeemPoints ? 'Clear' : 'Use Max'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={[styles.summaryLabel, { color: belowMin ? '#dc2626' : colors.subText, fontSize: 11, marginTop: 6 }]}>
+                    {belowMin
+                      ? `Use at least ${minRedeem} points.`
+                      : `Up to ${maxPoints} points on this order · 1 point = ${formatINR(pointValue)}${redeemPoints ? ` · saving ${formatINR(pointsDiscount)}` : ''}`}
+                  </Text>
+                </>
+              ) : (
+                <Text style={[styles.summaryLabel, { color: colors.subText, fontSize: 11, marginTop: 6 }]}>{`At least ${minRedeem} points are needed to use them.`}</Text>
+              )}
+            </View>
           )}
           {pointsDiscount > 0 && (
             <View style={styles.summaryRow}>
