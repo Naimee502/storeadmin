@@ -75,6 +75,8 @@ interface ReportTableProps {
     plusKeys?: string[];
     showInKey?: string;
   };
+  /** Extra controls after the export buttons. */
+  toolbarExtra?: React.ReactNode;
 }
 
 // Helpers
@@ -285,6 +287,7 @@ const ReportTable: React.FC<ReportTableProps> = ({
   moduleId,
   pdfSubtitle,
   netTotal,
+  toolbarExtra,
 }) => {
   const actions = useAppSelector(state => moduleId ? selectModuleActions(state, moduleId) : null);
   const finalShowExport = moduleId ? actions?.showExportExcel : showExport;
@@ -644,6 +647,7 @@ const ReportTable: React.FC<ReportTableProps> = ({
                   <span>PDF</span>
                 </button>
               )}
+              {toolbarExtra}
             </div>
           </div>
 

@@ -15,9 +15,18 @@ import { SEND_OUTSTANDING_REMINDER } from "../../../graphql/queries/notification
 import { useAppDispatch, useAppSelector, useShownTabs } from "../../../redux/hooks";
 import { showMessage } from "../../../redux/slices/message";
 
-import { FaUserClock, FaStoreSlash, FaHistory, FaBell, FaFileAlt } from "react-icons/fa";
+import { FaUserClock, FaStoreSlash, FaHistory, FaBell, FaFileAlt, FaListUl } from "react-icons/fa";
+import { selectIsModuleAllowed } from "../../../redux/slices/permissions";
 import { partyLabel as sharedPartyLabel } from "../../../utils/partylabel";
 import { isCustomerParty, isVendorParty, isBothParty } from "../../../utils/partytype";
+
+// "Product - Variant × 2 Box" per line item; ReportTable puts each on its own line.
+const productLinesOf = (items: any[]): string[] =>
+  (items || []).map((p: any) => {
+    const v = p.variantid?.name ? ` - ${p.variantid.name}` : "";
+    const unit = (p.salesunitid || p.purchaseunitid)?.unitname;
+    return `${p.productserviceid?.name || "Unknown"}${v} × ${p.qty ?? 0}${unit ? ` ${unit}` : ""}`;
+  });
 
 const reportTabsObj = [
   { id: "Customer Outstanding", needs: "salesinvoice|salesreturn|payments|transactions", label: "Customer Outstanding", icon: <FaUserClock className="text-[12px] text-blue-600" /> },
@@ -151,12 +160,24 @@ const PartyReports: React.FC = () => {
     activeTab === "Customer Outstanding" ||
     activeTab === "Receivable / Payable Aging" ||
     (activeTab === "Party Statement" && !!stmtType && (isCustomerParty(stmtType) || !isVendorParty(stmtType)));
+  // Item details follow the Sales / Purchase Reports permission, so no new data is opened up.
+  const canSalesItems = useAppSelector((s: any) => selectIsModuleAllowed(s, "reports.sales"));
+  const canPurchaseItems = useAppSelector((s: any) => selectIsModuleAllowed(s, "reports.purchase"));
+  const [showItems, setShowItems] = useState<boolean>(() => {
+    try { return localStorage.getItem("partyStatementItems") === "1"; } catch { return false; }
+  });
+  const toggleItems = () => {
+    const next = !showItems;
+    setShowItems(next);
+    try { localStorage.setItem("partyStatementItems", next ? "1" : "0"); } catch { /* storage off */ }
+  };
+  const itemsOn = activeTab === "Party Statement" && showItems;
   const { data: salesInvData } = useQuery(PARTY_REPORT_SALES_INVOICES, {
-    variables: { filter: { adminid: invAdminid, branchid: invBranchid } },
+    variables: { filter: { adminid: invAdminid, branchid: invBranchid }, withItems: itemsOn && canSalesItems },
     skip: !needSalesInv,
   });
   const { data: purchaseInvData } = useQuery(PARTY_REPORT_PURCHASE_INVOICES, {
-    variables: { filter: { adminid: invAdminid, branchid: invBranchid } },
+    variables: { filter: { adminid: invAdminid, branchid: invBranchid }, withItems: itemsOn && canPurchaseItems },
     skip: !needPurchaseInv,
   });
   // Returns show on a statement as Credit / Debit Notes.
@@ -535,6 +556,8 @@ const PartyReports: React.FC = () => {
       conc?: number;
       // Same-day tie-break, see compareStatementRows.
       seq?: number;
+      // Bill / return documents only, for Item details.
+      doc?: any;
     };
     const rows: Row[] = [];
 
@@ -558,6 +581,7 @@ const PartyReports: React.FC = () => {
           t: timeOf(inv.billdate), type: "Purchase", ref: refNo("INV-", inv.billnumber),
           debit: 0, credit: Number(inv.totalamount || 0),
           remarks: (inv.notes || inv.narration || "").trim() || "-",
+          doc: canPurchaseItems ? inv : undefined,
         })
       );
       mine(purchaseReturns).forEach((r: any) =>
@@ -565,6 +589,7 @@ const PartyReports: React.FC = () => {
           t: timeOf(r.returndate), type: "Debit Note", ref: refNo("DN-", r.billnumber),
           debit: Number(r.totalamount || 0), credit: 0,
           remarks: (r.notes || r.narration || "").trim() || "-",
+          doc: canPurchaseItems ? r : undefined,
         })
       );
     }
@@ -575,6 +600,7 @@ const PartyReports: React.FC = () => {
           t: timeOf(inv.billdate), type: "Sale", ref: refNo("INV-", inv.billnumber),
           debit: Number(inv.totalamount || 0), credit: 0,
           remarks: (inv.notes || inv.narration || "").trim() || "-",
+          doc: canSalesItems ? inv : undefined,
         })
       );
       mine(salesReturns).forEach((r: any) =>
@@ -582,6 +608,7 @@ const PartyReports: React.FC = () => {
           t: timeOf(r.returndate), type: "Credit Note", ref: refNo("CN-", r.billnumber),
           debit: 0, credit: Number(r.totalamount || 0),
           remarks: (r.notes || r.narration || "").trim() || "-",
+          doc: canSalesItems ? r : undefined,
         })
       );
     }
@@ -638,6 +665,19 @@ const PartyReports: React.FC = () => {
     const label = (n: number) =>
       `₹${Math.abs(n).toFixed(2)}(${n < 0 ? "Cr" : "Dr"})`;
 
+    // Payments and the opening row have no items, so their cells stay blank.
+    const itemCellsOf = (d: any) => {
+      const lines = d?.productservice;
+      if (!Array.isArray(lines)) return { products: "", totalItems: "", totalQty: "", itemDiscount: "", gst: "" };
+      return {
+        products: productLinesOf(lines),
+        totalItems: lines.length,
+        totalQty: lines.reduce((s: number, p: any) => s + (Number(p.qty) || 0), 0),
+        itemDiscount: Number(d.totaldiscount || 0).toFixed(2),
+        gst: Number(d.totalgst || 0).toFixed(2),
+      };
+    };
+
     const out: any[] = [
       {
         date: appliedFilters.fromDate ? formatDateDMY(appliedFilters.fromDate) : "-",
@@ -677,6 +717,7 @@ const PartyReports: React.FC = () => {
           commission: r.commission ? r.commission.toFixed(2) : "-",
           // Hidden: balance movement beyond Debit - Credit, added in Totals.
           balanceAdjust: (balance - prev - (r.debit - r.credit)).toFixed(2),
+          ...itemCellsOf(r.doc),
         });
       });
 
@@ -690,7 +731,7 @@ const PartyReports: React.FC = () => {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statementParty, salesInvoices, purchaseInvoices, salesReturns, purchaseReturns, payments, ledgers, appliedFilters]);
+  }, [statementParty, salesInvoices, purchaseInvoices, salesReturns, purchaseReturns, payments, ledgers, appliedFilters, canSalesItems, canPurchaseItems]);
 
   /** Kinds of entry the chosen party's statement can have, for the "Show" filter (follows the picker before Apply). */
   const pickedParty = useMemo(
@@ -795,6 +836,13 @@ const PartyReports: React.FC = () => {
     }]),
   ];
 
+  // Toggle only for the sides this user may see items of.
+  const canStatementItems =
+    !!statementParty &&
+    ((isVendorParty(statementParty.type) && canPurchaseItems) ||
+      ((isCustomerParty(statementParty.type) || !isVendorParty(statementParty.type)) && canSalesItems));
+  const showItemCols = showItems && canStatementItems;
+
   let pdfSubtitle: string[] | undefined;
   let netTotal:
     | { debitKey: string; creditKey: string; minusKeys?: string[]; plusKeys?: string[]; showInKey?: string }
@@ -837,6 +885,13 @@ const PartyReports: React.FC = () => {
         { label: "Date", key: "date" },
         { label: "Txn Type", key: "txnType" },
         { label: "Ref No.", key: "ref" },
+        ...(showItemCols ? [
+          { label: "Product(s)", key: "products" },
+          { label: "Total Items", key: "totalItems", numeric: true },
+          { label: "Total Qty", key: "totalQty", numeric: true },
+          { label: "Bill Discount (₹)", key: "itemDiscount", numeric: true },
+          { label: "GST (₹)", key: "gst", numeric: true },
+        ] : []),
         { label: "Debit (₹)", key: "debit", numeric: true },
         { label: "Credit (₹)", key: "credit", numeric: true },
         ...(dcEnabled ? [
@@ -902,6 +957,24 @@ const PartyReports: React.FC = () => {
           showTotals
           netTotal={netTotal}
           pdfSubtitle={pdfSubtitle}
+          toolbarExtra={
+            activeTab === "Party Statement" && canStatementItems ? (
+              <button
+                type="button"
+                onClick={toggleItems}
+                aria-pressed={showItemCols}
+                title="Show products, qty, discount and GST of each bill and return"
+                className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium cursor-pointer ${
+                  showItemCols
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <FaListUl className="text-indigo-600" size={12} />
+                <span>Item details</span>
+              </button>
+            ) : undefined
+          }
         />
       </div>
     </HomeLayout>
