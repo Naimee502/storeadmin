@@ -98,6 +98,7 @@ export const GET_STORE_CATEGORIES = gql`
       image
       banner
       video
+      videourl
       status
     }
   }

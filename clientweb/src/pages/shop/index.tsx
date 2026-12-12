@@ -24,6 +24,8 @@ const PAGE_SIZE = 8;
 // Uploads go through the server's resizer, as the home hero banner does.
 const bannerSrc = (url: string) =>
   /\/uploads\//.test(url) && !url.includes("?") ? `${url}?w=1600` : url;
+const youTubeId = (url: string) =>
+  url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/)?.[1];
 const DEFAULT_MAX_PRICE = 30000;
 
 export default function ShopPage() {
@@ -334,7 +336,16 @@ export default function ShopPage() {
                     className="max-h-80 w-full rounded-2xl object-cover"
                   />
                 )}
-                {activeCategory.video && (
+                {activeCategory.video && youTubeId(activeCategory.video) ? (
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${youTubeId(activeCategory.video)}?rel=0&playsinline=1`}
+                    title={activeCategory.name}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                    className="aspect-video w-full rounded-2xl bg-black"
+                  />
+                ) : activeCategory.video && (
                   <video
                     src={activeCategory.video}
                     controls
