@@ -20,13 +20,46 @@ import { selectIsModuleAllowed } from "../../../redux/slices/permissions";
 import { partyLabel as sharedPartyLabel } from "../../../utils/partylabel";
 import { isCustomerParty, isVendorParty, isBothParty } from "../../../utils/partytype";
 
-// "Product - Variant × 2 Box" per line item; ReportTable puts each on its own line.
-const productLinesOf = (items: any[]): string[] =>
+type ItemLine = { name: string; variant: string; qty: string; rate: string };
+
+// One bill line as name / qty / rate, the account-statement layout.
+const itemLinesOf = (items: any[]): ItemLine[] =>
   (items || []).map((p: any) => {
-    const v = p.variantid?.name ? ` - ${p.variantid.name}` : "";
     const unit = (p.salesunitid || p.purchaseunitid)?.unitname;
-    return `${p.productserviceid?.name || "Unknown"}${v} × ${p.qty ?? 0}${unit ? ` ${unit}` : ""}`;
+    return {
+      name: p.productserviceid?.name || "Unknown",
+      variant: p.variantid?.name || "",
+      qty: `${p.qty ?? 0}${unit ? ` ${unit}` : ""}`,
+      rate: Number(p.rate || 0).toFixed(2),
+    };
   });
+
+/** Particulars cell: each item with qty and rate, then bill discount and GST. */
+const renderParticulars = (row: any) =>
+  row.itemLines?.length ? (
+    // Fixed qty / rate widths keep the columns lined up from row to row.
+    <table className="w-full min-w-[320px] table-fixed text-[12px] leading-tight">
+      <colgroup><col /><col className="w-24" /><col className="w-20" /></colgroup>
+      <tbody>
+        {row.itemLines.map((l: ItemLine, i: number) => (
+          <tr key={i} className="align-top">
+            <td className="pr-3 pb-0.5">
+              <div>{l.name}</div>
+              {l.variant ? <div className="text-[11px] text-slate-500">{l.variant}</div> : null}
+            </td>
+            <td className="pr-3 text-right tabular-nums">{l.qty}</td>
+            <td className="text-right tabular-nums">{l.rate}</td>
+          </tr>
+        ))}
+        {Number(row.itemDiscount) > 0 ? (
+          <tr className="text-slate-500"><td className="pr-6">Bill Discount</td><td /><td className="text-right tabular-nums">{row.itemDiscount}</td></tr>
+        ) : null}
+        {Number(row.gst) > 0 ? (
+          <tr className="text-slate-500"><td className="pr-6">GST</td><td /><td className="text-right tabular-nums">{row.gst}</td></tr>
+        ) : null}
+      </tbody>
+    </table>
+  ) : null;
 
 const reportTabsObj = [
   { id: "Customer Outstanding", needs: "salesinvoice|salesreturn|payments|transactions", label: "Customer Outstanding", icon: <FaUserClock className="text-[12px] text-blue-600" /> },
@@ -665,17 +698,17 @@ const PartyReports: React.FC = () => {
     const label = (n: number) =>
       `₹${Math.abs(n).toFixed(2)}(${n < 0 ? "Cr" : "Dr"})`;
 
-    // Payments and the opening row have no items, so their cells stay blank.
-    const itemCellsOf = (d: any) => {
-      const lines = d?.productservice;
-      if (!Array.isArray(lines)) return { products: "", totalItems: "", totalQty: "", itemDiscount: "", gst: "" };
-      return {
-        products: productLinesOf(lines),
-        totalItems: lines.length,
-        totalQty: lines.reduce((s: number, p: any) => s + (Number(p.qty) || 0), 0),
-        itemDiscount: Number(d.totaldiscount || 0).toFixed(2),
-        gst: Number(d.totalgst || 0).toFixed(2),
-      };
+    // Particulars: on screen via renderParticulars, as text lines in Excel / CSV / PDF.
+    const particularsOf = (d: any) => {
+      const lines = Array.isArray(d?.productservice) ? itemLinesOf(d.productservice) : [];
+      const itemDiscount = d ? Number(d.totaldiscount || 0).toFixed(2) : "";
+      const gst = d ? Number(d.totalgst || 0).toFixed(2) : "";
+      const particulars = [
+        ...lines.map((l) => `${l.name}${l.variant ? ` (${l.variant})` : ""}   ${l.qty} × ${l.rate}`),
+        ...(Number(itemDiscount) > 0 ? [`Bill Discount ${itemDiscount}`] : []),
+        ...(Number(gst) > 0 ? [`GST ${gst}`] : []),
+      ];
+      return { particulars, itemLines: lines, itemDiscount, gst };
     };
 
     const out: any[] = [
@@ -717,7 +750,7 @@ const PartyReports: React.FC = () => {
           commission: r.commission ? r.commission.toFixed(2) : "-",
           // Hidden: balance movement beyond Debit - Credit, added in Totals.
           balanceAdjust: (balance - prev - (r.debit - r.credit)).toFixed(2),
-          ...itemCellsOf(r.doc),
+          ...particularsOf(r.doc),
         });
       });
 
@@ -885,12 +918,9 @@ const PartyReports: React.FC = () => {
         { label: "Date", key: "date" },
         { label: "Txn Type", key: "txnType" },
         { label: "Ref No.", key: "ref" },
+        // Item details: items with qty and rate, as on a printed account statement.
         ...(showItemCols ? [
-          { label: "Product(s)", key: "products" },
-          { label: "Total Items", key: "totalItems", numeric: true },
-          { label: "Total Qty", key: "totalQty", numeric: true },
-          { label: "Bill Discount (₹)", key: "itemDiscount", numeric: true },
-          { label: "GST (₹)", key: "gst", numeric: true },
+          { label: "Particulars", key: "particulars", render: renderParticulars },
         ] : []),
         { label: "Debit (₹)", key: "debit", numeric: true },
         { label: "Credit (₹)", key: "credit", numeric: true },
@@ -963,7 +993,7 @@ const PartyReports: React.FC = () => {
                 type="button"
                 onClick={toggleItems}
                 aria-pressed={showItemCols}
-                title="Show products, qty, discount and GST of each bill and return"
+                title="Show each bill and return with its items, qty and rate"
                 className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium cursor-pointer ${
                   showItemCols
                     ? "border-indigo-600 bg-indigo-50 text-indigo-700"

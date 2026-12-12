@@ -19,6 +19,7 @@ const itemFields = (unit: string) => `
     variantid { id name }
     ${unit} { id unitname }
     qty
+    rate
   }
   totaldiscount @include(if: $withItems)
   totalgst @include(if: $withItems)
