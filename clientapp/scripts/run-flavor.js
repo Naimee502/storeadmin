@@ -16,6 +16,7 @@ const FLAVORS = {
   powergold: { mode: 'powergoldDebug', appId: 'com.app.powergoldagroproduct' },
   arsi: { mode: 'arsiDebug', appId: 'com.arsi.agarbatti' },
   pelican: { mode: 'pelicanDebug', appId: 'com.app.pelican' },
+  midcrave: { mode: 'midcraveDebug', appId: 'com.app.midcrave' },
 };
 
 const flavor = process.argv[2];

@@ -9,6 +9,7 @@
 | `rudraerp`  | Rudra ERP              | `com.app.rudraerp`              | #ADM0003   | 2 (2.0) |
 | `powergold` | Powergold Agro Product | `com.app.powergoldagroproduct`  | #ADM0004   | 1 (1.0) |
 | `pelican`   | Pelican                | `com.app.pelican`               | #ADM0005   | 1 (1.0) |
+| `midcrave`  | MidCrave               | `com.app.midcrave`              | #ADM0006   | 1 (1.0) |
 
 ## Run
 
@@ -19,6 +20,7 @@ npm run android:arsi
 npm run android:rudraerp
 npm run android:powergold
 npm run android:pelican
+npm run android:midcrave
 ```
 
 ## Build (APK)
@@ -29,6 +31,7 @@ npm run build:arsi
 npm run build:rudraerp
 npm run build:powergold
 npm run build:pelican
+npm run build:midcrave
 ```
 
 Output: `android/app/build/outputs/apk/<flavour>/release/`
@@ -41,6 +44,7 @@ npm run bundle:arsi
 npm run bundle:rudraerp
 npm run bundle:powergold
 npm run bundle:pelican
+npm run bundle:midcrave
 ```
 
 Output: `android/app/build/outputs/bundle/<flavour>Release/`
@@ -53,6 +57,7 @@ Output: `android/app/build/outputs/bundle/<flavour>Release/`
 | `rudraerp`  | `rudraerp.keystore`       | `rudraerp`     |
 | `powergold` | `rudraerp.keystore`       | `rudraerp`     |
 | `pelican`   | `rudraerp.keystore`       | `rudraerp`     |
+| `midcrave`  | `rudraerp.keystore`       | `rudraerp`     |
 | `arsi`      | `arsiagarbatti.jks`       | `arsiagarbatti`|
 
 Fingerprints to add in Firebase → Project settings → the Android app → **Add fingerprint**
