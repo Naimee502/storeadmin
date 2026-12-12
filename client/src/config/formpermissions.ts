@@ -32,6 +32,7 @@ const FORMS: FormConfig[] = [
           { id: "image", label: "Image" },
           { id: "banner", label: "Banner (app / website)", defaultOff: true },
           { id: "video", label: "Short Video (app / website)", defaultOff: true },
+          { id: "videourl", label: "Video Link - YouTube / MP4 (app / website)", defaultOff: true },
           { id: "status", label: "Status" },
         ],
       },

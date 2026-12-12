@@ -17,10 +17,12 @@ import { SpecDefEditor, type SpecDef } from "../../components/customfields";
 
 type MediaField = "image" | "banner" | "video";
 const MEDIA_FIELDS: MediaField[] = ["image", "banner", "video"];
-type CategoryForm = { categoryname: string; status: boolean } & Record<MediaField, string>;
-const EMPTY_FORM: CategoryForm = { categoryname: "", status: true, image: "", banner: "", video: "" };
+type CategoryForm = { categoryname: string; status: boolean; videourl: string } & Record<MediaField, string>;
+const EMPTY_FORM: CategoryForm = { categoryname: "", status: true, image: "", banner: "", video: "", videourl: "" };
 // Same cap as the hero banner video: every shopper downloads it.
 const MAX_VIDEO_MB = 25;
+const YT_ID = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/;
+const isVideoLink = (u: string) => YT_ID.test(u) || /^https?:\/\/\S+\.(mp4|webm|mov|m3u8)(\?\S*)?$/i.test(u);
 
 const Categories = () => {
   const actions = useAppSelector(state => selectModuleActions(state, "categories"));
@@ -62,7 +64,8 @@ const Categories = () => {
 
   // Media at edit start; a file is deleted after save if replaced or removed.
   const previousUrls = useRef<Partial<Record<MediaField, string>>>({});
-  const [formErrors, setFormErrors] = useState<{ categoryname?: string }>({});
+  const [formErrors, setFormErrors] = useState<{ categoryname?: string; videourl?: string }>({});
+  const previousVideoUrl = useRef("");
   // Spec fields are opt-in per business; off keeps this screen as it was.
   const specsOn = useAppSelector((s: any) => !!s.adminsettings.settings?.productSpecsOn);
   const [specRow, setSpecRow] = useState<any>(null);
@@ -144,9 +147,13 @@ const Categories = () => {
 
   // Simple validation
   const validateForm = () => {
-    const errors: { categoryname?: string } = {};
+    const errors: { categoryname?: string; videourl?: string } = {};
     if (!formValues.categoryname.trim()) {
       errors.categoryname = "Category name is required";
+    }
+    const link = formValues.videourl.trim();
+    if (link && !isVideoLink(link)) {
+      errors.videourl = "Enter a YouTube link or a direct .mp4 video link";
     }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -160,7 +167,9 @@ const Categories = () => {
       image: row.image || "",
       banner: row.banner || "",
       video: row.video || "",
+      videourl: row.videourl || "",
     });
+    previousVideoUrl.current = row.videourl || "";
     setFiles({});
     previousUrls.current = { image: row.image || "", banner: row.banner || "", video: row.video || "" };
     setIsEditing(true);
@@ -202,6 +211,7 @@ const Categories = () => {
       const media = {
         ...(urls.banner || previousUrls.current.banner ? { banner: urls.banner } : {}),
         ...(urls.video || previousUrls.current.video ? { video: urls.video } : {}),
+        ...(formValues.videourl.trim() || previousVideoUrl.current ? { videourl: formValues.videourl.trim() } : {}),
       };
 
       if (isEditing && editingId) {
@@ -240,6 +250,7 @@ const Categories = () => {
       // Delete old files now that nothing points at them.
       const replaced = MEDIA_FIELDS.map((f) => previousUrls.current[f]).filter((u, i) => u && u !== urls[MEDIA_FIELDS[i]]) as string[];
       previousUrls.current = {};
+      previousVideoUrl.current = "";
       if (replaced.length) void deleteImages(replaced);
 
       await refetch();
@@ -398,6 +409,13 @@ const Categories = () => {
               label: "Video",
               type: "file",
               accept: "video/mp4,video/webm,video/quicktime,video/*",
+              defaultOff: true,
+            },
+            {
+              name: "videourl",
+              label: "Video Link (YouTube / MP4)",
+              type: "text",
+              placeholder: "https://youtu.be/...",
               defaultOff: true,
             },
           ]}

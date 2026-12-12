@@ -30,6 +30,7 @@ export const GET_CATEGORIES_LIST = gql`
       image
       banner
       video
+      videourl
       status
       branchid
       specdefs { key label type options print required }
