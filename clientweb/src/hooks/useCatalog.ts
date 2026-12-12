@@ -13,6 +13,9 @@ export interface DisplayCategory {
   id: string;
   name: string;
   image?: string;
+  // Shown on Shop when this one category is open (admin: Category → Banner / Video).
+  banner?: string;
+  video?: string;
   icon: LucideIcon;
   items: number;
   from: string;
@@ -189,7 +192,7 @@ const PALETTED = (list: any[], countOf: (id: string) => number): DisplayCategory
     .filter((c: any) => c.status !== false && countOf(c.id) > 0)
     .map((c: any, i: number) => {
       const palette = PALETTE[i % PALETTE.length];
-      return { id: c.id, name: c.categoryname, image: c.image || undefined, icon: Package, items: countOf(c.id), from: palette.from, to: palette.to };
+      return { id: c.id, name: c.categoryname, image: c.image || undefined, banner: c.banner || undefined, video: c.video || undefined, icon: Package, items: countOf(c.id), from: palette.from, to: palette.to };
     });
 
 /** Categories with product counts, without loading the products (header, footer, grids, filters). */

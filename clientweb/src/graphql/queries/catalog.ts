@@ -96,6 +96,8 @@ export const GET_STORE_CATEGORIES = gql`
       id
       categoryname
       image
+      banner
+      video
       status
     }
   }

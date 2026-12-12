@@ -20,6 +20,10 @@ const sortOptions: { id: SortKey; label: string; priceOnly?: boolean }[] = [
 ];
 
 const PAGE_SIZE = 8;
+
+// Uploads go through the server's resizer, as the home hero banner does.
+const bannerSrc = (url: string) =>
+  /\/uploads\//.test(url) && !url.includes("?") ? `${url}?w=1600` : url;
 const DEFAULT_MAX_PRICE = 30000;
 
 export default function ShopPage() {
@@ -51,6 +55,8 @@ export default function ShopPage() {
   );
   const products = serverMode ? feed.products : full.products;
   const loading = serverMode ? feed.loading : full.loading;
+  // One category open: its banner / video (if any) sits above the products.
+  const activeCategory = selectedCategories.length === 1 ? categories.find((c) => c.id === selectedCategories[0]) : undefined;
   const serverCount = selectedCategories[0] ? categories.find((c) => c.id === selectedCategories[0])?.items ?? 0 : catalogTotal;
 
   // Support /shop?category=<id> links from CategoryGrid / Header nav, and
@@ -319,6 +325,26 @@ export default function ShopPage() {
               unbroken name) pushes the grid past the page instead of the
               child having to fit. */}
           <div className="min-w-0">
+            {activeCategory && (activeCategory.banner || activeCategory.video) && (
+              <div className="mb-6 space-y-4">
+                {activeCategory.banner && (
+                  <img
+                    src={bannerSrc(activeCategory.banner)}
+                    alt={activeCategory.name}
+                    className="max-h-80 w-full rounded-2xl object-cover"
+                  />
+                )}
+                {activeCategory.video && (
+                  <video
+                    src={activeCategory.video}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="max-h-[480px] w-full rounded-2xl bg-black"
+                  />
+                )}
+              </div>
+            )}
             {loading ? (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, i) => (
