@@ -49,6 +49,8 @@ export const categoryTypeDefs = gql`
     banner: String
     "Short video (e.g. installation) shown when the category is opened."
     video: String
+    "YouTube or direct MP4 link; plays when no video is uploaded."
+    videourl: String
     status: Boolean!
     sortorder: Int
     specdefs: [SpecDef!]
@@ -65,6 +67,7 @@ export const categoryTypeDefs = gql`
     image: String
     banner: String
     video: String
+    videourl: String
     status: Boolean!
     specdefs: [SpecDefInput!]
     admin: ID
