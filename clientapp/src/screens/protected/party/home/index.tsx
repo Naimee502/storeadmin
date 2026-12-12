@@ -125,7 +125,8 @@ export default function PartyHome() {
         />
       </View>
       {openCategory && !searching && (
-        <CategoryMedia key={openCategory.id} banner={openCategory.banner} video={openCategory.video} />
+        // The strip leaves 8 px here; 4 more matches the 12 px below the video.
+        <CategoryMedia key={openCategory.id} banner={openCategory.banner} video={openCategory.video} style={{ marginTop: 4 }} />
       )}
     </View>
   ), [categories, category, onBannerLayout, searching, openCategory]);
