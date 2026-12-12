@@ -73,7 +73,7 @@ export default function PartyHome() {
   const categories = useMemo<CategoryItem[]>(
     () => (((categoriesData as any)?.getCategories ?? []) as any[])
       .filter((c: any) => c && c.status !== false && (!forSale || forSale.has(c.id)))
-      .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image, banner: c.banner, video: c.video })),
+      .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image, banner: c.banner, video: c.video || c.videourl })),
     [categoriesData, forSale],
   );
   const openCategory = category ? categories.find((c) => c.id === category) : undefined;

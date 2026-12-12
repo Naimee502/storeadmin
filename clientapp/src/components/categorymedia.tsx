@@ -1,6 +1,9 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { View, Pressable, StyleSheet, UIManager } from 'react-native';
 import Video from 'react-native-video';
+import { WebView } from 'react-native-webview';
+import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
+import DeviceInfo from 'react-native-device-info';
 import { NavigationContext } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { IMG, useTheme } from '../config';
@@ -15,6 +18,19 @@ const VIDEO_AVAILABLE = (() => {
     return false;
   }
 })();
+
+const youTubeId = (url: string) =>
+  url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/)?.[1];
+
+// YouTube rejects embeds with no referrer (error 153); apps send https://<bundle id>.
+const EMBED_ORIGIN = `https://${DeviceInfo.getBundleId().toLowerCase()}`;
+const embedHtml = (id: string) => `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head><body>
+<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+</body></html>`;
+// Keep the viewer in the app: the page may load only itself and the player frame.
+const stayInApp = (r: ShouldStartLoadRequest) =>
+  r.isTopFrame === false || r.url.startsWith(EMBED_ORIGIN) || r.url === 'about:blank';
 
 type Props = { banner?: string | null; video?: string | null };
 
@@ -38,7 +54,8 @@ export const CategoryMedia: React.FC<Props> = ({ banner, video }) => {
     return () => { offBlur(); offFocus(); };
   }, [navigation]);
 
-  const showVideo = VIDEO_AVAILABLE && !!video;
+  const ytId = video ? youTubeId(video) : undefined;
+  const showVideo = !!video && (!!ytId || VIDEO_AVAILABLE);
   if (!banner && !showVideo) return null;
 
   return (
@@ -54,7 +71,17 @@ export const CategoryMedia: React.FC<Props> = ({ banner, video }) => {
       ) : null}
       {showVideo ? (
         <View style={styles.video}>
-          {playing ? (
+          {playing && ytId ? (
+            <WebView
+              source={{ html: embedHtml(ytId), baseUrl: EMBED_ORIGIN }}
+              style={styles.web}
+              allowsFullscreenVideo
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              setSupportMultipleWindows={false}
+              onShouldStartLoadWithRequest={stayInApp}
+            />
+          ) : playing ? (
             <Video
               source={{ uri: resolveMediaUrl(video) }}
               style={StyleSheet.absoluteFill}
@@ -85,5 +112,6 @@ const styles = StyleSheet.create({
   video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
   poster: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   dim: { opacity: 0.45 },
+  web: { flex: 1, backgroundColor: '#000' },
   play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', paddingLeft: 4 },
 });

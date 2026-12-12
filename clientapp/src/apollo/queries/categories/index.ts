@@ -13,6 +13,7 @@ export const GET_CATEGORIES = gql`
       image
       banner
       video
+      videourl
       status
     }
   }
