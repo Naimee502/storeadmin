@@ -19,7 +19,8 @@ const MARQUEE_SPEED_PX_PER_SEC = 30;
 const RESUME_AFTER_TOUCH_MS    = 2000; // drift waits this long after a touch / swipe
 const TICK_MS                  = 33;   // ~30 fps
 
-export type CategoryItem = { id: string | null; name: string; image?: string | null };
+// banner / video: shown above the products when the category is open (CategoryMedia).
+export type CategoryItem = { id: string | null; name: string; image?: string | null; banner?: string | null; video?: string | null };
 
 type Props = {
   categories: CategoryItem[];

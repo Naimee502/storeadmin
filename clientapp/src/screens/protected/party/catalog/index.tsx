@@ -7,7 +7,7 @@ import { useSelector } from 'react-redux';
 import { STRINGS, useTheme } from '../../../../config';
 import { useShopCategoryIds } from '../../../../apollo/hooks/products';
 import { GET_CATEGORIES } from '../../../../apollo/queries/categories';
-import { AppHeader, AppTextInput, CategoryStrip, ProductCatalog } from '../../../../components';
+import { AppHeader, AppTextInput, CategoryMedia, CategoryStrip, ProductCatalog } from '../../../../components';
 import type { CategoryItem } from '../../../../components';
 import type { RootState } from '../../../../store/rootreducer';
 
@@ -50,8 +50,16 @@ export default function Catalog() {
   const categories = useMemo<CategoryItem[]>(
     () => (((categoriesData as any)?.getCategories ?? []) as any[])
       .filter((c: any) => c && c.status !== false && (!forSale || forSale.has(c.id)))
-      .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image })),
+      .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image, banner: c.banner, video: c.video })),
     [categoriesData, forSale],
+  );
+  // Open category's banner / video ride above its products (memoised: the grid is memoised too).
+  const openCategory = category ? categories.find((c) => c.id === category) : undefined;
+  const mediaHeader = useMemo(
+    () => (openCategory && !search.trim() && (openCategory.banner || openCategory.video)
+      ? <CategoryMedia key={openCategory.id} banner={openCategory.banner} video={openCategory.video} />
+      : null),
+    [openCategory, search],
   );
 
   return (
@@ -91,7 +99,7 @@ export default function Catalog() {
         />
       </View>
 
-      <ProductCatalog search={search} category={category} />
+      <ProductCatalog search={search} category={category} ListHeaderComponent={mediaHeader} />
     </View>
   );
 }

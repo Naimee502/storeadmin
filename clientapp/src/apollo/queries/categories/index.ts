@@ -11,6 +11,8 @@ export const GET_CATEGORIES = gql`
       id
       categoryname
       image
+      banner
+      video
       status
     }
   }

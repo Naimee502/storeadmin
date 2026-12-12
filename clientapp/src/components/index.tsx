@@ -6,6 +6,7 @@ export type { AppImageProps } from './appimage';
 export { AppButton } from './button';
 export { AppTextInput } from './textinput';
 export { CategoryStrip } from './categorystrip';
+export { CategoryMedia } from './categorymedia';
 export type { CategoryItem } from './categorystrip';
 export { BannerCarousel } from './bannercarousel';
 export type { BannerSlide } from './bannercarousel';

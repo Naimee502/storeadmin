@@ -1,0 +1,89 @@
+import React, { useContext, useEffect, useState } from 'react';
+import { View, Pressable, StyleSheet, UIManager } from 'react-native';
+import Video from 'react-native-video';
+import { NavigationContext } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { IMG, useTheme } from '../config';
+import { resolveMediaUrl } from '../config/apiconfig';
+import { AppImage } from './appimage';
+
+// react-native-video's native side only arrives with a full rebuild; without it the video is skipped.
+const VIDEO_AVAILABLE = (() => {
+  try {
+    return !!UIManager.hasViewManagerConfig?.('RCTVideo');
+  } catch {
+    return false;
+  }
+})();
+
+type Props = { banner?: string | null; video?: string | null };
+
+/**
+ * The open category's banner and video (admin: Category → Banner / Video),
+ * above its products. The video waits for a tap and plays with sound and
+ * controls, since it is usually a how-to (e.g. installation) clip.
+ */
+export const CategoryMedia: React.FC<Props> = ({ banner, video }) => {
+  const { colors } = useTheme();
+  const [ratio, setRatio] = useState(16 / 9);
+  const [playing, setPlaying] = useState(false);
+
+  // Stop the clip when another screen covers this one.
+  const navigation = useContext(NavigationContext);
+  const [focused, setFocused] = useState(true);
+  useEffect(() => {
+    if (!navigation) return;
+    const offBlur = navigation.addListener('blur', () => { setFocused(false); setPlaying(false); });
+    const offFocus = navigation.addListener('focus', () => setFocused(true));
+    return () => { offBlur(); offFocus(); };
+  }, [navigation]);
+
+  const showVideo = VIDEO_AVAILABLE && !!video;
+  if (!banner && !showVideo) return null;
+
+  return (
+    <View style={styles.wrap}>
+      {banner ? (
+        <AppImage
+          uri={banner}
+          width={IMG.banner}
+          resizeMode="cover"
+          onAspectRatio={(r) => { if (r > 0) setRatio(r); }}
+          style={[styles.banner, { aspectRatio: ratio, backgroundColor: colors.softSurface }]}
+        />
+      ) : null}
+      {showVideo ? (
+        <View style={styles.video}>
+          {playing ? (
+            <Video
+              source={{ uri: resolveMediaUrl(video) }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="contain"
+              controls
+              paused={!focused}
+              playInBackground={false}
+              onEnd={() => setPlaying(false)}
+              onError={() => setPlaying(false)}
+            />
+          ) : (
+            <Pressable onPress={() => setPlaying(true)} style={styles.poster} accessibilityLabel="Play video">
+              {banner ? <AppImage uri={banner} width={IMG.banner} resizeMode="cover" style={[StyleSheet.absoluteFill, styles.dim]} /> : null}
+              <View style={[styles.play, { backgroundColor: colors.brand }]}>
+                <Icon name="play" size={34} color={colors.onBrand} />
+              </View>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  wrap: { gap: 10, marginBottom: 12 },
+  banner: { width: '100%', borderRadius: 16 },
+  video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
+  poster: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  dim: { opacity: 0.45 },
+  play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', paddingLeft: 4 },
+});

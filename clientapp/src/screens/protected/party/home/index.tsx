@@ -8,7 +8,7 @@ import { useSelector } from 'react-redux';
 import { FONTS, STRINGS, useTheme } from '../../../../config';
 import { useShopCategoryIds } from '../../../../apollo/hooks/products';
 import { GET_CATEGORIES } from '../../../../apollo/queries/categories';
-import { AppHeader, AppTextInput, AppTour, CategoryStrip, ProductCatalog, tourRef, useNotificationCenter, WhatsAppChatButton } from '../../../../components';
+import { AppHeader, AppTextInput, AppTour, CategoryMedia, CategoryStrip, ProductCatalog, tourRef, useNotificationCenter, WhatsAppChatButton } from '../../../../components';
 import type { CategoryItem, TourStep } from '../../../../components';
 import { HomeBanner } from './homebanner';
 import { useAdminQuery, usePaymentsEnabled } from '../../../../apollo/hooks/admin';
@@ -73,9 +73,10 @@ export default function PartyHome() {
   const categories = useMemo<CategoryItem[]>(
     () => (((categoriesData as any)?.getCategories ?? []) as any[])
       .filter((c: any) => c && c.status !== false && (!forSale || forSale.has(c.id)))
-      .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image })),
+      .map((c: any) => ({ id: c.id, name: c.categoryname, image: c.image, banner: c.banner, video: c.video })),
     [categoriesData, forSale],
   );
+  const openCategory = category ? categories.find((c) => c.id === category) : undefined;
 
   // Banner + categories ride INSIDE the product list as its header, so they
   // scroll natively with the products — no JS animation, no layout change
@@ -123,8 +124,11 @@ export default function PartyHome() {
           contentContainerStyle={{ paddingTop: 0, paddingBottom: 8 }}
         />
       </View>
+      {openCategory && !searching && (
+        <CategoryMedia key={openCategory.id} banner={openCategory.banner} video={openCategory.video} />
+      )}
     </View>
-  ), [categories, category, onBannerLayout, searching]);
+  ), [categories, category, onBannerLayout, searching, openCategory]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
