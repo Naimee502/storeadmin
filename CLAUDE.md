@@ -25,5 +25,11 @@ Live multi-tenant billing SaaS. `client/` admin web (React 19, Vite, Apollo, Red
 ## Git
 - Work on a feature branch, one commit per finished step. Never push or touch other branches unless asked.
 
+## Deploy (live VPS)
+- Never build or upload on your own, not after a commit or any change. Only when the user says "create build and upload" (or clearly asks to deploy), and only the app(s) they name; ask which if unclear.
+- Before deploying, the app's checks above pass and the changes are committed.
+- From the repo root: `./deploy.sh client` (or `server`, `clientweb`, `all`). It asks for confirmation, builds, uploads `dist` with `scp` to `root@72.61.226.71:/var/www/pos_billing_erp/<app>`, and for `server` runs `pm2 restart pos_server`.
+- The mobile app (`clientapp`) is not deployed this way; it goes through the Play Store builds in `clientapp/README.md`.
+
 ## Working style
 - Independent modules can be done in parallel; never let two workers edit the same file.
