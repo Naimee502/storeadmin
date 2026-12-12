@@ -98,7 +98,17 @@ interface FormField {
     searchable?: boolean;
     // For type: "file" — restricts the file picker (e.g. "image/*").
     accept?: string;
+    // Opt-in field: hidden until Form Permissions switch it on.
+    defaultOff?: boolean;
 }
+
+/** Thumbnail of a file field's value: a muted frame for videos, the picture otherwise. */
+const FilePreview = ({ field, url, className }: { field: FormField; url: string; className: string }) =>
+    field.accept?.startsWith("video") ? (
+        <video src={url} muted playsInline preload="metadata" className={`${className} bg-slate-900`} />
+    ) : (
+        <img src={url} alt="Preview" className={className} />
+    );
 
 interface DataTableProps {
     title: string;
@@ -241,7 +251,7 @@ const DataTable: React.FC<DataTableProps> = ({
     toolbarActions,
     compact = true,
 }) => {
-    const formFields = formRules && allFormFields ? allFormFields.filter((f) => fieldOn(formRules.perms, f.name, formRules.mode)) : allFormFields;
+    const formFields = formRules && allFormFields ? allFormFields.filter((f) => fieldOn(formRules.perms, f.name, formRules.mode, !f.defaultOff)) : allFormFields;
     // Status switch and Save button follow the same Form Permissions.
     const statusOn = !formRules || fieldOn(formRules.perms, "status", formRules.mode);
     const saveOn = !formRules || fieldOn(formRules.perms, "save_button", formRules.mode);
@@ -442,32 +452,23 @@ const DataTable: React.FC<DataTableProps> = ({
                             />
                         ))}
 
-                        {(() => {
-                            const fileField = formFields.find((f) => f.type === "file");
-                            const previewUrl = fileField ? formValues[fileField.name] : null;
-                            if (!previewUrl) return null;
-                            return (
-                                <div className="flex shrink-0 flex-col items-center gap-1">
+                        {formFields.filter((f) => f.type === "file" && formValues[f.name]).map((fileField) => (
+                                <div key={`preview-${fileField.name}`} className="flex shrink-0 flex-col items-center gap-1">
                                     <span className="text-sm font-medium text-gray-700">Preview</span>
                                     <div className="relative h-10 w-10">
-                                        <img
-                                            src={previewUrl}
-                                            alt="Preview"
-                                            className="h-10 w-10 rounded-lg border border-gray-200 object-cover"
-                                        />
+                                        <FilePreview field={fileField} url={formValues[fileField.name]} className="h-10 w-10 rounded-lg border border-gray-200 object-cover" />
                                         {/* Clearing the value lets the page drop the old file on Save. */}
                                         <button
                                             type="button"
-                                            title="Remove image"
-                                            onClick={() => onFormChange(fileField!.name, "")}
+                                            title={`Remove ${fileField.label.toLowerCase()}`}
+                                            onClick={() => onFormChange(fileField.name, "")}
                                             className="absolute -top-1.5 -right-1.5 grid h-4 w-4 place-items-center rounded-full bg-red-600 text-[9px] font-bold leading-none text-white hover:bg-red-700"
                                         >
                                             ✕
                                         </button>
                                     </div>
                                 </div>
-                            );
-                        })()}
+                        ))}
 
                         {statusOn && <fieldset className="flex items-center max-w-xs">
                             <legend className="text-sm sm:text-base font-medium">Status</legend>
@@ -525,24 +526,19 @@ const DataTable: React.FC<DataTableProps> = ({
                         />
                     </div>
                 ))}
-                {(() => {
-                    const fileField = formFields.find((f) => f.type === "file");
-                    const previewUrl = fileField ? formValues[fileField.name] : null;
-                    if (!previewUrl) return null;
-                    return (
-                        <div className="relative h-8 w-8 shrink-0">
-                            <img src={previewUrl} alt="Preview" className="h-8 w-8 rounded-md border border-slate-200 object-cover" />
+                {formFields.filter((f) => f.type === "file" && formValues[f.name]).map((fileField) => (
+                        <div key={`preview-${fileField.name}`} className="relative h-8 w-8 shrink-0" title={fileField.label}>
+                            <FilePreview field={fileField} url={formValues[fileField.name]} className="h-8 w-8 rounded-md border border-slate-200 object-cover" />
                             <button
                                 type="button"
-                                title="Remove image"
-                                onClick={() => onFormChange(fileField!.name, "")}
+                                title={`Remove ${fileField.label.toLowerCase()}`}
+                                onClick={() => onFormChange(fileField.name, "")}
                                 className="absolute -top-1.5 -right-1.5 grid h-4 w-4 place-items-center rounded-full bg-red-600 text-[9px] font-bold leading-none text-white hover:bg-red-700"
                             >
                                 ✕
                             </button>
                         </div>
-                    );
-                })()}
+                ))}
                 {statusOn && <div className="w-28 shrink-0">
                     <FormSwitch
                         label="Status"

@@ -3,6 +3,8 @@ import { MODULES } from "./modules";
 export type FormFieldConfig = {
   id: string;
   label: string;
+  // Opt-in field: hidden until switched on here (missing = off instead of on).
+  defaultOff?: boolean;
 };
 
 export type FormSectionConfig = {
@@ -28,6 +30,8 @@ const FORMS: FormConfig[] = [
         fields: [
           { id: "categoryname", label: "Category Name" },
           { id: "image", label: "Image" },
+          { id: "banner", label: "Banner (app / website)", defaultOff: true },
+          { id: "video", label: "Short Video (app / website)", defaultOff: true },
           { id: "status", label: "Status" },
         ],
       },
@@ -1921,5 +1925,9 @@ const rankOf = (id: string) => {
   const i = MODULES.findIndex((m) => m.id === id);
   return i < 0 ? 1e6 : (sectionRank.get(MODULES[i].section) ?? 0) * 1000 + i;
 };
+
+/** False for an opt-in field (defaultOff), which stays hidden until switched on. */
+export const fieldDefaultOn = (moduleId: string, fieldId: string): boolean =>
+  !FORMS.some((c) => c.moduleId === moduleId && c.sections.some((s) => s.fields.some((f) => f.id === fieldId && f.defaultOff)));
 
 export const FORM_PERMISSIONS_CONFIG: FormConfig[] = [...FORMS].sort((a, b) => rankOf(a.moduleId) - rankOf(b.moduleId));

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Button from "../../components/button";
 import { usePermissionsLazy, usePermissionsMutations } from "../../graphql/hooks/adminsettings";
-import { FORM_PERMISSIONS_CONFIG } from "../../config/formpermissions";
+import { FORM_PERMISSIONS_CONFIG, fieldDefaultOn } from "../../config/formpermissions";
 import { showMessage } from "../../redux/slices/message";
 import { setPermissions as setReduxPermissions } from "../../redux/slices/permissions";
 import { compactRule, fieldOn, ruleOf, type FieldMode } from "../../hooks/useformmode";
@@ -17,8 +17,12 @@ const FormPermissionsTab: React.FC<{
   allowedModules?: string[];
 }> = ({ scope, scopeid, dispatch, ceiling, allowedModules }) => {
   // Off for the parent level in this mode (both modes when no mode is given).
-  const parentOff = (moduleId: string, fieldId: string, mode?: FieldMode) =>
-    mode ? !fieldOn(ceiling?.[moduleId], fieldId, mode) : MODES.every((m) => !fieldOn(ceiling?.[moduleId], fieldId, m));
+  const parentOff = (moduleId: string, fieldId: string, mode?: FieldMode) => {
+    // Top level (no ceiling) caps nothing, opt-in fields included.
+    if (!ceiling) return false;
+    const def = fieldDefaultOn(moduleId, fieldId);
+    return mode ? !fieldOn(ceiling[moduleId], fieldId, mode, def) : MODES.every((m) => !fieldOn(ceiling[moduleId], fieldId, m, def));
+  };
   const allowedLower = allowedModules ? allowedModules.map((m) => String(m).toLowerCase()) : null;
   const configs = FORM_PERMISSIONS_CONFIG.filter(
     (c) => !allowedLower || allowedLower.includes(c.moduleId.toLowerCase())
@@ -69,7 +73,7 @@ const FormPermissionsTab: React.FC<{
 
   // New value for one field; modes the parent has off stay as they are.
   const nextRule = (moduleId: string, fieldId: string, current: any, value: boolean, mode?: FieldMode) => {
-    const r = ruleOf(current);
+    const r = ruleOf(current, fieldDefaultOn(moduleId, fieldId));
     for (const m of mode ? [mode] : MODES) if (!parentOff(moduleId, fieldId, m)) r[m] = value;
     return compactRule(r.add, r.edit);
   };
@@ -87,7 +91,7 @@ const FormPermissionsTab: React.FC<{
 
   const isSelected = (moduleId: string, fieldId: string, mode?: FieldMode) => {
     const modes = mode ? [mode] : MODES;
-    return modes.every((m) => !parentOff(moduleId, fieldId, m) && fieldOn(draft[moduleId], fieldId, m));
+    return modes.every((m) => !parentOff(moduleId, fieldId, m) && fieldOn(draft[moduleId], fieldId, m, fieldDefaultOn(moduleId, fieldId)));
   };
 
   const isAllSelected = (moduleId: string, sectionId?: string) => {

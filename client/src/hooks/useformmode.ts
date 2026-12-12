@@ -9,15 +9,16 @@ export type FieldRule = boolean | { add?: boolean; edit?: boolean };
 const modeOf = (v: any, mode: FieldMode): boolean | undefined =>
   v === undefined || v === null ? undefined : typeof v === "object" ? (v[mode] === undefined ? undefined : v[mode] !== false) : v !== false;
 
-/** Is this field on? Without a mode (lists, import/export): on if on for Add or Edit. */
-export const fieldOn = (perms: Record<string, any> | undefined, field: string, mode?: FieldMode): boolean => {
+/** Is this field on? Without a mode (lists, import/export): on if on for Add or Edit. Missing = defaultOn. */
+export const fieldOn = (perms: Record<string, any> | undefined, field: string, mode?: FieldMode, defaultOn = true): boolean => {
   const v = perms?.[field];
-  if (mode) return modeOf(v, mode) !== false;
-  return modeOf(v, "add") !== false || modeOf(v, "edit") !== false;
+  const on = (m: FieldMode) => modeOf(v, m) ?? defaultOn;
+  if (mode) return on(mode);
+  return on("add") || on("edit");
 };
 
-/** Both modes of a field, missing = on. */
-export const ruleOf = (v: any): { add: boolean; edit: boolean } => ({ add: modeOf(v, "add") !== false, edit: modeOf(v, "edit") !== false });
+/** Both modes of a field, missing = defaultOn. */
+export const ruleOf = (v: any, defaultOn = true): { add: boolean; edit: boolean } => ({ add: modeOf(v, "add") ?? defaultOn, edit: modeOf(v, "edit") ?? defaultOn });
 
 /** Stored form: one boolean when both modes agree (old readers keep working). */
 export const compactRule = (add: boolean, edit: boolean): FieldRule => (add === edit ? add : { add, edit });

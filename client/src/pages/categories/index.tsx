@@ -15,6 +15,13 @@ import { selectModuleActions } from "../../redux/slices/permissions";
 import { useBranchWise } from "../../hooks/usebranchwise";
 import { SpecDefEditor, type SpecDef } from "../../components/customfields";
 
+type MediaField = "image" | "banner" | "video";
+const MEDIA_FIELDS: MediaField[] = ["image", "banner", "video"];
+type CategoryForm = { categoryname: string; status: boolean } & Record<MediaField, string>;
+const EMPTY_FORM: CategoryForm = { categoryname: "", status: true, image: "", banner: "", video: "" };
+// Same cap as the hero banner video: every shopper downloads it.
+const MAX_VIDEO_MB = 25;
+
 const Categories = () => {
   const actions = useAppSelector(state => selectModuleActions(state, "categories"));
   const navigate = useNavigate();
@@ -49,15 +56,12 @@ const Categories = () => {
   // Form state for add/edit
   const bw = useBranchWise();
   const formPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.categories);
-  const [formValues, setFormValues] = useState<{ categoryname: string; status: boolean; image: string}>({
-    categoryname: "",
-    status: true,
-    image: "",
-  });
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [formValues, setFormValues] = useState<CategoryForm>(EMPTY_FORM);
+  // Files picked per media field; uploaded on Save.
+  const [files, setFiles] = useState<Partial<Record<MediaField, File>>>({});
 
-  // Image at edit start; deleted after save if replaced or removed.
-  const previousImageUrl = useRef<string>("");
+  // Media at edit start; a file is deleted after save if replaced or removed.
+  const previousUrls = useRef<Partial<Record<MediaField, string>>>({});
   const [formErrors, setFormErrors] = useState<{ categoryname?: string }>({});
   // Spec fields are opt-in per business; off keeps this screen as it was.
   const specsOn = useAppSelector((s: any) => !!s.adminsettings.settings?.productSpecsOn);
@@ -102,23 +106,35 @@ const Categories = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  const isMedia = (name: string): name is MediaField => (MEDIA_FIELDS as string[]).includes(name);
+
   // A File means the picker fired: preview via blob URL, upload on Save.
   const handleFormChange = (name: string, value: string | boolean | File) => {
-    if (value instanceof File) {
-      setSelectedFile(value);
+    if (value instanceof File && isMedia(name)) {
+      if (name === "video") {
+        if (!value.type.startsWith("video/")) {
+          dispatch(showMessage({ message: "Please choose a video file (MP4 works everywhere).", type: "error" }));
+          return;
+        }
+        if (value.size > MAX_VIDEO_MB * 1024 * 1024) {
+          dispatch(showMessage({ message: `Video is too large. Keep it under ${MAX_VIDEO_MB} MB.`, type: "error" }));
+          return;
+        }
+      }
+      setFiles((prev) => ({ ...prev, [name]: value }));
       setFormValues((prev) => {
-        if (prev.image.startsWith("blob:")) URL.revokeObjectURL(prev.image);
-        return { ...prev, image: URL.createObjectURL(value) };
+        if (prev[name].startsWith("blob:")) URL.revokeObjectURL(prev[name]);
+        return { ...prev, [name]: URL.createObjectURL(value) };
       });
       return;
     }
 
-    // Clear the image; the saved one is deleted on Save.
-    if (name === "image" && value === "") {
-      setSelectedFile(null);
+    // Clear a picture / video; the saved file is deleted on Save.
+    if (isMedia(name) && value === "") {
+      setFiles((prev) => ({ ...prev, [name]: undefined }));
       setFormValues((prev) => {
-        if (prev.image.startsWith("blob:")) URL.revokeObjectURL(prev.image);
-        return { ...prev, image: "" };
+        if (prev[name].startsWith("blob:")) URL.revokeObjectURL(prev[name]);
+        return { ...prev, [name]: "" };
       });
       return;
     }
@@ -142,9 +158,11 @@ const Categories = () => {
       categoryname: row.categoryname,
       status: row.status === "Active",
       image: row.image || "",
+      banner: row.banner || "",
+      video: row.video || "",
     });
-    setSelectedFile(null);
-    previousImageUrl.current = row.image || "";
+    setFiles({});
+    previousUrls.current = { image: row.image || "", banner: row.banner || "", video: row.video || "" };
     setIsEditing(true);
     setEditingId(row.id);
   };
@@ -171,10 +189,20 @@ const Categories = () => {
     if (!validateForm()) return;
     dispatch(showLoading());
     try {
-      // Upload the picked file only on Save.
-      const uploadedUrl = selectedFile
-        ? (await uploadImageMutation({ variables: { file: selectedFile } })).data?.uploadImage?.url
-        : formValues.image;
+      // Upload the picked files only on Save.
+      const urls = { image: "", banner: "", video: "" } as Record<MediaField, string>;
+      for (const f of MEDIA_FIELDS) {
+        const file = files[f];
+        urls[f] = file
+          ? (await uploadImageMutation({ variables: { file } })).data?.uploadImage?.url || ""
+          : formValues[f].startsWith("blob:") ? "" : formValues[f];
+      }
+      const uploadedUrl = urls.image;
+      // Banner / video are sent only when used, so a plain save needs nothing new from the server.
+      const media = {
+        ...(urls.banner || previousUrls.current.banner ? { banner: urls.banner } : {}),
+        ...(urls.video || previousUrls.current.video ? { video: urls.video } : {}),
+      };
 
       if (isEditing && editingId) {
         // Edit mutation
@@ -184,6 +212,7 @@ const Categories = () => {
             input: {
               categoryname: formValues.categoryname,
               image: uploadedUrl || "",
+              ...media,
               status: formValues.status,
               admin: adminId,
               ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
@@ -198,6 +227,7 @@ const Categories = () => {
             input: {
               categoryname: formValues.categoryname,
               image: uploadedUrl || "",
+              ...media,
               status: formValues.status,
               admin: adminId,
               ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
@@ -207,14 +237,14 @@ const Categories = () => {
         dispatch(showMessage({ message: "Category added successfully.", type: "success" }));
       }
 
-      // Delete the old image file now that nothing points at it.
-      const replaced = previousImageUrl.current;
-      previousImageUrl.current = "";
-      if (replaced && replaced !== uploadedUrl) void deleteImages([replaced]);
+      // Delete old files now that nothing points at them.
+      const replaced = MEDIA_FIELDS.map((f) => previousUrls.current[f]).filter((u, i) => u && u !== urls[MEDIA_FIELDS[i]]) as string[];
+      previousUrls.current = {};
+      if (replaced.length) void deleteImages(replaced);
 
       await refetch();
-      setFormValues({ categoryname: "", status: true, image: "" });
-      setSelectedFile(null);
+      setFormValues(EMPTY_FORM);
+      setFiles({});
       setIsEditing(false);
       setEditingId(null);
     } catch (error) {
@@ -354,6 +384,21 @@ const Categories = () => {
               label: "Image",
               type: "file",
               accept: "image/*",
+            },
+            // Opt-in (Form Permissions): shown on the app / website when the category is opened.
+            {
+              name: "banner",
+              label: "Banner",
+              type: "file",
+              accept: "image/*",
+              defaultOff: true,
+            },
+            {
+              name: "video",
+              label: "Video",
+              type: "file",
+              accept: "video/mp4,video/webm,video/quicktime,video/*",
+              defaultOff: true,
             },
           ]}
           formValues={formValues}
