@@ -45,6 +45,10 @@ export const categoryTypeDefs = gql`
     categorycode: String!
     categoryname: String!
     image: String
+    "Banner picture shown when the category is opened on the app / website."
+    banner: String
+    "Short video (e.g. installation) shown when the category is opened."
+    video: String
     status: Boolean!
     sortorder: Int
     specdefs: [SpecDef!]
@@ -59,6 +63,8 @@ export const categoryTypeDefs = gql`
     clientRequestId: String
     categoryname: String!
     image: String
+    banner: String
+    video: String
     status: Boolean!
     specdefs: [SpecDefInput!]
     admin: ID

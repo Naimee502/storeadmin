@@ -5,6 +5,9 @@ const categorySchema = new mongoose.Schema(
     categorycode: { type: String },
     categoryname: { type: String, required: true },
     image: { type: String, default: "" },
+    // Optional banner picture and short video shown on the app / website when the category is opened.
+    banner: { type: String },
+    video: { type: String },
     status: Boolean,
     // Position on the storefront (app Home/Shop strip, website nav and grids).
     // Lower comes first. Set from the admin "Rearrange" screen; a new category
