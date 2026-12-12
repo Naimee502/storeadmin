@@ -29,7 +29,7 @@ const TENANT_PUBLIC = new Set([
 const ANON_FIELDS: Record<string, string[]> = {
   Admin: ["id", "name", "companyName", "email", "mobile", "admincode", "businesstype", "allowedmodules"],
   Branch: ["id", "branchname", "status"],
-  Category: ["id", "categoryname", "image", "status"],
+  Category: ["id", "categoryname", "image", "banner", "video", "videourl", "status"],
   Channel: ["id", "channelName", "handlesChannels", "isDefault", "status"],
   ChargeRule: [
     "id", "name", "active", "applyToCreatorTypes", "chargeType", "freeAboveValue", "gstpercent", "ledgerid",
