@@ -107,7 +107,8 @@ export const CategoryMedia: React.FC<Props> = ({ banner, video }) => {
 };
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10, marginBottom: 12 },
+  // Same 12 px as between product cards.
+  wrap: { gap: 12, marginBottom: 12 },
   banner: { width: '100%', borderRadius: 16 },
   video: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
   poster: { flex: 1, alignItems: 'center', justifyContent: 'center' },

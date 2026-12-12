@@ -345,7 +345,7 @@ export default function ShopPage() {
                     // No popups or top navigation: the YouTube logo and "More videos" can't take the shopper away.
                     sandbox="allow-scripts allow-same-origin allow-presentation"
                     allowFullScreen
-                    className="aspect-video w-full rounded-2xl bg-black"
+                    className="aspect-video w-full max-w-3xl rounded-2xl bg-black"
                   />
                 ) : activeCategory.video && (
                   <video
@@ -353,7 +353,7 @@ export default function ShopPage() {
                     controls
                     playsInline
                     preload="metadata"
-                    className="max-h-[480px] w-full rounded-2xl bg-black"
+                    className="aspect-video w-full max-w-3xl rounded-2xl bg-black"
                   />
                 )}
               </div>
