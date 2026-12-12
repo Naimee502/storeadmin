@@ -342,6 +342,8 @@ export default function ShopPage() {
                     title={activeCategory.name}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     referrerPolicy="strict-origin-when-cross-origin"
+                    // No popups or top navigation: the YouTube logo and "More videos" can't take the shopper away.
+                    sandbox="allow-scripts allow-same-origin allow-presentation"
                     allowFullScreen
                     className="aspect-video w-full rounded-2xl bg-black"
                   />
