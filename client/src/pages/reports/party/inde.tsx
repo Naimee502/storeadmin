@@ -75,14 +75,14 @@ const balanceText = (v: any) => {
 const BILL_TYPES = /sale|purchase|credit note|debit note|return|challan/i;
 
 /** Account statement print: one entry per bill with its items, qty and rate, like a printed ledger. */
-const printStatement = (o: { company: string; party: string; from: string; to: string; rows: any[]; withItems: boolean }) => {
+const printStatement = (o: { company: string; party: string; from: string; to: string; rows: any[]; withItems: boolean; withDc: boolean }) => {
+  // Discount and Commission keep their own columns, as on screen.
+  const dc = (row: any) => (o.withDc ? `<td class="am">${inr(numOf(row.discount))}</td><td class="am">${inr(numOf(row.commission))}</td>` : "");
   const entry = (row: any) => {
     const items = o.withItems ? (row.itemLines || []) as ItemLine[] : [];
     const extra = [
       ...(o.withItems && numOf(row.itemDiscount) ? [["Bill Discount", inr(numOf(row.itemDiscount))]] : []),
       ...(o.withItems && numOf(row.gst) ? [["GST", inr(numOf(row.gst))]] : []),
-      ...(numOf(row.discount) ? [["Discount", inr(numOf(row.discount))]] : []),
-      ...(numOf(row.commission) ? [["Commission", inr(numOf(row.commission))]] : []),
     ];
     const lines = items.map((l) =>
       `<tr><td class="in">${escHtml(l.name)}${l.variant ? ` <span class="vr">${escHtml(l.variant)}</span>` : ""}</td><td class="q">${escHtml(l.qty)}</td><td class="q">${escHtml(l.rate)}</td></tr>`).join("")
@@ -91,16 +91,17 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
     const remark = row.remarks && row.remarks !== "-" ? `<div class="rm">${escHtml(row.remarks)}</div>` : "";
     return `<tr class="en"><td class="dt">${escHtml(row.date)}</td>
       <td><div class="tt">${escHtml(row.txnType)}</div>${ref}${lines ? `<table class="it">${lines}</table>` : ""}${remark}</td>
-      <td class="am">${inr(numOf(row.debit))}</td><td class="am">${inr(numOf(row.credit))}</td><td class="am">${balanceText(row.runningBalance)}</td></tr>`;
+      <td class="am">${inr(numOf(row.debit))}</td><td class="am">${inr(numOf(row.credit))}</td>${dc(row)}<td class="am">${balanceText(row.runningBalance)}</td></tr>`;
   };
   const debit = o.rows.reduce((a, r) => a + numOf(r.debit), 0);
   const credit = o.rows.reduce((a, r) => a + numOf(r.credit), 0);
   const closing = balanceText(o.rows[o.rows.length - 1]?.runningBalance);
+  const sum = (k: string) => o.rows.reduce((a, r) => a + numOf(r[k]), 0);
   const win = window.open("", "_blank");
   if (!win) return;
   win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Account Statement - ${escHtml(o.party)}</title>
 <style>
-  @page{size:A4 portrait;margin:12mm 10mm;}
+  @page{size:A4 ${o.withDc ? "landscape" : "portrait"};margin:12mm 10mm;}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:16px;}
   .co{text-align:center;font-size:14px;font-weight:bold;}
@@ -129,9 +130,9 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
 ${o.company ? `<div class="co">${escHtml(o.company)}</div>` : ""}
 <h1>Account Statement For ${escHtml(o.party)}</h1>
 <div class="per">From ${escHtml(o.from)} To ${escHtml(o.to)}</div>
-<table class="st"><thead><tr><th>Date</th><th>Particulars</th><th class="am">Debit</th><th class="am">Credit</th><th class="am">Closing Balance</th></tr></thead>
+<table class="st"><thead><tr><th>Date</th><th>Particulars</th><th class="am">Debit</th><th class="am">Credit</th>${o.withDc ? `<th class="am">Discount</th><th class="am">Commission</th>` : ""}<th class="am">Closing Balance</th></tr></thead>
 <tbody>${o.rows.map(entry).join("")}
-<tr class="tot"><td></td><td style="text-align:right">Total :</td><td class="am">${inr(debit)}</td><td class="am">${inr(credit)}</td><td class="am">${closing}</td></tr>
+<tr class="tot"><td></td><td style="text-align:right">Total :</td><td class="am">${inr(debit)}</td><td class="am">${inr(credit)}</td>${o.withDc ? `<td class="am">${inr(sum("discount"))}</td><td class="am">${inr(sum("commission"))}</td>` : ""}<td class="am">${closing}</td></tr>
 </tbody></table>
 <script>window.onload=()=>{window.print();window.close();}<\/script>
 </body></html>`);
@@ -1076,6 +1077,7 @@ const PartyReports: React.FC = () => {
             to: appliedFilters.toDate ? formatDateDMY(appliedFilters.toDate) : "-",
             rows: tableData,
             withItems: showItemCols,
+            withDc: dcEnabled,
           }) : undefined}
           toolbarExtra={
             activeTab === "Party Statement" && canStatementItems ? (
