@@ -97,7 +97,7 @@ const Models = () => {
         const duplicateField = error?.message?.includes("modelname") ? "Model name" : "Field";
         dispatch(showMessage({ message: `${duplicateField} already exists.`, type: "error" }));
       } else {
-        dispatch(showMessage({ message: "Failed to save model. Please try again.", type: "error" }));
+        dispatch(showMessage({ message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to save model. Please try again.", type: "error" }));
       }
     } finally {
         dispatch(hideLoading());

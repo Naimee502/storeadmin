@@ -89,7 +89,7 @@ const Units = () => {
         const duplicateField = error?.message?.includes("unitname") ? "Unit name" : "Field";
         dispatch(showMessage({ message: `${duplicateField} already exists.`, type: "error" }));
       } else {
-        dispatch(showMessage({ message: "Failed to save unit. Please try again.", type: "error" }));
+        dispatch(showMessage({ message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to save unit. Please try again.", type: "error" }));
       }
     } finally {
         dispatch(hideLoading());

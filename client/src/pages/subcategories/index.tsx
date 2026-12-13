@@ -238,7 +238,7 @@ const SubCategories = () => {
       } else {
         dispatch(
           showMessage({
-            message: "Failed to save subcategory. Please try again.",
+            message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to save subcategory. Please try again.",
             type: "error",
           })
         );

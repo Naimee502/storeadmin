@@ -265,7 +265,7 @@ const Categories = () => {
       if (error?.message?.includes("E11000")) {
         dispatch(showMessage({ message: "Category name already exists.", type: "error" }));
       } else {
-        dispatch(showMessage({ message: "Failed to save category. Please try again.", type: "error" }));
+        dispatch(showMessage({ message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to save category. Please try again.", type: "error" }));
       }
     } finally {
       dispatch(hideLoading());

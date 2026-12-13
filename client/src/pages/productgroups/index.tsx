@@ -98,7 +98,7 @@ const ProductGroups = () => {
         const duplicateField = error?.message?.includes("productgroupname") ? "Product group name" : "Field";
         dispatch(showMessage({ message: `${duplicateField} already exists.`, type: "error" }));
       } else {
-        dispatch(showMessage({ message: "Failed to save product group. Please try again.", type: "error" }));
+        dispatch(showMessage({ message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to save product group. Please try again.", type: "error" }));
       }
     } finally {
         dispatch(hideLoading());

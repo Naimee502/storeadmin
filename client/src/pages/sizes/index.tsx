@@ -97,7 +97,7 @@ const Sizes = () => {
         const duplicateField = error?.message?.includes("sizename") ? "Size name" : "Field";
         dispatch(showMessage({ message: `${duplicateField} already exists.`, type: "error" }));
       } else {
-        dispatch(showMessage({ message: "Failed to save size. Please try again.", type: "error" }));
+        dispatch(showMessage({ message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to save size. Please try again.", type: "error" }));
       }
     } finally {
         dispatch(hideLoading());
