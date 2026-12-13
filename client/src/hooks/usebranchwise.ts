@@ -23,10 +23,18 @@ export function useBranchWise() {
   const startEdit = useCallback((row: any) => {
     editBranch.current = row?.branchid?.id ?? row?.branchid ?? null;
   }, []);
-  /** Edit input: {} to keep the branch, { branchid } to move after a yes, null when the move was declined. */
-  const moveInput = useCallback((): { branchid?: string } | null => {
+  /**
+   * Edit input: {} keeps the branch, { branchid } moves it after a yes, null when the move was declined.
+   * allowShared: with All Branches on top, a branch's row may become shared (Cancel saves it unchanged).
+   */
+  const moveInput = useCallback((allowShared = false): { branchid?: string | null } | null => {
     const from = editBranch.current;
-    if (!(on && owner && multi && selected && from) || String(from) === String(selected)) return {};
+    if (!(on && owner && multi && from)) return {};
+    if (!selected) {
+      if (!allowShared) return {};
+      return window.confirm(`Make this entry shared by all branches? (Now only in ${nameOf(from)}.)\nOK = shared, Cancel = keep in ${nameOf(from)}.`) ? { branchid: null } : {};
+    }
+    if (String(from) === String(selected)) return {};
     return window.confirm(`Move this entry from ${nameOf(from)} to ${nameOf(selected)} branch?`) ? { branchid: selected } : null;
   }, [on, owner, multi, selected, nameOf]);
   return {

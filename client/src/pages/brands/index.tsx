@@ -59,7 +59,7 @@ const Brands = () => {
 
   const handleFormSubmit = async () => {
     if (!validateForm()) return;
-    const move = isEditing ? bw.moveInput() : {};
+    const move = isEditing ? bw.moveInput(true) : {};
     if (!move) return;
     dispatch(showLoading());
     try {
