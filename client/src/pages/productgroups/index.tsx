@@ -52,6 +52,7 @@ const ProductGroups = () => {
   };
 
   const handleEdit = (row: any) => {
+    bw.startEdit(row);
     setFormValues({ productgroupname: row.productgroupname, status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
@@ -59,6 +60,8 @@ const ProductGroups = () => {
 
   const handleFormSubmit = async () => {
     if (!validateForm()) return;
+    const move = isEditing ? bw.moveInput() : {};
+    if (!move) return;
     dispatch(showLoading());
     try {
       if (isEditing && editingId) {
@@ -68,7 +71,7 @@ const ProductGroups = () => {
             input: {
               productgroupname: formValues.productgroupname,
               status: formValues.status,
-              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
+              admin: adminId, ...move
             },
           },
         });

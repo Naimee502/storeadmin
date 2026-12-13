@@ -133,6 +133,7 @@ const SubCategories = () => {
 
   // Handle Edit button click: populate form and open form
   const handleEdit = (row: any) => {
+    bw.startEdit(row);
     setFormValues({
       subcategoryname: row.subcategoryname,
       status: row.status === "Active",
@@ -165,6 +166,8 @@ const SubCategories = () => {
 
   const handleFormSubmit = async () => {
     if (!validateForm()) return;
+    const move = isEditing ? bw.moveInput() : {};
+    if (!move) return;
     dispatch(showLoading());
     try {
       const uploadedUrl = selectedFile
@@ -181,7 +184,7 @@ const SubCategories = () => {
               status: formValues.status,
               admin: adminId,
               category: formValues.category,
-              ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
+              ...move,
             },
           },
         });
