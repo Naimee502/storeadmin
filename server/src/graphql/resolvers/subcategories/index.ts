@@ -1,6 +1,6 @@
 import { SubCategory } from "../../../models/subcategories";
 import { notCleared } from "../../../utils/listquery";
-import { branchScopeOf } from "../../../utils/branchwise";
+import { branchScopeOf, restoreFields } from "../../../utils/branchwise";
 
 // Display order: explicit position, then (rows saved before sortorder
 // existed) creation time — the order they already showed in.
@@ -77,8 +77,9 @@ export const subCategoryResolvers = {
       // A restored sub-category comes back at the end of its category.
       const existing = await SubCategory.findById(id).select("admin category");
       if (!existing) return false;
+      const fix = await restoreFields(SubCategory, id, { name: "subcategoryname", code: "subcategorycode", prefix: "#SUBC", scope: ["category"] });
       const sortorder = await endOfCategory(existing.admin, existing.category);
-      const result = await SubCategory.findByIdAndUpdate(id, { status: true, sortorder }, { new: true });
+      const result = await SubCategory.findByIdAndUpdate(id, { status: true, sortorder, ...fix }, { new: true });
       return !!result;
     },
 

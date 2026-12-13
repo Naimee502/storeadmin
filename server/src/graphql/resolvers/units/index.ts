@@ -1,6 +1,6 @@
 import { Unit } from "../../../models/units";
 import { containsRx, textMatch, pageWindow, activeFilters, notCleared } from "../../../utils/listquery";
-import { branchScopeOf } from "../../../utils/branchwise";
+import { branchScopeOf, restoreFields } from "../../../utils/branchwise";
 
 // Status text exactly as the list shows it.
 const STATUS_TEXT = { $cond: ["$status", "Active", "Inactive"] };
@@ -82,7 +82,8 @@ export const unitResolvers = {
     },
 
     resetUnit: async (_: any, { id }: any) => {
-      const result = await Unit.findByIdAndUpdate(id, { status: true }, { new: true });
+      const fix = await restoreFields(Unit, id, { name: "unitname", code: "unitcode", prefix: "#UNIT" });
+      const result = await Unit.findByIdAndUpdate(id, { status: true, ...fix }, { new: true });
       return !!result;
     },
   },

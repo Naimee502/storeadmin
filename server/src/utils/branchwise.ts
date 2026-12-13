@@ -67,6 +67,24 @@ export const branchScopeOf = async (context: any) => {
   return branchFilter(on, scope?.branchid);
 };
 
+/**
+ * Restoring a deleted master: refused while an active row of its branch has the same name;
+ * a code reused meanwhile is replaced by the branch's next one.
+ */
+export const restoreFields = async (model: any, id: any, f: { name: string; code: string; prefix: string; scope?: string[] }) => {
+  const row: any = await model.findById(id).lean();
+  if (!row) return null;
+  const same = { _id: { $ne: row._id }, admin: row.admin, branchid: row.branchid ?? null, status: true };
+  const scope = Object.fromEntries((f.scope || []).map((k) => [k, row[k]]));
+  if (await model.exists({ ...same, ...scope, [f.name]: row[f.name] })) {
+    throw new TenantError(`"${row[f.name]}" already exists in this branch. Rename or delete that one first.`, "BAD_USER_INPUT");
+  }
+  if (!(await model.exists({ ...same, [f.code]: row[f.code] }))) return {};
+  const last: any = await model.findOne({ ...same, [f.code]: { $regex: new RegExp(`^${f.prefix}\\d{4}$`) } }).sort({ [f.code]: -1 }).select(f.code).lean();
+  const n = last ? parseInt(String(last[f.code]).slice(f.prefix.length), 10) + 1 : 1;
+  return { [f.code]: `${f.prefix}${String(n).padStart(4, "0")}` };
+};
+
 const sharedError = () => new TenantError("This is shared by all branches. Only the business owner can change it.", "FORBIDDEN");
 
 /**

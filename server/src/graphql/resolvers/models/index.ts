@@ -1,6 +1,6 @@
 import { Model } from "../../../models/models";
 import { containsRx, textMatch, pageWindow, activeFilters, notCleared } from "../../../utils/listquery";
-import { branchScopeOf } from "../../../utils/branchwise";
+import { branchScopeOf, restoreFields } from "../../../utils/branchwise";
 
 // Status text exactly as the list shows it.
 const STATUS_TEXT = { $cond: ["$status", "Active", "Inactive"] };
@@ -85,7 +85,8 @@ export const modelResolvers = {
 
     // Restore model
     resetModel: async (_: any, { id }: any) => {
-      const result = await Model.findByIdAndUpdate(id, { status: true }, { new: true });
+      const fix = await restoreFields(Model, id, { name: "modelname", code: "modelcode", prefix: "#MODL" });
+      const result = await Model.findByIdAndUpdate(id, { status: true, ...fix }, { new: true });
       return !!result;
     },
   },

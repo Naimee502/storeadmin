@@ -1,6 +1,6 @@
 import { Size } from "../../../models/size";
 import { containsRx, textMatch, pageWindow, activeFilters, notCleared } from "../../../utils/listquery";
-import { branchScopeOf } from "../../../utils/branchwise";
+import { branchScopeOf, restoreFields } from "../../../utils/branchwise";
 
 // Status text exactly as the list shows it.
 const STATUS_TEXT = { $cond: ["$status", "Active", "Inactive"] };
@@ -83,7 +83,8 @@ export const sizeResolvers = {
     },
 
     resetSize: async (_: any, { id }: any) => {
-      const result = await Size.findByIdAndUpdate(id, { status: true }, { new: true });
+      const fix = await restoreFields(Size, id, { name: "sizename", code: "sizecode", prefix: "#SIZE" });
+      const result = await Size.findByIdAndUpdate(id, { status: true, ...fix }, { new: true });
       return !!result;
     },
   },

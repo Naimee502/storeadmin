@@ -1,6 +1,6 @@
 import { Category } from "../../../models/categories";
 import { notCleared } from "../../../utils/listquery";
-import { branchScopeOf } from "../../../utils/branchwise";
+import { branchScopeOf, restoreFields } from "../../../utils/branchwise";
 
 // Storefront order: explicit position first, then (for rows saved before
 // sortorder existed) creation time — the order they were already shown in.
@@ -60,8 +60,9 @@ export const categoryResolvers = {
       // rather than jumping into whatever slot it held before deletion.
       const existing = await Category.findById(id).select("admin");
       if (!existing) return false;
+      const fix = await restoreFields(Category, id, { name: "categoryname", code: "categorycode", prefix: "#CAT" });
       const sortorder = await nextSortOrder(existing.admin);
-      const result = await Category.findByIdAndUpdate(id, { status: true, sortorder }, { new: true });
+      const result = await Category.findByIdAndUpdate(id, { status: true, sortorder, ...fix }, { new: true });
       return !!result;
     },
     reorderCategories: async (_: any, { adminId, ids }: { adminId: string; ids: string[] }) => {

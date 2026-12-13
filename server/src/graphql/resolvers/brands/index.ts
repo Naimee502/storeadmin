@@ -1,6 +1,6 @@
 import { Brand } from "../../../models/brands";
 import { containsRx, textMatch, pageWindow, activeFilters, notCleared } from "../../../utils/listquery";
-import { branchScopeOf } from "../../../utils/branchwise";
+import { branchScopeOf, restoreFields } from "../../../utils/branchwise";
 
 // Status text exactly as the list shows it.
 const STATUS_TEXT = { $cond: ["$status", "Active", "Inactive"] };
@@ -83,7 +83,8 @@ export const brandResolvers = {
 
     // Restore brand
     resetBrand: async (_: any, { id }: any) => {
-      const result = await Brand.findByIdAndUpdate(id, { status: true }, { new: true });
+      const fix = await restoreFields(Brand, id, { name: "brandname", code: "brandcode", prefix: "#BRND" });
+      const result = await Brand.findByIdAndUpdate(id, { status: true, ...fix }, { new: true });
       return !!result;
     },
   },
