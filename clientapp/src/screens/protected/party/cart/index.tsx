@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, StatusBar, Alert, Modal, ScrollView, TouchableOpacity, TextInput,
 } from 'react-native';
@@ -20,6 +20,31 @@ import { useChargePreview } from '../../../../apollo/hooks/chargerules';
 import { useShowProductPrice, useRestrictQtyByStock, useBranchWiseOrders } from '../../../../apollo/hooks/adminsettings';
 import { maxPacksForItem } from '../../../../utils/stocklimit';
 import type { RootState } from '../../../../store/rootreducer';
+import { useCatalogBrowseMode } from '../../../../utils/catalogmode';
+
+/** Typed quantity for bulk orders (500, 600…): saved when the box loses focus; blank or 0 keeps the old qty. */
+function QtyBox({ qty, max, color, textColor, onSave }: { qty: number; max: number; color: string; textColor: string; onSave: (n: number) => void }) {
+  const [text, setText] = useState(String(qty));
+  useEffect(() => setText(String(qty)), [qty]);
+  const save = () => {
+    const n = Math.min(parseInt(text, 10) || 0, max);
+    if (n > 0 && n !== qty) onSave(n);
+    else setText(String(qty));
+  };
+  return (
+    <TextInput
+      style={[styles.qtyInput, { borderColor: color, color: textColor }]}
+      value={text}
+      onChangeText={(t) => setText(t.replace(/[^0-9]/g, ''))}
+      onEndEditing={save}
+      onSubmitEditing={save}
+      keyboardType="number-pad"
+      returnKeyType="done"
+      selectTextOnFocus
+      textAlign="center"
+    />
+  );
+}
 
 export default function CartScreen() {
   const navigation = useNavigation<any>();
@@ -29,6 +54,8 @@ export default function CartScreen() {
   const cartItems = useSelector((s: RootState) => s.cart.items);
   // "Restrict quantity by stock": + stops at what is on hand.
   const restrictQty = useRestrictQtyByStock();
+  // Bulk-order businesses (order sheet on): quantity is typed, not tapped.
+  const typedQty = useCatalogBrowseMode();
   const user = useSelector((s: RootState) => s.auth.user);
   const tenant = useSelector((s: RootState) => s.tenant);
   const adminid = tenant.adminId ?? '';
@@ -198,6 +225,24 @@ export default function CartScreen() {
 
         {/* Right: qty control + amount (same column, amount below qty like POS) */}
         <View style={styles.itemRight}>
+          {typedQty ? (
+            <View style={styles.typedRow}>
+              <Pressable
+                hitSlop={8}
+                onPress={() => dispatch(removeFromCart({ productId: item.productId, variantId: item.variantId, unitId: item.unitId }))}
+                accessibilityLabel="Remove item"
+              >
+                <Icon name="trash-can-outline" size={18} color="#ef4444" />
+              </Pressable>
+              <QtyBox
+                qty={item.qty}
+                max={maxPacksForItem(restrictQty, item, cartItems)}
+                color={colors.brand}
+                textColor={colors.text}
+                onSave={(n) => dispatch(updateQty({ productId: item.productId, variantId: item.variantId, unitId: item.unitId, qty: n }))}
+              />
+            </View>
+          ) : (
           <View style={[styles.qtyRow, { borderColor: colors.brand }]}>
             <Pressable
               style={[styles.qtyBtn, { backgroundColor: colors.brandSoft }]}
@@ -225,6 +270,7 @@ export default function CartScreen() {
               <Icon name="plus" size={13} color={colors.brand} />
             </Pressable>
           </View>
+          )}
           {showPrice && (
             <Text style={[styles.itemTotal, { color: colors.text }]}>{formatINR(item.amount)}</Text>
           )}
@@ -420,6 +466,8 @@ const styles = StyleSheet.create({
   },
   qtyBtn: { paddingHorizontal: 10, paddingVertical: 6 },
   qtyNum: { fontSize: 13, fontFamily: FONTS.bold, minWidth: 22, textAlign: 'center' },
+  typedRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  qtyInput: { width: 78, height: 38, borderWidth: 1.5, borderRadius: 8, fontSize: 15, fontFamily: FONTS.semiBold, paddingVertical: 0 },
 
   summaryCard: {
     borderRadius: 20, borderWidth: 1, padding: 18, marginTop: 6, marginBottom: 12,
