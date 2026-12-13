@@ -73,6 +73,8 @@ const fmtAmt = (n: number) =>
 
 // "Party Name - Mobile - City", same label as the pickers.
 const partyLabelOf = (a: any) => sharedPartyLabel(a) || "-";
+// "Show" kinds as a list; an older single value still works.
+const txnTypesOf = (v: any): string[] => (Array.isArray(v) ? v : v ? [v] : []);
 
 const PartyReports: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -754,10 +756,11 @@ const PartyReports: React.FC = () => {
         });
       });
 
-    // One kind only (e.g. just sales): no opening row; the balance runs over the rows shown.
-    if (appliedFilters.txnType) {
+    // Chosen kinds only (e.g. sales + returns): no opening row; the balance runs over the rows shown.
+    const kinds = txnTypesOf(appliedFilters.txnType);
+    if (kinds.length) {
       let run = 0;
-      return out.slice(1).filter((r) => r.txnType === appliedFilters.txnType).map((r) => {
+      return out.slice(1).filter((r) => kinds.includes(r.txnType)).map((r) => {
         run += Number(r.debit || 0) - Number(r.credit || 0);
         return { ...r, runningBalance: label(run), balanceAdjust: "0.00" };
       });
@@ -784,7 +787,9 @@ const PartyReports: React.FC = () => {
   }, [pickedParty]);
   // A kind the newly picked party cannot have is cleared, so Apply never shows an empty statement.
   useEffect(() => {
-    if (filters.txnType && !txnTypeOptions.some((o) => o.value === filters.txnType)) setFilters((f) => ({ ...f, txnType: "" }));
+    const picked = txnTypesOf(filters.txnType);
+    const kept = picked.filter((v) => txnTypeOptions.some((o) => o.value === v));
+    if (kept.length !== picked.length) setFilters((f) => ({ ...f, txnType: kept }));
   }, [txnTypeOptions, filters.txnType]);
 
   // Table Switcher
@@ -805,7 +810,7 @@ const PartyReports: React.FC = () => {
           {
             name: "txnType",
             label: "Show",
-            type: "select",
+            type: "multiselect",
             options: txnTypeOptions,
             searchable: true,
             placeholder: "All transactions",
