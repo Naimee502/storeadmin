@@ -890,6 +890,34 @@ export const productServiceResolvers = {
           const billed = await StockMove.exists({ ...ids, doctype: { $nin: ["Product", "Opening"] } });
           const batched = await BatchStock.exists({ ...ids, qty: { $ne: 0 } });
           if (billed || batched) throw new Error("This item already has bills or batch stock in its branch, so it cannot be moved.");
+          // Its masters must be seen in the new branch too (shared or already there).
+          const { SubCategory } = await import("../../../models/subcategories");
+          const { Unit } = await import("../../../models/units");
+          const { Brand } = await import("../../../models/brands");
+          const { Model } = await import("../../../models/models");
+          const { Size } = await import("../../../models/size");
+          const { ProductGroup } = await import("../../../models/productgroups");
+          const e: any = existing;
+          const units = (e.productvariants || []).flatMap((v: any) => [
+            v.baseunitid, v.purchaseunitid,
+            ...(v.unitprices || []).map((u: any) => u.unitid),
+            ...(v.unitconversions || []).map((u: any) => u.unitid),
+          ]);
+          const checks: [any, any[], string][] = [
+            [Category, [e.categoryid], "categoryname"], [SubCategory, [e.subcategoryid], "subcategoryname"],
+            [ProductGroup, [e.groupid], "productgroupname"], [Model, [e.modelid], "modelname"],
+            [Brand, [e.brandid], "brandname"], [Size, [e.sizeid], "sizename"], [Unit, units, "unitname"],
+          ];
+          const away: string[] = [];
+          for (const [model, refs, field] of checks) {
+            const ids = refs.filter(Boolean);
+            if (!ids.length) continue;
+            const rows: any[] = await model.find({ _id: { $in: ids }, branchid: { $nin: [null, new Types.ObjectId(String(input.branchid))] } }).select(field).lean();
+            away.push(...rows.map((r) => r[field]).filter(Boolean));
+          }
+          if (away.length) {
+            throw new Error(`${[...new Set(away)].join(", ")} belong only to its old branch. Make them shared (All Branches) first, then move this item.`);
+          }
         }
 
         existing.set({
