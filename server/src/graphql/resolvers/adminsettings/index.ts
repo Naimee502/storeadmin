@@ -135,6 +135,7 @@ export const adminSettingsResolvers = {
         displayStockOnWebsite: settings.displayStockOnWebsite !== false,
         // Defaults to true for rows predating the flag -- see the model.
         restrictQuantityByStock: settings.restrictQuantityByStock !== false,
+        appCatalogBrowseMode: settings.appCatalogBrowseMode === true,
         // Display-only x2 markup on catalogue prices. Safe to expose to an
         // anonymous visitor — the browser is what has to draw the doubled
         // number, and the real rate still travels on every product/cart

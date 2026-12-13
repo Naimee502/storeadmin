@@ -334,6 +334,8 @@ export const adminSettingsTypeDefs = gql`
     # Whether the storefront must cap cart quantity at the stock on hand.
     # Exposed here so wiring the website up later is a client-only change.
     restrictQuantityByStock: Boolean!
+    "Bulk ordering (order sheet): the cart takes a typed quantity instead of plus / minus."
+    appCatalogBrowseMode: Boolean
 
     # Render every catalogue price at twice the stored rate (display only —
     # cart totals and the placed order still use the real rate).
