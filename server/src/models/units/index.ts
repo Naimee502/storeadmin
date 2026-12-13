@@ -20,7 +20,8 @@ const unitSchema = new mongoose.Schema(
 );
 
 unitSchema.index({ admin: 1, unitcode: 1 }, { unique: true });
-unitSchema.index({ admin: 1, unitname: 1 }, { unique: true });
+// Name is unique per branch among active rows; a deleted row does not hold its name.
+unitSchema.index({ admin: 1, branchid: 1, unitname: 1 }, { unique: true, partialFilterExpression: { status: true } });
 
 unitSchema.pre('save', async function (next) {
   if (!this.unitcode) {
@@ -50,3 +51,8 @@ unitSchema.pre('save', async function (next) {
 unitSchema.add({ clientRequestId: { type: String } });
 unitSchema.index({ admin: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } });
 export const Unit = mongoose.model('Unit', unitSchema);
+
+// The old rule (name unique in the whole business) is dropped once; no record changes.
+const dropOldNameIndex = () => Unit.collection.dropIndex("admin_1_unitname_1").catch(() => undefined);
+if (mongoose.connection.readyState === 1) dropOldNameIndex();
+else mongoose.connection.once("open", dropOldNameIndex);

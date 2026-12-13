@@ -33,7 +33,8 @@ const categorySchema = new mongoose.Schema(
 );
 
 categorySchema.index({ admin: 1, categorycode: 1 }, { unique: true });
-categorySchema.index({ admin: 1, categoryname: 1 }, { unique: true });
+// Name is unique per branch among active rows; a deleted row does not hold its name.
+categorySchema.index({ admin: 1, branchid: 1, categoryname: 1 }, { unique: true, partialFilterExpression: { status: true } });
 categorySchema.index({ admin: 1, sortorder: 1 });
 
 categorySchema.pre('save', async function (next) {
@@ -69,3 +70,8 @@ categorySchema.pre('save', async function (next) {
 categorySchema.add({ clientRequestId: { type: String } });
 categorySchema.index({ admin: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } });
 export const Category = mongoose.model('Category', categorySchema);
+
+// The old rule (name unique in the whole business) is dropped once; no record changes.
+const dropOldNameIndex = () => Category.collection.dropIndex("admin_1_categoryname_1").catch(() => undefined);
+if (mongoose.connection.readyState === 1) dropOldNameIndex();
+else mongoose.connection.once("open", dropOldNameIndex);

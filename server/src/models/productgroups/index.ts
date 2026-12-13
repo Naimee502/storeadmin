@@ -17,7 +17,8 @@ const productGroupSchema = new mongoose.Schema(
 );
 
 productGroupSchema.index({ admin: 1, productgroupcode: 1 }, { unique: true });
-productGroupSchema.index({ admin: 1, productgroupname: 1 }, { unique: true });
+// Name is unique per branch among active rows; a deleted row does not hold its name.
+productGroupSchema.index({ admin: 1, branchid: 1, productgroupname: 1 }, { unique: true, partialFilterExpression: { status: true } });
 
 // Auto-generate productgroupcode before saving
 productGroupSchema.pre('save', async function (next) {
@@ -46,3 +47,8 @@ productGroupSchema.pre('save', async function (next) {
 productGroupSchema.add({ clientRequestId: { type: String } });
 productGroupSchema.index({ admin: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } });
 export const ProductGroup = mongoose.model('ProductGroup', productGroupSchema);
+
+// The old rule (name unique in the whole business) is dropped once; no record changes.
+const dropOldNameIndex = () => ProductGroup.collection.dropIndex("admin_1_productgroupname_1").catch(() => undefined);
+if (mongoose.connection.readyState === 1) dropOldNameIndex();
+else mongoose.connection.once("open", dropOldNameIndex);
