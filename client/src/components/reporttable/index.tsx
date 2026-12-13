@@ -182,7 +182,7 @@ const printReportAsPDF = (
 ) => {
   const today = formatDateDMY(new Date());
 
-  const thRow = columns.map((c) => `<th>${c.label}</th>`).join("");
+  const thRow = columns.map((c) => `<th${c.numeric ? ' style="text-align:right"' : ""}>${c.label}</th>`).join("");
   const bodyRows = data
     .map((row, i) => {
       const cells = columns.map((col) => {
@@ -208,12 +208,12 @@ const printReportAsPDF = (
     ? `<tr>${columns.map((col, idx) => {
         if (col.numeric && !col.noTotal) {
           const s = data.reduce((a, r) => a + (toNumericVal(r[col.key]) ?? 0), 0);
-          return `<td style="text-align:right;font-weight:bold;border-top:2px solid #333;">${Number.isInteger(s) ? s : s.toFixed(2)}</td>`;
+          return `<td style="text-align:right;font-weight:bold;border-top:1px solid #111;border-bottom:3px double #111;">${Number.isInteger(s) ? s : s.toFixed(2)}</td>`;
         }
         if (netValue !== null && col.key === netKey) {
-          return `<td style="text-align:right;font-weight:bold;border-top:2px solid #333;">${netValue}</td>`;
+          return `<td style="text-align:right;font-weight:bold;border-top:1px solid #111;border-bottom:3px double #111;">${netValue}</td>`;
         }
-        return `<td style="font-weight:bold;border-top:2px solid #333;">${idx === 0 ? "Total" : ""}</td>`;
+        return `<td style="font-weight:bold;border-top:1px solid #111;border-bottom:3px double #111;">${idx === 0 ? "Total" : ""}</td>`;
       }).join("")}</tr>`
     : "";
 
@@ -221,8 +221,8 @@ const printReportAsPDF = (
   const n = columns.length;
   // Always A4 (what offices print on): landscape from 8 columns.
   const pageSize = n > 7 ? "A4 landscape" : "A4 portrait";
-  const fs = n > 18 ? 7 : n > 13 ? 8 : n > 9 ? 9 : 10;
-  const pad = n > 18 ? "2px 3px" : n > 13 ? "3px 4px" : n > 9 ? "4px 5px" : "5px 8px";
+  const fs = n > 18 ? 7.5 : n > 13 ? 8.5 : n > 9 ? 9.5 : 10.5;
+  const pad = n > 18 ? "3px 3px" : n > 13 ? "4px 4px" : n > 9 ? "5px 5px" : "6px 8px";
 
   const win = window.open("", "_blank");
   if (!win) return;
@@ -240,9 +240,8 @@ const printReportAsPDF = (
   table{width:100%;border-collapse:collapse;table-layout:auto;}
   thead{display:table-header-group;}
   tr{page-break-inside:avoid;}
-  thead tr th{background:#1e3a5f;color:#fff;padding:${pad};text-align:left;font-size:${fs}px;border:1px solid #1e3a5f;white-space:normal;word-break:normal;line-height:1.2;}
-  tbody tr td{padding:${pad};border:1px solid #ccc;font-size:${fs}px;line-height:1.25;}
-  tbody tr.even td{background:#f7f9fc;}
+  thead tr th{color:#111;padding:${pad};text-align:left;font-size:${fs}px;border-top:1px solid #111;border-bottom:1px solid #111;white-space:normal;word-break:normal;line-height:1.2;}
+  tbody tr td{padding:${pad};border-bottom:1px solid #e5e7eb;font-size:${fs}px;line-height:1.3;vertical-align:top;}
   td .ln{white-space:normal;}
   td .ln + .ln{margin-top:2px;}
   td .pn{font-weight:bold;}
