@@ -57,6 +57,8 @@ type DynamicFlashListProps<T> = {
     removeClippedSubviews?: boolean;
 
     drawDistance?: number;
+    /** "handled": a tap on a button reaches it even while the keyboard is open. */
+    keyboardShouldPersistTaps?: 'always' | 'never' | 'handled';
 
     /** Scroll hooks — used by the collapsing Home banner and product auto-scroll. */
     onScroll?: FlashListProps<T>['onScroll'];
@@ -122,6 +124,7 @@ function FlashListComponent<T>({
     removeClippedSubviews: _removeClippedSubviews = true,
 
     drawDistance = 250,
+    keyboardShouldPersistTaps,
 
     onScroll,
     scrollEventThrottle,
@@ -206,6 +209,7 @@ function FlashListComponent<T>({
                 ListFooterComponent
             }
             drawDistance={drawDistance}
+            keyboardShouldPersistTaps={keyboardShouldPersistTaps}
             refreshControl={
                 onRefresh ? (
                     <RefreshControl

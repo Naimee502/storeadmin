@@ -7,21 +7,23 @@ import { useTenant } from "../../contexts/tenant";
 import { useChargePreview } from "../../hooks/useChargePreview";
 import { formatPrice } from "../../utils/format";
 
-/** Typed quantity for bulk orders (500, 600…): saved on blur or Enter; a blank or 0 keeps the old qty. */
+/** Typed quantity for bulk orders (500, 600…): the amount follows each keystroke; a blank or 0 keeps the old qty. */
 function QtyBox({ qty, onSave }: { qty: number; onSave: (n: number) => void }) {
   const [text, setText] = useState(String(qty));
-  useEffect(() => setText(String(qty)), [qty]);
-  const save = () => {
-    const n = parseInt(text, 10);
+  useEffect(() => setText((t) => (parseInt(t, 10) === qty ? t : String(qty))), [qty]);
+  const change = (v: string) => {
+    const clean = v.replace(/[^0-9]/g, "");
+    setText(clean);
+    const n = parseInt(clean, 10);
     if (n > 0 && n !== qty) onSave(n);
-    else setText(String(qty));
   };
+  const save = () => setText(String(qty));
   return (
     <input
       type="text"
       inputMode="numeric"
       value={text}
-      onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, ""))}
+      onChange={(e) => change(e.target.value)}
       onBlur={save}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       aria-label="Quantity"

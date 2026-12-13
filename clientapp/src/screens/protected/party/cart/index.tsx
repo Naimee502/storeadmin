@@ -22,20 +22,22 @@ import { maxPacksForItem } from '../../../../utils/stocklimit';
 import type { RootState } from '../../../../store/rootreducer';
 import { useCatalogBrowseMode } from '../../../../utils/catalogmode';
 
-/** Typed quantity for bulk orders (500, 600…): saved when the box loses focus; blank or 0 keeps the old qty. */
+/** Typed quantity for bulk orders (500, 600…): the amount follows each keystroke; blank or 0 keeps the old qty. */
 function QtyBox({ qty, max, color, textColor, onSave }: { qty: number; max: number; color: string; textColor: string; onSave: (n: number) => void }) {
   const [text, setText] = useState(String(qty));
-  useEffect(() => setText(String(qty)), [qty]);
-  const save = () => {
-    const n = Math.min(parseInt(text, 10) || 0, max);
+  useEffect(() => setText((t) => (parseInt(t, 10) === qty ? t : String(qty))), [qty]);
+  const change = (t: string) => {
+    const clean = t.replace(/[^0-9]/g, '');
+    setText(clean);
+    const n = Math.min(parseInt(clean, 10) || 0, max);
     if (n > 0 && n !== qty) onSave(n);
-    else setText(String(qty));
   };
+  const save = () => setText(String(qty));
   return (
     <TextInput
       style={[styles.qtyInput, { borderColor: color, color: textColor }]}
       value={text}
-      onChangeText={(t) => setText(t.replace(/[^0-9]/g, ''))}
+      onChangeText={change}
       onEndEditing={save}
       onSubmitEditing={save}
       keyboardType="number-pad"
@@ -399,6 +401,7 @@ export default function CartScreen() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           ListFooterComponent={<Footer />}
+          keyboardShouldPersistTaps="handled"
         />
       )}
 
