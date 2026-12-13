@@ -32,7 +32,7 @@ const subCategorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-subCategorySchema.index({ admin: 1, subcategorycode: 1 }, { unique: true });
+subCategorySchema.index({ admin: 1, branchid: 1, subcategorycode: 1 }, { unique: true, partialFilterExpression: { status: true } });
 // Same name may sit under different Categories, never twice in one Category.
 // Name is unique per category and branch among active rows; a deleted row does not hold its name.
 subCategorySchema.index({ admin: 1, branchid: 1, category: 1, subcategoryname: 1 }, { unique: true, partialFilterExpression: { status: true } });
@@ -45,6 +45,8 @@ subCategorySchema.pre('save', async function (next) {
 
     const lastSubCategory = await SubCategory.findOne({
         admin: this.admin,
+        branchid: (this as any).branchid ?? null, // numbering runs per branch
+        status: true,
         subcategorycode: { $regex: /^#SUBC\d{4}$/ }
       })
       .sort({ subcategorycode: -1 })
@@ -78,8 +80,8 @@ subCategorySchema.add({ clientRequestId: { type: String } });
 subCategorySchema.index({ admin: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } });
 export const SubCategory = mongoose.model('SubCategory', subCategorySchema);
 
-// The old rule (name unique in the whole business) is dropped once; no record changes.
-const dropOldNameIndex = () => Promise.all(["admin_1_subcategoryname_1", "admin_1_category_1_subcategoryname_1"]
+// The old rules (name and code unique in the whole business) are dropped once; no record changes.
+const dropOldNameIndex = () => Promise.all(["admin_1_subcategoryname_1", "admin_1_category_1_subcategoryname_1", "admin_1_subcategorycode_1"]
   .map((name) => SubCategory.collection.dropIndex(name).catch(() => undefined)));
 if (mongoose.connection.readyState === 1) dropOldNameIndex();
 else mongoose.connection.once("open", dropOldNameIndex);

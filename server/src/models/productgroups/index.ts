@@ -16,7 +16,7 @@ const productGroupSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-productGroupSchema.index({ admin: 1, productgroupcode: 1 }, { unique: true });
+productGroupSchema.index({ admin: 1, branchid: 1, productgroupcode: 1 }, { unique: true, partialFilterExpression: { status: true } });
 // Name is unique per branch among active rows; a deleted row does not hold its name.
 productGroupSchema.index({ admin: 1, branchid: 1, productgroupname: 1 }, { unique: true, partialFilterExpression: { status: true } });
 
@@ -26,6 +26,8 @@ productGroupSchema.pre('save', async function (next) {
     const ProductGroup = mongoose.model('ProductGroup');
     const lastGroup = await ProductGroup.findOne({
       admin: this.admin,                        
+      branchid: (this as any).branchid ?? null, // numbering runs per branch
+      status: true,
       productgroupcode: { $regex: /^#PRDG\d{4}$/ }
     }).sort({ productgroupcode: -1 }).exec();
 
@@ -48,7 +50,8 @@ productGroupSchema.add({ clientRequestId: { type: String } });
 productGroupSchema.index({ admin: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } });
 export const ProductGroup = mongoose.model('ProductGroup', productGroupSchema);
 
-// The old rule (name unique in the whole business) is dropped once; no record changes.
-const dropOldNameIndex = () => ProductGroup.collection.dropIndex("admin_1_productgroupname_1").catch(() => undefined);
+// The old rules (name and code unique in the whole business) are dropped once; no record changes.
+const dropOldNameIndex = () => Promise.all(["admin_1_productgroupname_1", "admin_1_productgroupcode_1"]
+  .map((n) => ProductGroup.collection.dropIndex(n).catch(() => undefined)));
 if (mongoose.connection.readyState === 1) dropOldNameIndex();
 else mongoose.connection.once("open", dropOldNameIndex);

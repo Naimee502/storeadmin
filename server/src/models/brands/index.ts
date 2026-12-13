@@ -17,7 +17,7 @@ const brandSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-brandSchema.index({ admin: 1, brandcode: 1 }, { unique: true });
+brandSchema.index({ admin: 1, branchid: 1, brandcode: 1 }, { unique: true, partialFilterExpression: { status: true } });
 // Name is unique per branch among active rows; a deleted row does not hold its name.
 brandSchema.index({ admin: 1, branchid: 1, brandname: 1 }, { unique: true, partialFilterExpression: { status: true } });
 
@@ -26,6 +26,8 @@ brandSchema.pre('save', async function (next) {
     const Brand = mongoose.model('Brand');
     const lastBrand = await Brand.findOne({
       admin: this.admin,                    
+      branchid: (this as any).branchid ?? null, // numbering runs per branch
+      status: true,
       brandcode: { $regex: /^#BRND\d{4}$/ }
     }).sort({ brandcode: -1 }).exec();
 
@@ -48,7 +50,8 @@ brandSchema.add({ clientRequestId: { type: String } });
 brandSchema.index({ admin: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } });
 export const Brand = mongoose.model('Brand', brandSchema);
 
-// The old rule (name unique in the whole business) is dropped once; no record changes.
-const dropOldNameIndex = () => Brand.collection.dropIndex("admin_1_brandname_1").catch(() => undefined);
+// The old rules (name and code unique in the whole business) are dropped once; no record changes.
+const dropOldNameIndex = () => Promise.all(["admin_1_brandname_1", "admin_1_brandcode_1"]
+  .map((n) => Brand.collection.dropIndex(n).catch(() => undefined)));
 if (mongoose.connection.readyState === 1) dropOldNameIndex();
 else mongoose.connection.once("open", dropOldNameIndex);
