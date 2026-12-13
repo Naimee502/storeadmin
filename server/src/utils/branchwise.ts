@@ -73,7 +73,7 @@ const sharedError = () => new TenantError("This is shared by all branches. Only 
  * Masters: with the switch on a branch login saves into its own branch and cannot change shared rows;
  * the owner picks a branch or leaves it shared. Off: branchid is ignored, as before.
  */
-export const withBranchMasters = (map: any, cfg: { model: any; add: string; edit: string; del: string; reset: string }) => {
+export const withBranchMasters = (map: any, cfg: { model: any; add: string; edit: string; del: string; reset: string; usedBy?: string[]; subOf?: boolean }) => {
   if (!map?.Mutation) return map;
   const M = { ...map.Mutation };
   const pick = async (context: any, input: any, current?: any) => {
@@ -96,6 +96,23 @@ export const withBranchMasters = (map: any, cfg: { model: any; add: string; edit
     if (row && String(row.branchid || "") !== String(scope.branchid)) throw sharedError();
     return row;
   };
+  // Owner moving a row to another branch: refused while its old branch still uses it.
+  const guardMove = async (context: any, id: any, input: any) => {
+    if (!input || input.branchid === undefined || !cfg.usedBy?.length) return;
+    const { on, scope } = await branchWiseScope(context);
+    if (!on || !scope || scope.branchPinned) return;
+    const row: any = await cfg.model.findById(id).select("branchid").lean();
+    const from = row?.branchid;
+    if (!from || String(from) === String(input.branchid || "")) return;
+    const { ProductService } = await import("../models/products");
+    const rid = oid(id);
+    const inProducts = await ProductService.exists({ adminid: scope.adminid, branchid: from, $or: cfg.usedBy.map((f) => ({ [f]: rid })) });
+    const { SubCategory } = await import("../models/subcategories");
+    const inSubs = cfg.subOf && (await SubCategory.exists({ admin: scope.adminid, branchid: from, category: rid }));
+    if (inProducts || inSubs) {
+      throw new TenantError(`Used by ${inProducts ? "products" : "sub categories"} in its branch, so it cannot be moved. Move or change those first.`, "BAD_USER_INPUT");
+    }
+  };
   const wrap = (name: string, before: (args: any, context: any) => Promise<void>) => {
     const orig = M[name];
     if (typeof orig !== "function") return;
@@ -105,7 +122,10 @@ export const withBranchMasters = (map: any, cfg: { model: any; add: string; edit
     };
   };
   wrap(cfg.add, (args, context) => pick(context, args?.input));
-  wrap(cfg.edit, async (args, context) => pick(context, args?.input, (await guardRow(context, args?.id)) || undefined));
+  wrap(cfg.edit, async (args, context) => {
+    await pick(context, args?.input, (await guardRow(context, args?.id)) || undefined);
+    await guardMove(context, args?.id, args?.input);
+  });
   wrap(cfg.del, async (args, context) => { await guardRow(context, args?.id); });
   wrap(cfg.reset, async (args, context) => { await guardRow(context, args?.id); });
   return { ...map, Mutation: M };

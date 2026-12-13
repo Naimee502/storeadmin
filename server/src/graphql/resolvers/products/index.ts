@@ -29,7 +29,7 @@ import {
   textMatch,
   type ColumnFilter,
 } from "../../../utils/listquery";
-import { moveOf } from "../../../models/stockmove";
+import { moveOf, StockMove } from "../../../models/stockmove";
 import { AdminSettings } from "../../../models/adminsettings";
 
 function normalizeId(value: any) {
@@ -881,6 +881,17 @@ export const productServiceResolvers = {
           .filter((v: any) => v.currentstock !== undefined && v.currentstock !== null)
           .map((v: any) => String(v._id)));
 
+        // Owner moving the item to another branch: only while its old branch has no bills; its stock goes along.
+        const fromBranch: any = existing.branchid;
+        const moving = !tenant.branchPinned && !!fromBranch && !!input.branchid
+          && String(fromBranch) !== String(input.branchid) && (await branchWiseOn(tenant.adminid));
+        if (moving) {
+          const ids = { adminid: tenant.adminid, productid: existing._id, branchid: fromBranch };
+          const billed = await StockMove.exists({ ...ids, doctype: { $nin: ["Product", "Opening"] } });
+          const batched = await BatchStock.exists({ ...ids, qty: { $ne: 0 } });
+          if (billed || batched) throw new Error("This item already has bills or batch stock in its branch, so it cannot be moved.");
+        }
+
         existing.set({
           ...input,
           productvariants: normalizedVariants,
@@ -895,6 +906,20 @@ export const productServiceResolvers = {
 
         const fresh = await ProductService.findById(saved._id);
 
+        if (moving) {
+          const note = moveOf({ _id: saved._id, billnumber: saved.name }, "Product", "Moved to another branch");
+          for (const v of fresh?.productvariants || []) {
+            if (!oldVariantIds.has(String(v?._id))) continue;
+            const moved = (await getStockDetails(saved._id as any, adminId, fromBranch, v._id as any)).currentstock || 0;
+            if (!moved) continue;
+            const there = (await getStockDetails(saved._id as any, adminId, mainBranchId, v._id as any)).currentstock || 0;
+            const set = (branchId: any, qty: number) =>
+              manageStock({ adminId, productId: saved._id, branchId, variant: v, qty, unitId: v.baseunitid, action: "SET", allowCreate: true, move: note });
+            await set(mainBranchId, roundQty(there + moved));
+            await set(fromBranch, 0);
+          }
+        }
+
         // ---------------------------
         // Stock Handling (FIXED)
         // ---------------------------
@@ -905,7 +930,8 @@ export const productServiceResolvers = {
             // --------------------------------
             // Existing Variant → Only update main branch
             // --------------------------------
-            if (!stockSent.has(String(v._id))) continue;
+            // A move already carried the stock; the form showed another branch's figure.
+            if (moving || !stockSent.has(String(v._id))) continue;
             await manageStock({
               adminId,
               productId: saved._id,
