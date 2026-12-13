@@ -61,6 +61,83 @@ const renderParticulars = (row: any) =>
     </table>
   ) : null;
 
+const escHtml = (v: any) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const numOf = (v: any) => {
+  const n = Number(String(v ?? "").replace(/[^\d.-]/g, ""));
+  return v === "" || v === "-" || !Number.isFinite(n) ? 0 : n;
+};
+const inr = (n: number) => (n ? n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
+// "₹375650.00(Dr)" → "3,75,650.00 Dr"
+const balanceText = (v: any) => {
+  const m = String(v ?? "").match(/([\d.]+)\((Dr|Cr)\)/);
+  return m ? `${Number(m[1]).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${m[2]}` : "";
+};
+const BILL_TYPES = /sale|purchase|credit note|debit note|return|challan/i;
+
+/** Account statement print: one entry per bill with its items, qty and rate, like a printed ledger. */
+const printStatement = (o: { company: string; party: string; from: string; to: string; rows: any[]; withItems: boolean }) => {
+  const entry = (row: any) => {
+    const items = o.withItems ? (row.itemLines || []) as ItemLine[] : [];
+    const extra = [
+      ...(o.withItems && numOf(row.itemDiscount) ? [["Bill Discount", inr(numOf(row.itemDiscount))]] : []),
+      ...(o.withItems && numOf(row.gst) ? [["GST", inr(numOf(row.gst))]] : []),
+      ...(numOf(row.discount) ? [["Discount", inr(numOf(row.discount))]] : []),
+      ...(numOf(row.commission) ? [["Commission", inr(numOf(row.commission))]] : []),
+    ];
+    const lines = items.map((l) =>
+      `<tr><td class="in">${escHtml(l.name)}${l.variant ? ` <span class="vr">${escHtml(l.variant)}</span>` : ""}</td><td class="q">${escHtml(l.qty)}</td><td class="q">${escHtml(l.rate)}</td></tr>`).join("")
+      + extra.map(([k, v]) => `<tr class="ex"><td class="in">${k}</td><td></td><td class="q">${v}</td></tr>`).join("");
+    const ref = row.ref ? `<div class="rf">${BILL_TYPES.test(row.txnType || "") ? "Bill No" : "Ref No"}&nbsp;&nbsp;${escHtml(row.ref)}</div>` : "";
+    const remark = row.remarks && row.remarks !== "-" ? `<div class="rm">${escHtml(row.remarks)}</div>` : "";
+    return `<tr class="en"><td class="dt">${escHtml(row.date)}</td>
+      <td><div class="tt">${escHtml(row.txnType)}</div>${ref}${lines ? `<table class="it">${lines}</table>` : ""}${remark}</td>
+      <td class="am">${inr(numOf(row.debit))}</td><td class="am">${inr(numOf(row.credit))}</td><td class="am">${balanceText(row.runningBalance)}</td></tr>`;
+  };
+  const debit = o.rows.reduce((a, r) => a + numOf(r.debit), 0);
+  const credit = o.rows.reduce((a, r) => a + numOf(r.credit), 0);
+  const closing = balanceText(o.rows[o.rows.length - 1]?.runningBalance);
+  const win = window.open("", "_blank");
+  if (!win) return;
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Account Statement - ${escHtml(o.party)}</title>
+<style>
+  @page{size:A4 portrait;margin:12mm 10mm;}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:16px;}
+  .co{text-align:center;font-size:14px;font-weight:bold;}
+  h1{font-size:13px;margin:10px 0 2px;}
+  .per{font-weight:bold;margin-bottom:8px;}
+  table.st{width:100%;border-collapse:collapse;}
+  table.st th{text-align:left;font-size:11px;padding:4px 6px;border-top:1px solid #111;border-bottom:1px solid #111;}
+  table.st th.am{text-align:right;}
+  thead{display:table-header-group;}
+  td{vertical-align:top;}
+  tr.en>td{padding:8px 6px 10px;border-bottom:1px solid #e5e7eb;}
+  td.dt{white-space:nowrap;width:78px;}
+  td.am{text-align:right;white-space:nowrap;width:92px;font-variant-numeric:tabular-nums;}
+  .tt{font-weight:bold;}
+  .rf{margin:2px 0 4px 12px;}
+  table.it{border-collapse:collapse;margin-left:12px;table-layout:fixed;width:380px;}
+  table.it td{padding:1px 0;}
+  table.it td.in{width:240px;padding-right:12px;}
+  table.it td.q{width:64px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .vr{color:#666;font-size:10px;}
+  tr.ex td{color:#555;}
+  .rm{margin:4px 0 0 12px;color:#555;font-style:italic;}
+  tr.tot td{font-weight:bold;padding:6px;border-top:1px solid #111;border-bottom:3px double #111;}
+  @media print{body{margin:0;}}
+</style></head><body>
+${o.company ? `<div class="co">${escHtml(o.company)}</div>` : ""}
+<h1>Account Statement For ${escHtml(o.party)}</h1>
+<div class="per">From ${escHtml(o.from)} To ${escHtml(o.to)}</div>
+<table class="st"><thead><tr><th>Date</th><th>Particulars</th><th class="am">Debit</th><th class="am">Credit</th><th class="am">Closing Balance</th></tr></thead>
+<tbody>${o.rows.map(entry).join("")}
+<tr class="tot"><td></td><td style="text-align:right">Total :</td><td class="am">${inr(debit)}</td><td class="am">${inr(credit)}</td><td class="am">${closing}</td></tr>
+</tbody></table>
+<script>window.onload=()=>{window.print();window.close();}<\/script>
+</body></html>`);
+  win.document.close();
+};
+
 const reportTabsObj = [
   { id: "Customer Outstanding", needs: "salesinvoice|salesreturn|payments|transactions", label: "Customer Outstanding", icon: <FaUserClock className="text-[12px] text-blue-600" /> },
   { id: "Vendor Outstanding", needs: "purchaseinvoice|purchasereturn|payments|transactions", label: "Vendor Outstanding", icon: <FaStoreSlash className="text-[12px] text-amber-600" /> },
@@ -992,6 +1069,14 @@ const PartyReports: React.FC = () => {
           showTotals
           netTotal={netTotal}
           pdfSubtitle={pdfSubtitle}
+          onPdfExport={activeTab === "Party Statement" && statementParty ? () => printStatement({
+            company: auth.admin?.companyName || auth.branch?.admin?.companyName || auth.staff?.admin?.companyName || "",
+            party: statementParty.name || "",
+            from: appliedFilters.fromDate ? formatDateDMY(appliedFilters.fromDate) : "-",
+            to: appliedFilters.toDate ? formatDateDMY(appliedFilters.toDate) : "-",
+            rows: tableData,
+            withItems: showItemCols,
+          }) : undefined}
           toolbarExtra={
             activeTab === "Party Statement" && canStatementItems ? (
               <button
