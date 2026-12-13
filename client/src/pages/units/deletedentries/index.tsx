@@ -77,7 +77,7 @@ const DeletedUnits = () => {
                 console.error(error);
                 dispatch(
                   showMessage({
-                    message: "Failed to reset unit.",
+                    message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to reset unit.",
                     type: "error",
                   })
                 );

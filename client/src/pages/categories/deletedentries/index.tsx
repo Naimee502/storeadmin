@@ -76,7 +76,7 @@ const DeletedCategories = () => {
                 console.error(error);
                 dispatch(
                   showMessage({
-                    message: "Failed to reset category.",
+                    message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to reset category.",
                     type: "error",
                   })
                 );

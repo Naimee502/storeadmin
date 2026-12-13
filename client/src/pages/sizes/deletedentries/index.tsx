@@ -77,7 +77,7 @@ const DeletedSizes = () => {
                 console.error(error);
                 dispatch(
                   showMessage({
-                    message: "Failed to reset size.",
+                    message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to reset size.",
                     type: "error",
                   })
                 );

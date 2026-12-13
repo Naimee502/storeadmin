@@ -77,7 +77,7 @@ const DeletedProductGroups = () => {
                 console.error(error);
                 dispatch(
                   showMessage({
-                    message: "Failed to reset product group.",
+                    message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to reset product group.",
                     type: "error",
                   })
                 );

@@ -79,7 +79,7 @@ const DeletedSubCategories = () => {
                 console.error(error);
                 dispatch(
                   showMessage({
-                    message: "Failed to reset subcategory.",
+                    message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to reset subcategory.",
                     type: "error",
                   })
                 );

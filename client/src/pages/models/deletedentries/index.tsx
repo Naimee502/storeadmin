@@ -77,7 +77,7 @@ const DeletedModels = () => {
                 console.error(error);
                 dispatch(
                   showMessage({
-                    message: "Failed to reset model.",
+                    message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to reset model.",
                     type: "error",
                   })
                 );

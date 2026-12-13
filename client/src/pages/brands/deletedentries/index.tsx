@@ -76,7 +76,7 @@ const DeletedBrands = () => {
                 console.error(error);
                 dispatch(
                   showMessage({
-                    message: "Failed to reset brand.",
+                    message: (error as any)?.graphQLErrors?.[0]?.message || "Failed to reset brand.",
                     type: "error",
                   })
                 );
