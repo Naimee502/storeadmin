@@ -107,11 +107,16 @@ export const withBranchMasters = (map: any, cfg: { model: any; add: string; edit
     if (!from || !input.branchid || String(from) === String(input.branchid)) return;
     const { ProductService } = await import("../models/products");
     const rid = oid(id);
-    const inProducts = await ProductService.exists({ adminid: scope.adminid, branchid: from, $or: cfg.usedBy.map((f) => ({ [f]: rid })) });
+    // Deleted rows do not hold it back; the active ones are named so the user knows what to move first.
+    const products: any[] = await ProductService.find({ adminid: scope.adminid, branchid: from, status: { $ne: false }, $or: cfg.usedBy.map((f) => ({ [f]: rid })) })
+      .select("name").limit(3).lean();
     const { SubCategory } = await import("../models/subcategories");
-    const inSubs = cfg.subOf && (await SubCategory.exists({ admin: scope.adminid, branchid: from, category: rid }));
-    if (inProducts || inSubs) {
-      throw new TenantError(`Used by ${inProducts ? "products" : "sub categories"} in its branch, so it cannot be moved. Move or change those first.`, "BAD_USER_INPUT");
+    const subs: any[] = cfg.subOf
+      ? await SubCategory.find({ admin: scope.adminid, branchid: from, status: { $ne: false }, category: rid }).select("subcategoryname").limit(3).lean()
+      : [];
+    const names = [...products.map((p) => p.name), ...subs.map((x) => x.subcategoryname)].filter(Boolean);
+    if (names.length) {
+      throw new TenantError(`Used in its branch by ${names.join(", ")}, so it cannot be moved. Move or change those first.`, "BAD_USER_INPUT");
     }
   };
   const wrap = (name: string, before: (args: any, context: any) => Promise<void>) => {
