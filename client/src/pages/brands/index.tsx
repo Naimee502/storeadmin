@@ -51,7 +51,6 @@ const Brands = () => {
   };
 
   const handleEdit = (row: any) => {
-    bw.startEdit(row);
     setFormValues({ brandname: row.brandname, status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
@@ -59,8 +58,6 @@ const Brands = () => {
 
   const handleFormSubmit = async () => {
     if (!validateForm()) return;
-    const move = isEditing ? bw.moveInput(true) : {};
-    if (!move) return;
     dispatch(showLoading());
     try {
       if (isEditing && editingId) {
@@ -70,7 +67,7 @@ const Brands = () => {
             input: {
               brandname: formValues.brandname,
               status: formValues.status,
-              admin: adminId, ...move
+              admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {})
             },
           },
         });

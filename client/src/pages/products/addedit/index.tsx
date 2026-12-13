@@ -5,7 +5,6 @@ import FormField from "../../../components/formfiled";
 import FormSwitch from "../../../components/formswitch";
 import FormPage from "../../../components/formpage";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { useBranchWise } from "../../../hooks/usebranchwise";
 import { showMessage } from "../../../redux/slices/message";
 import { selectIsFormFieldEnabled, selectIsModuleAllowed } from "../../../redux/slices/permissions";
 import {
@@ -119,7 +118,6 @@ const AddEditProductService = () => {
 
   const { data: productData } = useProductServiceByIDQuery(id || "");
   const { addProductServiceMutation, updateProductServiceMutation } = useProductServiceMutations();
-  const bw = useBranchWise();
   const { uploadImageMutation, deleteImages } = useImageUpload();
   // Gallery items: saved URLs or picked Files (uploaded on Save); imageurl mirrors item 0.
   const [galleryImages, setGalleryImages] = useState<{ url: string; file?: File }[]>([]);
@@ -286,7 +284,6 @@ const AddEditProductService = () => {
   useEffect(() => {
   if (isEdit && productData?.getProductServiceById) {
     const p = JSON.parse(JSON.stringify(productData.getProductServiceById));
-    bw.startEdit(p);
 
     setFormData({
       id: p.id ?? "",
@@ -1157,9 +1154,7 @@ const AddEditProductService = () => {
       return;
     }
 
-    const move = isEdit ? bw.moveInput() : {};
-    if (!move) return;
-    const payload = { ...(await generatePayload(isEdit)), ...move };
+    const payload = await generatePayload(isEdit);
     try {
       if (isEdit) {
         await updateProductServiceMutation({

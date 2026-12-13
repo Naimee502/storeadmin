@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo } from "react";
 import { useAppSelector } from "../redux/hooks";
 import { useBranchesQuery } from "../graphql/hooks/branches";
 
@@ -18,29 +18,8 @@ export function useBranchWise() {
     () => [{ value: "", label: "All Branches (shared)" }, ...branches.map((b: any) => ({ value: b.id, label: b.branchname || "Main" }))],
     [branches],
   );
-  // Branch of the row being edited; the owner moves it by picking another branch on top before Save.
-  const editBranch = useRef<string | null>(null);
-  const startEdit = useCallback((row: any) => {
-    editBranch.current = row?.branchid?.id ?? row?.branchid ?? null;
-  }, []);
-  /**
-   * Edit input: {} keeps the branch, { branchid } moves it after a yes, null when the move was declined.
-   * allowShared: with All Branches on top, a branch's row may become shared (Cancel saves it unchanged).
-   */
-  const moveInput = useCallback((allowShared = false): { branchid?: string | null } | null => {
-    const from = editBranch.current;
-    if (!(on && owner && multi && from)) return {};
-    if (!selected) {
-      if (!allowShared) return {};
-      return window.confirm(`Make this entry shared by all branches? (Now only in ${nameOf(from)}.)\nOK = shared, Cancel = keep in ${nameOf(from)}.`) ? { branchid: null } : {};
-    }
-    if (String(from) === String(selected)) return {};
-    return window.confirm(`Move this entry from ${nameOf(from)} to ${nameOf(selected)} branch?`) ? { branchid: selected } : null;
-  }, [on, owner, multi, selected, nameOf]);
   return {
     on,
-    startEdit,
-    moveInput,
     pickBranch: on && owner && multi,
     showColumn: on && owner && multi && !selected,
     defaultBranch: on && owner ? selected : "",

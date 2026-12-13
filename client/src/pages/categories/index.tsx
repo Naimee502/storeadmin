@@ -161,7 +161,6 @@ const Categories = () => {
 
   // Handle Edit button click: populate form and open form
   const handleEdit = (row: any) => {
-    bw.startEdit(row);
     setFormValues({
       categoryname: row.categoryname,
       status: row.status === "Active",
@@ -197,8 +196,6 @@ const Categories = () => {
 
   const handleFormSubmit = async () => {
     if (!validateForm()) return;
-    const move = isEditing ? bw.moveInput(true) : {};
-    if (!move) return;
     dispatch(showLoading());
     try {
       // Upload the picked files only on Save.
@@ -228,7 +225,7 @@ const Categories = () => {
               ...media,
               status: formValues.status,
               admin: adminId,
-              ...move,
+              ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}),
             },
           },
         });

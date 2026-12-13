@@ -52,7 +52,6 @@ const Units = () => {
   };
 
   const handleEdit = (row) => {
-    bw.startEdit(row);
     setFormValues({ unitname: row.unitname, uqc: row.uqc || "", status: row.status === "Active" });
     setIsEditing(true);
     setEditingId(row.id);
@@ -60,15 +59,13 @@ const Units = () => {
 
   const handleFormSubmit = async () => {
     if (!validateForm()) return;
-    const move = isEditing ? bw.moveInput(true) : {};
-    if (!move) return;
     dispatch(showLoading());
     try {
       if (isEditing && editingId) {
         await editUnitMutation({
           variables: {
             id: editingId,
-            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...move },
+            input: { unitname: formValues.unitname, uqc: formValues.uqc || null, status: formValues.status, admin: adminId, ...(bw.on && !isEditing ? { branchid: bw.defaultBranch || null } : {}) },
           },
         });
         dispatch(showMessage({ message: "Unit updated successfully.", type: "success" }));
