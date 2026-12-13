@@ -38,7 +38,7 @@ const itemLinesOf = (items: any[]): ItemLine[] =>
 const renderParticulars = (row: any) =>
   row.itemLines?.length ? (
     // Fixed qty / rate widths keep the columns lined up from row to row.
-    <table className="w-full min-w-[320px] table-fixed text-[12px] leading-tight">
+    <table className="w-[380px] table-fixed text-[12px] leading-tight">
       <colgroup><col /><col className="w-24" /><col className="w-20" /></colgroup>
       <tbody>
         {row.itemLines.map((l: ItemLine, i: number) => (
@@ -117,10 +117,10 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
   td.am{text-align:right;white-space:nowrap;width:92px;font-variant-numeric:tabular-nums;}
   .tt{font-weight:bold;}
   .rf{margin:2px 0 4px 12px;}
-  table.it{border-collapse:collapse;margin-left:12px;table-layout:fixed;width:380px;}
+  table.it{border-collapse:collapse;margin-left:12px;table-layout:fixed;width:370px;}
   table.it td{padding:1px 0;}
-  table.it td.in{width:240px;padding-right:12px;}
-  table.it td.q{width:64px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  table.it td.in{width:190px;padding-right:10px;}
+  table.it td.q{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .vr{color:#666;font-size:10px;}
   tr.ex td{color:#555;}
   .rm{margin:4px 0 0 12px;color:#555;font-style:italic;}
@@ -1013,7 +1013,7 @@ const PartyReports: React.FC = () => {
         ] : []),
         {
           // Not `numeric`: summing a running balance is meaningless.
-          label: "Running Balance",
+          label: "Closing Balance",
           key: "runningBalance",
           render: (row: any) => (
             <span className="block text-right whitespace-nowrap">{row.runningBalance}</span>
