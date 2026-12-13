@@ -521,6 +521,7 @@ const ReportTable: React.FC<ReportTableProps> = ({
                     options={field.options}
                     searchable={field.searchable}
                     placeholder={field.placeholder}
+                    collapsed={field.type === "multiselect"}
                     onChange={(e: any) =>
                       setFilters((prev) => ({
                         ...prev,

@@ -69,6 +69,8 @@ interface FormFieldProps {
   autoComplete?: string;
   /** Block password-manager autofill: read-only until focused. */
   noAutofill?: boolean;
+  /** Multiselect: one line ("Sales +2") with ticks in the list, so the box never grows. */
+  collapsed?: boolean;
 }
 
 const defaultIcons: Partial<Record<InputType, React.ReactNode>> = {
@@ -114,6 +116,30 @@ export const HistoryTable = ({ headers, rows, emptyText }: { headers?: string[];
 );
 
 // History icon shown in the select control (next to clear and dropdown arrow)
+// Collapsed multiselect: first label and a count instead of a chip per value.
+const CollapsedValues = (props: any) => {
+  const picked = props.getValue();
+  if (!picked.length) return <components.ValueContainer {...props} />;
+  const input = Array.isArray(props.children) ? props.children[props.children.length - 1] : null;
+  return (
+    <components.ValueContainer {...props}>
+      <span className="truncate text-[13px] text-slate-800">
+        {picked[0].label}
+        {picked.length > 1 && <span className="ml-1 font-semibold text-indigo-600">+{picked.length - 1}</span>}
+      </span>
+      {input}
+    </components.ValueContainer>
+  );
+};
+const TickOption = (props: any) => (
+  <components.Option {...props}>
+    <span className="flex items-center gap-2">
+      <input type="checkbox" readOnly checked={props.isSelected} className="h-3.5 w-3.5 accent-indigo-600" />
+      {props.label}
+    </span>
+  </components.Option>
+);
+
 const IndicatorsWithHistory = (props: any) => {
   const { historyTitle, onHistoryToggle, menuIsOpen } = props.selectProps as {
     historyTitle?: string;
@@ -189,6 +215,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
   historyEmptyText,
   autoComplete,
   noAutofill = false,
+  collapsed = false,
 }) => {
   const [lockedForAutofill, setLockedForAutofill] = useState(noAutofill);
   // Inside a <FormPage>: shorter inputs and smaller labels (desktop density).
@@ -272,7 +299,11 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
           isSearchable
           isMulti={isMultiSelect}
           placeholder={placeholder || `Select ${label}`}
-          components={{ MenuList: DropdownFooter, IndicatorsContainer: IndicatorsWithHistory, IndicatorSeparator: () => null }}
+          components={{
+            MenuList: DropdownFooter, IndicatorsContainer: IndicatorsWithHistory, IndicatorSeparator: () => null,
+            ...(isMultiSelect && collapsed ? { ValueContainer: CollapsedValues, Option: TickOption } : {}),
+          }}
+          {...(isMultiSelect && collapsed ? { hideSelectedOptions: false, closeMenuOnSelect: false } : {})}
           addable={addable}
           onAddNew={onAddNew}
           historyTitle={historyTitle}
@@ -315,6 +346,12 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
                   dropdownIndicator: (base: any) => ({ ...base, padding: 4 }),
                   clearIndicator: (base: any) => ({ ...base, padding: 4 }),
                   option: (base: any) => ({ ...base, fontSize: 13, padding: '6px 10px' }),
+                }
+              : {}),
+            ...(isMultiSelect && collapsed
+              ? {
+                  valueContainer: (base: any) => ({ ...base, flexWrap: 'nowrap', padding: '0 8px' }),
+                  option: (base: any, st: any) => ({ ...base, fontSize: 13, padding: '6px 10px', color: '#1e293b', backgroundColor: st.isFocused ? '#eef2ff' : 'white' }),
                 }
               : {}),
           }}
