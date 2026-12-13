@@ -103,7 +103,8 @@ export const withBranchMasters = (map: any, cfg: { model: any; add: string; edit
     if (!on || !scope || scope.branchPinned) return;
     const row: any = await cfg.model.findById(id).select("branchid").lean();
     const from = row?.branchid;
-    if (!from || String(from) === String(input.branchid || "")) return;
+    // Becoming shared is always safe: the old branch still sees it.
+    if (!from || !input.branchid || String(from) === String(input.branchid)) return;
     const { ProductService } = await import("../models/products");
     const rid = oid(id);
     const inProducts = await ProductService.exists({ adminid: scope.adminid, branchid: from, $or: cfg.usedBy.map((f) => ({ [f]: rid })) });
