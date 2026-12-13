@@ -85,8 +85,8 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
       ...(o.withItems && numOf(row.gst) ? [["GST", inr(numOf(row.gst))]] : []),
     ];
     const lines = items.map((l) =>
-      `<tr><td class="in">${escHtml(l.name)}${l.variant ? ` <span class="vr">${escHtml(l.variant)}</span>` : ""}</td><td class="q">${escHtml(l.qty)}</td><td class="q">${escHtml(l.rate)}</td></tr>`).join("")
-      + extra.map(([k, v]) => `<tr class="ex"><td class="in">${k}</td><td></td><td class="q">${v}</td></tr>`).join("");
+      `<tr><td class="in">${escHtml(l.name)}${l.variant ? ` <span class="vr">${escHtml(l.variant)}</span>` : ""}</td><td class="q qt">${escHtml(l.qty)}</td><td class="q rt">${escHtml(l.rate)}</td></tr>`).join("")
+      + extra.map(([k, v]) => `<tr class="ex"><td class="in">${k}</td><td class="qt"></td><td class="q rt">${v}</td></tr>`).join("");
     const ref = row.ref ? `<div class="rf">${BILL_TYPES.test(row.txnType || "") ? "Bill No" : "Ref No"}&nbsp;&nbsp;${escHtml(row.ref)}</div>` : "";
     const remark = row.remarks && row.remarks !== "-" ? `<div class="rm">${escHtml(row.remarks)}</div>` : "";
     return `<tr class="en"><td class="dt">${escHtml(row.date)}</td>
@@ -117,9 +117,11 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
   td.am{text-align:right;white-space:nowrap;width:92px;font-variant-numeric:tabular-nums;}
   .tt{font-weight:bold;}
   .rf{margin:2px 0 4px 12px;}
-  table.it{border-collapse:collapse;margin-left:12px;table-layout:fixed;width:370px;}
+  table.it{border-collapse:collapse;margin-left:12px;table-layout:fixed;width:355px;}
   table.it td{padding:1px 0;}
   table.it td.in{width:190px;padding-right:10px;}
+  table.it td.qt{width:95px;}
+  table.it td.rt{width:60px;}
   table.it td.q{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .vr{color:#666;font-size:10px;}
   tr.ex td{color:#555;}
