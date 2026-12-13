@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Minus, Plus, Trash2, ShoppingBag, ShieldCheck, ArrowRight, Package } from "lucide-react";
 import Breadcrumb from "../../components/breadcrumb";
@@ -6,9 +7,32 @@ import { useTenant } from "../../contexts/tenant";
 import { useChargePreview } from "../../hooks/useChargePreview";
 import { formatPrice } from "../../utils/format";
 
+/** Typed quantity for bulk orders (500, 600…): saved on blur or Enter; a blank or 0 keeps the old qty. */
+function QtyBox({ qty, onSave }: { qty: number; onSave: (n: number) => void }) {
+  const [text, setText] = useState(String(qty));
+  useEffect(() => setText(String(qty)), [qty]);
+  const save = () => {
+    const n = parseInt(text, 10);
+    if (n > 0 && n !== qty) onSave(n);
+    else setText(String(qty));
+  };
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={text}
+      onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, ""))}
+      onBlur={save}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      aria-label="Quantity"
+      className="h-9 w-24 rounded-lg border border-slate-300 text-center text-sm font-semibold focus:border-brand-500 focus:outline-none"
+    />
+  );
+}
+
 export default function CartPage() {
   const { lines, updateQty, removeFromCart, remainingForLine } = useCart();
-  const { displayProductPrice } = useTenant();
+  const { displayProductPrice, typedQty } = useTenant();
 
   // Exactly the arithmetic the POS cart and the app's party cart use, so one
   // product never shows three different totals across the three surfaces:
@@ -93,6 +117,9 @@ export default function CartPage() {
                     </div>
 
                     <div className="mt-auto flex items-center justify-between pt-2">
+                      {typedQty ? (
+                        <QtyBox qty={line.qty} onSave={(n) => updateQty(line.lineId, n)} />
+                      ) : (
                       <div className="flex items-center rounded-lg border border-slate-200">
                         <button
                           onClick={() => updateQty(line.lineId, line.qty - 1)}
@@ -113,6 +140,7 @@ export default function CartPage() {
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
+                      )}
 
                       {displayProductPrice && (
                         <div className="text-right">

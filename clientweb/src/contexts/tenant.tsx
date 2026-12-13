@@ -37,6 +37,8 @@ interface TenantContextValue {
    * enforces the same rule on the order itself.
    */
   restrictQuantityByStock: boolean;
+  /** Bulk ordering (Business Settings → order sheet): cart quantity is typed, not plus / minus. */
+  typedQty: boolean;
   /** Draw the tiled identity watermark over the storefront. */
   secureScreenWebsite: boolean;
 
@@ -218,6 +220,7 @@ export function TenantProvider({
     doubleDisplayPrice: info?.doubleDisplayPrice ?? false,
     // Defaults to ON, same as the server, for a store that predates the flag.
     restrictQuantityByStock: info?.restrictQuantityByStock ?? true,
+    typedQty: info?.appCatalogBrowseMode === true,
     secureScreenWebsite: info?.secureScreenWebsite ?? false,
 
     supportEmail: info?.supportEmail ?? "",
