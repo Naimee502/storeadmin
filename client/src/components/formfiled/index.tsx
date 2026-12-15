@@ -322,7 +322,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
               onAddNew();
             }
           }}
-          noOptionsMessage={() => "No options"}
+          noOptionsMessage={({ inputValue }: { inputValue: string }) => (isMultiSelect && options.length && !inputValue ? "All selected" : "No options")}
           menuPortalTarget={typeof document !== 'undefined' ? document.body : undefined}
           menuPosition="fixed"
           menuPlacement={menuPlace.placement}
