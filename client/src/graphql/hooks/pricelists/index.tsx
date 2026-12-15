@@ -81,6 +81,8 @@ export const usePriceListByIdQuery = (id: string) => {
   const { data, loading, error, refetch } = useQuery(GET_PRICE_LIST_BY_ID, {
     variables: { id },
     skip: !id,
+    // A cached copy holds the rates from before the last save, and saving would bring them back.
+    fetchPolicy: "network-only",
   });
 
   return { data, loading, error, refetch };

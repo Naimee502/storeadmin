@@ -26,7 +26,7 @@ const AddEditPriceList = () => {
   });
 
   const { data: priceListData, refetch: refetchPriceList } = usePriceListByIdQuery(id || "");
-  const { data: productData } = useProductServicesPickerQuery();
+  const { data: productData, loading: productsLoading } = useProductServicesPickerQuery();
   const { data: unitData } = useUnitsQuery();
   const { createPriceList, updatePriceList } = usePriceListMutations();
 
@@ -35,7 +35,8 @@ const AddEditPriceList = () => {
 
   const filledId = useRef<string | null>(null);
   useEffect(() => {
-    if (products.length > 0) {
+    // Wait for the fresh product list: the form fills only once.
+    if (products.length > 0 && !productsLoading) {
       // 1. Generate master list of all available unit prices
       const masterItems = products.flatMap((p: any) =>
         (p.productvariants || []).flatMap((v: any) =>
@@ -108,7 +109,7 @@ const AddEditPriceList = () => {
         }));
       }
     }
-  }, [products, priceListData, isEdit]);
+  }, [products, productsLoading, priceListData, isEdit]);
 
   const calculateOfferRate = (rate: number, discount: number, type: string) => {
     const r = parseFloat(rate.toString()) || 0;
@@ -131,10 +132,17 @@ const AddEditPriceList = () => {
     e.preventDefault();
     if (!formData.name) return alert("Name is required");
 
+    // Saved rates of products not shown here (another branch's) are kept.
+    const lineKey = (i: any) => [i.productid?.id || i.productid, i.variantid, i.unitid?.id || i.unitid || ""].join("|");
+    const shown = new Set(formData.items.map(lineKey));
+    const hidden = (isEdit ? priceListData?.getPriceListById?.items || [] : [])
+      .filter((i: any) => i.productid && !shown.has(lineKey(i)))
+      .map((i: any) => ({ ...i, productid: i.productid?.id || i.productid, unitid: i.unitid?.id || i.unitid }));
+
     const input = {
       name: formData.name,
       description: formData.description,
-      items: formData.items.map((i) => ({
+      items: [...formData.items, ...hidden].map((i) => ({
         productid: i.productid,
         variantid: i.variantid,
         unitid: i.unitid,
