@@ -4,6 +4,7 @@ import HomeLayout from "../../../layouts/home";
 import FormField from "../../../components/formfiled";
 import FormPage from "../../../components/formpage";
 import {
+  routeDays,
   useCreateSalesRoute,
   useUpdateSalesRoute,
   useGetSalesRouteById,
@@ -96,17 +97,21 @@ const SalesRouteAddEdit: React.FC = () => {
       setDescription(route.description || "");
       setSalesmanId(route.salesmanid?.id || "");
 
-      const days: string[] = route.visitdays || [];
+      // The app may have saved "Sunday" where this page uses "sun", or put parties on a day not ticked.
+      const dayWise = new Map<string, DayWiseEntry>();
+      for (const dw of route.dayWiseAccounts || []) {
+        const ids = (dw.accounts || []).map((a: any) => a.id || a);
+        for (const day of routeDays(dw.day)) {
+          const had = dayWise.get(day);
+          dayWise.set(day, { day, visitorder: had?.visitorder ?? dw.visitorder ?? 0, accounts: [...new Set([...(had?.accounts || []), ...ids])] });
+        }
+      }
+      const withParties = [...dayWise.values()].filter((e) => e.accounts.length).map((e) => e.day);
+      const days = routeDays([...(route.visitdays || []), ...withParties]);
       setVisitdays(days);
 
-      if (route.dayWiseAccounts?.length) {
-        setDayWiseAccounts(
-          route.dayWiseAccounts.map((dw: any) => ({
-            day: dw.day,
-            visitorder: dw.visitorder ?? 0,
-            accounts: (dw.accounts || []).map((a: any) => a.id || a),
-          }))
-        );
+      if (dayWise.size) {
+        setDayWiseAccounts([...dayWise.values()]);
       } else if (days.length) {
         setDayWiseAccounts(days.map((d) => ({ day: d, accounts: [], visitorder: 0 })));
       }
@@ -217,7 +222,7 @@ const SalesRouteAddEdit: React.FC = () => {
         dispatch(showMessage({ message: "Sales Route updated successfully!", type: "success" }));
       } else {
         await createSalesRoute({
-          variables: { input: { ...payload, adminid: adminId, branchid: branchId } },
+          variables: { input: { ...payload, adminid: adminId, branchid: branchId || undefined } },
         });
         dispatch(showMessage({ message: "Sales Route created successfully!", type: "success" }));
       }

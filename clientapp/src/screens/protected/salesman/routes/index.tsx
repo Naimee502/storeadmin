@@ -7,12 +7,13 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useQuery, useMutation } from '@apollo/client/react';
 import { useSelector } from 'react-redux';
 import { COLORS, FONTS, useTheme } from '../../../../config';
-import { AppHeader, DynamicFlashList } from '../../../../components';
+import { AppButton, AppHeader, DynamicFlashList } from '../../../../components';
 import { useSalesRoutesQuery } from '../../../../apollo/hooks/staffaccounts';
 import { GET_SALES_ORDERS, GET_ACCOUNTS } from '../../../../apollo/queries/accounts';
 import { EDIT_ACCOUNT } from '../../../../apollo/mutations/accounts';
 import type { RootState } from '../../../../store/rootreducer';
 import { useGeoFence } from '../../../../apollo/hooks/adminsettings';
+import { useUserModuleEnabled } from '../../../../apollo/hooks/admin';
 import { localYMD, haversineM, isWithinFence, getCurrentLatLng } from '../../../../utils/geo';
 import { useLiveLocation } from '../../../../hooks/uselivelocation';
 
@@ -36,7 +37,7 @@ function mapServerRoutes(serverRoutes: any[], visitedSet: Set<string>, allowedId
     dayWiseAccounts: [...(r.dayWiseAccounts ?? [])]
       .sort((a: any, b: any) => (DAY_ORDER[dayKey(a.day)] ?? 99) - (DAY_ORDER[dayKey(b.day)] ?? 99))
       .map((dw: any) => ({
-        day: dw.day,
+        day: DAYS.find((d) => dayKey(d) === dayKey(dw.day)) ?? dw.day,
         visitorder: dw.visitorder ?? 0,
         accounts: (dw.accounts ?? [])
           // Only this salesman's own parties (same set as the My Parties list).
@@ -450,6 +451,7 @@ export default function SalesmanRoutes() {
   // greys out and disables the ones that are not today's stops or are outside
   // the allowed radius of the salesman's live GPS.
   const geo = useGeoFence();
+  const canCreate = useUserModuleEnabled('salesroutes');
   const routes = allRoutes;
 
   // Refresh whenever the screen regains focus (e.g. after add / manage party / new order).
@@ -558,7 +560,10 @@ export default function SalesmanRoutes() {
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
       <LinearGradient colors={colors.appGradient} style={StyleSheet.absoluteFill} />
 
-      <AppHeader label="My Routes" />
+      <AppHeader
+        label="My Routes"
+        rightIcons={canCreate ? [{ id: 'add', name: 'plus-circle-outline', color: colors.brand, onPress: () => navigation.navigate('SalesmanAddRoute') }] : []}
+      />
 
       {/* location status bar */}
       <View style={[styles.locBar, { backgroundColor: colors.cardGlass, borderBottomColor: colors.border }]}>
@@ -603,6 +608,9 @@ export default function SalesmanRoutes() {
             <Text style={[styles.emptyText, { color: colors.subText }]}>
               {loading ? 'Loading routes…' : 'No routes assigned'}
             </Text>
+            {!loading && canCreate && (
+              <AppButton title="Create Route" onPress={() => navigation.navigate('SalesmanAddRoute')} style={styles.createBtn} />
+            )}
           </View>
         }
       />
@@ -673,4 +681,5 @@ const styles = StyleSheet.create({
 
   emptyWrap: { alignItems: 'center', paddingTop: 80, gap: 12 },
   emptyText: { fontSize: 14, fontFamily: FONTS.regular },
+  createBtn: { width: 180 },
 });

@@ -7,7 +7,7 @@ import {
   ProductDetail, OrderDetail, OrderEdit, CartScreen, AddLedgerEntry, SubParties, PartyStock, SubPartyDetail, Booking, MyBookings, MyTickets, MyTicket, MyRepairs, MyRepair, MyContracts, MyMemberships, MyPoints, MyPrescriptions, MyPrescription, MyStitching, MyStitchingOrder,
   // Salesman
   SalesmanDashboard, SalesmanRoutes, SalesmanOrders, SalesmanAttendance, SalesmanProfile,
-  RoutePartyVisit, SalesmanCatalog, SalesmanCart, CollectPayment, AddPartyToRoute, ManagePartyRoute, SalesmanCreateParty, SalesmanParties, SalesmanLeaderboard, SalesmanMyReport,
+  RoutePartyVisit, SalesmanCatalog, SalesmanCart, CollectPayment, AddPartyToRoute, SalesmanAddRoute, ManagePartyRoute, SalesmanCreateParty, SalesmanParties, SalesmanLeaderboard, SalesmanMyReport,
   // Delivery boy
   DeliveryDashboard, DeliveryList, DeliveryCollections, DeliveryAttendance, DeliveryProfile, DeliveryCollectPayment, DeliveryMyReport,
   // Staff
@@ -77,6 +77,7 @@ export const Screens: any = {
   SalesmanCart,
   CollectPayment,
   AddPartyToRoute,
+  SalesmanAddRoute,
   ManagePartyRoute,
   SalesmanCreateParty,
   SalesmanParties,
@@ -274,6 +275,7 @@ export const NavConfig: any = {
       { name: 'SalesmanCart',    options: { headerShown: false } },
       { name: 'CollectPayment',   options: { headerShown: false } },
       { name: 'AddPartyToRoute',  options: { headerShown: false } },
+      { name: 'SalesmanAddRoute', options: { headerShown: false } },
       { name: 'ManagePartyRoute', options: { headerShown: false } },
       { name: 'OrderDetail',      options: { headerShown: false } },
       { name: 'OrderEdit',        options: { headerShown: false } },

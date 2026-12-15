@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { StaffAccount } from "../../models/staffaccounts";
 import { SalesRoute } from "../../models/salesroutes";
+import { weekdays } from "../ist";
 import { Visit } from "../../models/visit";
 import { SalesOrder } from "../../models/salesorder";
 import { SalesReturn } from "../../models/salesreturn";
@@ -44,7 +45,6 @@ const DAY_FULL: Record<string, string> = {
   sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday",
 };
 const day3OfYMD = (ymd: string) => DAY3[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
-const norm3 = (d: any) => String(d ?? "").trim().slice(0, 3).toLowerCase();
 
 export const daysBetween = (from: string, to: string) => {
   const out: string[] = [];
@@ -132,7 +132,7 @@ export const buildFieldData = async (f: ReportFilter) => {
   const sIds = salesmen.map((s) => s._id);
 
   const routeQ: any = { adminid: adminId, salesmanid: { $in: sIds }, status: true };
-  if (f.branchid) routeQ.branchid = oid(f.branchid);
+  if (f.branchid) routeQ.branchid = { $in: [oid(f.branchid), null] };
   const routes: any[] = await SalesRoute.find(routeQ).select("routename salesmanid visitdays accounts dayWiseAccounts").lean();
 
   const visits: any[] = await Visit.find({
@@ -186,10 +186,10 @@ export const buildFieldData = async (f: ReportFilter) => {
     const d3 = day3OfYMD(ymd);
     const map = new Map<string, string>();
     routes.filter((r) => String(r.salesmanid) === sid).forEach((r) => {
-      const dw = (r.dayWiseAccounts || []).filter((d: any) => norm3(d.day) === d3);
+      const dw = (r.dayWiseAccounts || []).filter((d: any) => weekdays(d.day).includes(d3));
       if (dw.length) {
         dw.forEach((d: any) => (d.accounts || []).forEach((a: any) => map.set(String(a), String(r._id))));
-      } else if ((r.visitdays || []).some((d: any) => norm3(d) === d3) && !(r.dayWiseAccounts || []).length) {
+      } else if (weekdays(r.visitdays).includes(d3) && !(r.dayWiseAccounts || []).length) {
         (r.accounts || []).forEach((a: any) => map.set(String(a), String(r._id)));
       }
     });

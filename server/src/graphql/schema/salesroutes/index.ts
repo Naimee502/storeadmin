@@ -10,7 +10,7 @@ export const salesRouteSchema = gql`
   type SalesRoute {
     id: ID!
     adminid: ID!
-    branchid: ID!
+    branchid: ID
     routecode: String
     routename: String!
     description: String

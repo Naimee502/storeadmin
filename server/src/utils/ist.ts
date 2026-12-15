@@ -1,6 +1,13 @@
 // Business days are Indian calendar days, whatever clock the server runs on.
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
+const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+/** Weekdays as "mon".."sun" in week order; reads "Monday", "mon" and "Monday,Tuesday" alike. */
+export const weekdays = (v: any): string[] => {
+  const keys = (Array.isArray(v) ? v : [v]).flatMap((d: any) => String(d ?? "").split(",")).map((d) => d.trim().slice(0, 3).toLowerCase());
+  return WEEK.filter((d) => keys.includes(d));
+};
+
 /** YYYY-MM-DD of a moment in IST. */
 export const istDate = (d: Date = new Date()) => {
   const ist = new Date(d.getTime() + 330 * 60000);

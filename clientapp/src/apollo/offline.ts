@@ -13,6 +13,7 @@ export type OfflineState = { online: boolean; pending: number; message: string }
 const CREATES: Record<string, string> = {
   AddSalesOrder: 'SalesOrder', AddPayment: 'Payment', AddSalesReturn: 'SalesReturn', AddExpenseClaim: 'ExpenseClaim',
   AddAccount: 'Account', AddVisit: 'Visit', AddTransaction: 'Transaction',
+  CreateSalesRoute: 'SalesRoute',
 };
 const SPLIT: Record<string, any> = { AddSalesOrder: ADD_SALES_ORDERS_BY_BRANCH, AddPayment: ADD_PAYMENTS_BY_BRANCH };
 const SPLIT_NAMES = new Set(['AddSalesOrdersByBranch', 'AddPaymentsByBranch']);
@@ -39,6 +40,7 @@ const SILENT = new Set(['AddLocationPings']);
 // List queries that show pending creates on top of the last synced rows.
 const LISTS: Record<string, string> = {
   getSalesOrders: 'AddSalesOrder', getPayments: 'AddPayment', getSalesReturns: 'AddSalesReturn', getMyExpenseClaims: 'AddExpenseClaim', getAccounts: 'AddAccount',
+  getSalesRoutes: 'CreateSalesRoute',
 };
 // Lists the server sends oldest first (screens show them reversed): pending rows go last, where they land after sync.
 const OLDEST_FIRST = new Set(['getSalesOrders', 'getPayments', 'getAccounts']);

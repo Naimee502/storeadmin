@@ -17,6 +17,14 @@ export const LOGIN_STAFF = gql`
   }
 `;
 
+export const CREATE_SALES_ROUTE = gql`
+  mutation CreateSalesRoute($input: SalesRouteInput!) {
+    createSalesRoute(input: $input) {
+      id routename
+    }
+  }
+`;
+
 export const UPDATE_SALES_ROUTE = gql`
   mutation UpdateSalesRoute($id: ID!, $input: SalesRouteInput!) {
     updateSalesRoute(id: $id, input: $input) {

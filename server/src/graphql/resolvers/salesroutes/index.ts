@@ -6,6 +6,9 @@ import { Branch } from "../../../models/branches";
 import { Admin } from "../../../models/admin";
 import { pushNotification } from "../../../models/notifications";
 import { activeFilters, notCleared, pageWindow } from "../../../utils/listquery";
+import { sharedError } from "../../../utils/branchwise";
+import { weekdays } from "../../../utils/ist";
+import { resolveTenant, TenantError } from "../../../utils/tenant";
 
 // Resolve the acting user into a display label. Staff tokens are resolved to
 // their real role (salesman/staff/deliveryboy) + name; branch/admin tokens
@@ -156,10 +159,37 @@ const formatRoute = (r: any) => {
   };
 };
 
-/** Generate next routecode for an admin+branch */
-const generateRouteCode = async (adminid: string, branchid: string): Promise<string> => {
-  const count = await SalesRoute.countDocuments({ adminid, branchid });
+/** Generate next routecode for an admin+branch; a shared route counts every branch's routes */
+const generateRouteCode = async (adminid: string, branchid: any): Promise<string> => {
+  const count = await SalesRoute.countDocuments(branchid ? { adminid, branchid } : { adminid });
   return `RT${String(count + 1).padStart(3, "0")}`;
+};
+
+/** A branch login cannot change a route shared by all branches. */
+const guardShared = async (id: any, context: any) => {
+  if (context?.user?.type !== "branch") return;
+  const route: any = await SalesRoute.findById(id).select("branchid").lean();
+  if (route && !route.branchid) throw sharedError();
+};
+
+/** One entry per weekday, in week order, whatever way the days were saved. */
+const byWeekday = (list: any[]): any[] =>
+  weekdays((list || []).map((d: any) => d.day)).map((day) => {
+    const same = (list || []).filter((d: any) => weekdays(d.day).includes(day));
+    const accounts = new Map<string, any>();
+    same.forEach((d: any) => (d.accounts || []).forEach((a: any) => accounts.set(String(a), a)));
+    return { day, visitorder: same[0].visitorder ?? 0, accounts: [...accounts.values()] };
+  });
+const daysOf = (list: any[]): string[] => weekdays((list || []).filter((d: any) => d.accounts?.length).map((d: any) => d.day));
+
+/** A salesman creates routes only for himself, with parties he added himself. */
+const limitToSalesman = async (input: any, accountIds: string[], context: any) => {
+  if (context?.user?.type !== "staff") return;
+  const me: any = await StaffAccount.findById(context.user.id).select("role").lean();
+  if (me?.role !== "salesman") return;
+  input.salesmanid = String(context.user.id);
+  const own = await Account.countDocuments({ _id: { $in: accountIds }, admin: input.adminid, salesmanid: context.user.id, status: true });
+  if (own !== accountIds.length) throw new TenantError("You can add only the parties you created.", "FORBIDDEN");
 };
 
 /** Collect unique account IDs from dayWiseAccounts + explicit accounts */
@@ -185,7 +215,7 @@ const populateAndFormat = async (doc: any): Promise<any> => {
   await doc.populate("accounts");
 
   // Manually populate dayWiseAccounts.accounts
-  const dayWiseAccounts = doc.dayWiseAccounts || [];
+  const dayWiseAccounts = byWeekday(doc.dayWiseAccounts);
   const allDayAccountIds: string[] = [];
   dayWiseAccounts.forEach((dw: any) => {
     (dw.accounts || []).forEach((id: any) => allDayAccountIds.push(id.toString()));
@@ -230,6 +260,7 @@ const populateAndFormat = async (doc: any): Promise<any> => {
         }
       : null,
     accounts: (doc.accounts || []).map(formatAccount).filter(Boolean),
+    visitdays: weekdays([...(doc.visitdays || []), ...daysOf(dayWiseAccounts)]),
     dayWiseAccounts: populatedDayWise,
   };
 };
@@ -246,9 +277,7 @@ const routeCells = (r: any): Record<string, string> => ({
   routecode: r.routecode || "—",
   routename: String(r.routename ?? ""),
   salesman: r.salesmanid ? `${r.salesmanid.name} (${r.salesmanid.staffcode})` : "—",
-  visitdays: r.visitdays?.length
-    ? r.visitdays.map((d: string) => DAY_SHORT[d] || String(d).toUpperCase()).join(", ")
-    : "—",
+  visitdays: weekdays([...(r.visitdays || []), ...daysOf(r.dayWiseAccounts)]).map((d) => DAY_SHORT[d]).join(", ") || "—",
   accounts: r.accounts
     ? `${r.accounts.length} ${r.accounts.length === 1 ? "Party" : "Parties"}`
     : "0 Parties",
@@ -265,7 +294,7 @@ export const salesRouteResolvers = {
       try {
         const query: any = {};
         if (filter?.adminId)  query.adminid   = filter.adminId;
-        if (filter?.branchId) query.branchid  = filter.branchId;
+        if (filter?.branchId) query.branchid  = { $in: [filter.branchId, null] };
         if (filter?.salesmanId) query.salesmanid = filter.salesmanId;
         if (filter?.visitday)   query.visitdays  = filter.visitday;
         query.status = filter?.status !== undefined ? filter.status : true;
@@ -300,7 +329,7 @@ export const salesRouteResolvers = {
       try {
         const query: any = {};
         if (filter?.adminId)  query.adminid   = filter.adminId;
-        if (filter?.branchId) query.branchid  = filter.branchId;
+        if (filter?.branchId) query.branchid  = { $in: [filter.branchId, null] };
         if (filter?.salesmanId) query.salesmanid = filter.salesmanId;
         if (filter?.visitday)   query.visitdays  = filter.visitday;
         query.status = filter?.status !== undefined ? filter.status : true;
@@ -314,7 +343,7 @@ export const salesRouteResolvers = {
 
         // Match on the text the list shows; routes per business are few, so a light load is fine.
         const lite: any[] = await SalesRoute.find(query)
-          .select("routecode routename visitdays accounts salesmanid status createdAt")
+          .select("routecode routename visitdays dayWiseAccounts accounts salesmanid status createdAt")
           .sort({ createdAt: -1, _id: -1 })
           .populate({ path: "salesmanid", select: "name staffcode" })
           .populate({ path: "accounts", select: "_id" })
@@ -349,7 +378,7 @@ export const salesRouteResolvers = {
       try {
         const query: any = { _id: id };
         if (adminId)  query.adminid  = adminId;
-        if (branchId) query.branchid = branchId;
+        if (branchId) query.branchid = { $in: [branchId, null] };
 
         const route = await SalesRoute.findOne(query);
         if (!route) throw new Error("Sales route not found");
@@ -366,9 +395,18 @@ export const salesRouteResolvers = {
     createSalesRoute: async (_: any, { input }: any, context: any) => {
       try {
         const allAccountIds = buildAllAccounts(input);
-        const routecode = await generateRouteCode(input.adminid, input.branchid);
+        await limitToSalesman(input, allAccountIds, context);
+        // Only the owner can leave the branch empty (shared); other logins save into their own.
+        const branchid = input.branchid || (context?.user?.type === "admin" ? null : (await resolveTenant(context)).branchid) || null;
+        if (await SalesRoute.exists({ adminid: input.adminid, branchid, routename: input.routename })) {
+          throw new TenantError(`Route "${input.routename}" already exists (check deleted entries too). Use another name.`, "BAD_USER_INPUT");
+        }
+        const routecode = await generateRouteCode(input.adminid, branchid);
         const newRoute = await SalesRoute.create({
           ...input,
+          visitdays: weekdays([...(input.visitdays || []), ...daysOf(input.dayWiseAccounts)]),
+          dayWiseAccounts: byWeekday(input.dayWiseAccounts),
+          branchid,
           routecode,
           accounts: allAccountIds,
         });
@@ -383,10 +421,14 @@ export const salesRouteResolvers = {
 
     updateSalesRoute: async (_: any, { id, input }: any, context: any) => {
       try {
+        await guardShared(id, context);
         const allAccountIds = buildAllAccounts(input);
+        // The app sends no visit days: a party put on a new day makes it one.
+        const saved: any = input.visitdays ? null : await SalesRoute.findById(id).select("visitdays").lean();
+        const visitdays = weekdays([...(input.visitdays || saved?.visitdays || []), ...daysOf(input.dayWiseAccounts)]);
         const updated = await SalesRoute.findByIdAndUpdate(
           id,
-          { $set: { ...input, accounts: allAccountIds } },
+          { $set: { ...input, accounts: allAccountIds, visitdays, ...(input.dayWiseAccounts ? { dayWiseAccounts: byWeekday(input.dayWiseAccounts) } : {}) } },
           { new: true }
         );
         if (!updated) throw new Error("Sales route not found");
@@ -398,8 +440,9 @@ export const salesRouteResolvers = {
       }
     },
 
-    deleteSalesRoute: async (_: any, { id }: any) => {
+    deleteSalesRoute: async (_: any, { id }: any, context: any) => {
       try {
+        await guardShared(id, context);
         const deleted = await SalesRoute.findByIdAndUpdate(id, { status: false }, { new: true });
         if (!deleted) throw new Error("Sales route not found");
         return true;
@@ -409,8 +452,9 @@ export const salesRouteResolvers = {
       }
     },
 
-    resetSalesRoute: async (_: any, { id }: any) => {
+    resetSalesRoute: async (_: any, { id }: any, context: any) => {
       try {
+        await guardShared(id, context);
         const reset = await SalesRoute.findByIdAndUpdate(id, { status: true }, { new: true });
         if (!reset) throw new Error("Sales route not found");
         return true;
@@ -420,8 +464,9 @@ export const salesRouteResolvers = {
       }
     },
 
-    updateSalesRouteStatus: async (_: any, { id, status }: any) => {
+    updateSalesRouteStatus: async (_: any, { id, status }: any, context: any) => {
       try {
+        await guardShared(id, context);
         const updated = await SalesRoute.findByIdAndUpdate(
           id,
           { status },

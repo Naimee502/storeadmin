@@ -85,7 +85,7 @@ export const restoreFields = async (model: any, id: any, f: { name: string; code
   return { [f.code]: `${f.prefix}${String(n).padStart(4, "0")}` };
 };
 
-const sharedError = () => new TenantError("This is shared by all branches. Only the business owner can change it.", "FORBIDDEN");
+export const sharedError = () => new TenantError("This is shared by all branches. Only the business owner can change it.", "FORBIDDEN");
 
 /**
  * Masters: with the switch on a branch login saves into its own branch and cannot change shared rows;

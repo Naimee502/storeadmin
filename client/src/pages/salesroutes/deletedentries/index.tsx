@@ -4,6 +4,7 @@ import HomeLayout from "../../../layouts/home";
 import { selectModuleActions } from "../../../redux/slices/permissions";
 import DataTable from "../../../components/datatable";
 import {
+  routeDays,
   useDeletedSalesRoutesQuery,
   useResetSalesRoute,
 } from "../../../graphql/hooks/salesroutes";
@@ -67,9 +68,7 @@ const DeletedSalesRoutes: React.FC = () => {
     salesman: item.salesmanid
       ? `${item.salesmanid.name} (${item.salesmanid.staffcode})`
       : "—",
-    visitdays: item.visitdays?.length
-      ? item.visitdays.map((d: string) => DAY_SHORT[d] || d.toUpperCase()).join(", ")
-      : "—",
+    visitdays: routeDays(item.visitdays).map((d) => DAY_SHORT[d]).join(", ") || "—",
     accounts: item.accounts
       ? `${item.accounts.length} ${item.accounts.length === 1 ? "Party" : "Parties"}`
       : "0 Parties",

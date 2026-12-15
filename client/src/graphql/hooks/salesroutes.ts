@@ -12,6 +12,13 @@ import {
   UPDATE_SALES_ROUTE_STATUS,
 } from "../mutations/salesroutes";
 
+const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+/** Route days as "mon".."sun" in week order; old routes hold "Monday" or "Monday,Tuesday". */
+export const routeDays = (v: any): string[] => {
+  const keys = (Array.isArray(v) ? v : [v]).flatMap((d: any) => String(d ?? "").split(",")).map((d) => d.trim().slice(0, 3).toLowerCase());
+  return WEEK.filter((d) => keys.includes(d));
+};
+
 export const useSalesRoutesQuery = (
   filter: any = {},
   limit: number = 0,

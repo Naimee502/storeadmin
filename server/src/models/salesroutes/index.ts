@@ -15,7 +15,8 @@ const dayWiseAccountSchema = new mongoose.Schema(
 const salesRouteSchema = new mongoose.Schema(
   {
     adminid:  { type: mongoose.Schema.Types.ObjectId, ref: "Admin",        required: true },
-    branchid: { type: mongoose.Schema.Types.ObjectId, ref: "Branch",       required: true },
+    // Empty = the route is shared by all branches.
+    branchid: { type: mongoose.Schema.Types.ObjectId, ref: "Branch" },
     routecode: { type: String },
     routename:  { type: String, required: true },
     description: { type: String },
