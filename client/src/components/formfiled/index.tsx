@@ -138,7 +138,7 @@ const ScrollingValues = (props: any) => (
     innerProps={{
       ...props.innerProps,
       onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => {
-        if (e.target === e.currentTarget && e.nativeEvent.offsetX >= e.currentTarget.clientWidth) e.stopPropagation();
+        if (e.target === e.currentTarget && e.nativeEvent.offsetY >= e.currentTarget.clientHeight) e.stopPropagation();
       },
     }}
   />
