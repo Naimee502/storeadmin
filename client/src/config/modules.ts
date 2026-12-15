@@ -16,6 +16,7 @@ export type ModuleAction =
   | "exportcsv"
   | "exportpdf"
   | "rearrange"
+  | "duplicate"
   | "reset"
   | "clear"
   // Expense Notes only: field staff can file Expense Claims (app) and the
@@ -38,6 +39,7 @@ export const ACTION_LABELS: Record<ModuleAction, string> = {
   exportcsv: "Export CSV",
   exportpdf: "Export PDF",
   rearrange: "Rearrange",
+  duplicate: "Duplicate",
   reset: "Reset",
   clear: "Clear",
   claims: "Claims",
@@ -97,7 +99,7 @@ const MODULE_LIST: ModuleDef[] = [
   { id: "productgroups",  label: "Product Groups",  section: "master", actions: CRUD_ACTIONS, inAdminRegister: true },
   { id: "sizes",          label: "Sizes",           section: "master", actions: CRUD_ACTIONS, inAdminRegister: true },
   { id: "units",          label: "Units",           section: "master", actions: CRUD_ACTIONS, inAdminRegister: true },
-  { id: "products",       label: "Products",        section: "master", actions: CRUD_WITH_IMPORT_EXPORT_ACTIONS, inAdminRegister: true },
+  { id: "products",       label: "Products",        section: "master", actions: [...CRUD_WITH_IMPORT_EXPORT_ACTIONS, "duplicate"], inAdminRegister: true },
 
   // Accounts
   { id: "accountgroups",  label: "Account Groups",  section: "accounts", actions: CRUD_ACTIONS, inAdminRegister: true },

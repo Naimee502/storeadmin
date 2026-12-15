@@ -97,12 +97,15 @@ export const findSectionPerms = (
   return Object.entries(permissions || {}).find(([k]) => k.toLowerCase() === targetId)?.[1] as any;
 };
 
+// Off until someone ticks it, also where nothing was ever configured.
+const OPT_IN_ACTIONS = ["duplicate"];
+
 /** Action rule: explicit true/false wins; saved module missing the action → deny; no record → allow. */
 export const resolveAction = (
   sectionPerms: Record<string, boolean> | undefined,
   action: string
 ): boolean => {
-  if (!sectionPerms) return true;
+  if (!sectionPerms) return !OPT_IN_ACTIONS.includes(action);
   return sectionPerms[action] === true;
 };
 
@@ -123,7 +126,7 @@ export const selectModuleActions = (state: any, moduleId: string) => {
     // If the module itself is not allowed at any level, deny all actions
     if (!moduleAllowed) return false;
 
-    if (isAdminBypass) return true;
+    if (isAdminBypass) return !OPT_IN_ACTIONS.includes(action);
     if (!mod || !mod.actions.includes(action)) return false;
 
     return resolveAction(findSectionPerms(permissions, moduleId), action);
@@ -147,6 +150,7 @@ export const selectModuleActions = (state: any, moduleId: string) => {
     canReset: allow("reset"),
     canClear: allow("clear"),
     showRearrange: allow("rearrange"),
+    showDuplicate: allow("duplicate"),
     showDeleted: allow("delete"),
     // Expense Notes → "Expense Claims" checkbox: claims tab + app claims screen.
     showClaims: allow("claims"),

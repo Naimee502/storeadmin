@@ -20,6 +20,7 @@ import {
     FaCheckCircle,
     FaTruck,
     FaBoxOpen,
+    FaCopy,
 } from "react-icons/fa";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormDensityContext } from "../formpage/density";
@@ -159,6 +160,8 @@ interface DataTableProps {
     onPrint?: (row: any) => void;
     onWhatsApp?: (row: any) => void;
     onBarcode?: (row: any) => void;
+    showDuplicate?: boolean | ((row: any) => boolean);
+    onDuplicate?: (row: any) => void;
     onConvert?: (row: any) => void;
     onReturn?: (row: any) => void;
     onCancel?: (row: any) => void;
@@ -200,6 +203,7 @@ const DataTable: React.FC<DataTableProps> = ({
     showPrint = false,
     showWhatsApp = false,
     showBarcode = false,
+    showDuplicate = false,
     showSpecs = false,
     onSpecs,
     showConvert = false,
@@ -227,6 +231,7 @@ const DataTable: React.FC<DataTableProps> = ({
     onPrint,
     onWhatsApp,
     onBarcode,
+    onDuplicate,
     onConvert,
     onReturn,
     onCancel,
@@ -569,6 +574,11 @@ const DataTable: React.FC<DataTableProps> = ({
                                             {(typeof showEdit === "function" ? showEdit(row) : showEdit) && (
                                                 <button onClick={() => onEdit?.(row)} title="Edit">
                                                     <FaEdit />
+                                                </button>
+                                            )}
+                                            {onDuplicate && (typeof showDuplicate === "function" ? showDuplicate(row) : showDuplicate) && (
+                                                <button onClick={() => onDuplicate(row)} title="Duplicate" className="text-indigo-600">
+                                                    <FaCopy />
                                                 </button>
                                             )}
                                             {showDelete && (

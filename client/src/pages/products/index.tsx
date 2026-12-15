@@ -180,6 +180,8 @@ const ProductServices = () => {
           showView={false}
           showPrint={false}
           showBarcode={canSeeBarcode}
+          showDuplicate={(row) => actions.showAdd && actions.showDuplicate && !row.isservice}
+          onDuplicate={(row) => navigate(`/products/addedit?copy=${row.id}`)}
           requireBranchForAdd={true}
           onEdit={(row) =>
             // Services have their own form (it keeps their service-only fields).

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import HomeLayout from "../../../layouts/home";
 import FormField from "../../../components/formfiled";
 import FormSwitch from "../../../components/formswitch";
@@ -35,9 +35,41 @@ import { useOptInOn } from "../../../hooks/useoptin";
 import { GET_BOMS } from "../../../graphql/queries/manufacturing";
 import { MAKEABLE, NON_SELLING, typeAllows, usesOfType } from "../../../config/itemtypes";
 
+/** A duplicated product: everything but the ids, codes, barcodes, images and stock of the original. */
+const asCopy = (form: any) => {
+  const name = `${form.name} (Copy)`;
+  return {
+    ...form,
+    id: "",
+    name,
+    imageurl: "",
+    imagename: "",
+    documents: [],
+    seo: { ...form.seo, slug: "" },
+    productvariants: form.productvariants.map(({ id: _id, _id: _oid, loadedstock: _stock, ...v }: any) => ({
+      ...v,
+      // A variant named like the product follows the new name.
+      ...(v.name === form.name ? { name, followsname: true } : {}),
+      sku: "",
+      productcode: "",
+      batchnumber: "",
+      manufacturedate: "",
+      expirydate: "",
+      openingstock: 0, openingstockamount: 0, currentstock: 0, currentstockamount: 0, closingstock: 0, closingstockamount: 0,
+      serials: [],
+      listings: [],
+      productlikecount: 0,
+      unitprices: v.unitprices.map((up: any) => ({ ...up, productbarcode: "" })),
+    })),
+  };
+};
+
 const AddEditProductService = () => {
   const { id } = useParams<{ id?: string }>();
   const isEdit = Boolean(id);
+  const [searchParams] = useSearchParams();
+  // Duplicate: the add form, filled from this product.
+  const copyId = isEdit ? "" : searchParams.get("copy") || "";
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { admin, branch, type } = useAppSelector((state) => state.auth);
@@ -116,7 +148,7 @@ const AddEditProductService = () => {
     )?.id || "";
   }, [ledgers]);
 
-  const { data: productData } = useProductServiceByIDQuery(id || "");
+  const { data: productData } = useProductServiceByIDQuery(id || copyId);
   const { addProductServiceMutation, updateProductServiceMutation } = useProductServiceMutations();
   const { uploadImageMutation, deleteImages } = useImageUpload();
   // Gallery items: saved URLs or picked Files (uploaded on Save); imageurl mirrors item 0.
@@ -282,10 +314,10 @@ const AddEditProductService = () => {
 
 
   useEffect(() => {
-  if (isEdit && productData?.getProductServiceById) {
+  if ((isEdit || copyId) && productData?.getProductServiceById) {
     const p = JSON.parse(JSON.stringify(productData.getProductServiceById));
 
-    setFormData({
+    const form = {
       id: p.id ?? "",
       adminid: p.adminid ?? adminId ?? "",
       branchid: p.branchid ?? branchId ?? "",
@@ -467,7 +499,13 @@ const AddEditProductService = () => {
       purchaseaccountid: p.purchaseaccountid?.id ?? "",
       serviceaccountid: p.serviceaccountid?.id ?? "",
       status: p.status ?? true,
-    });
+    };
+    if (copyId) {
+      // Images stay with the original: deleting one there would delete the file here too.
+      setFormData(asCopy({ ...form, branchid: branchId || form.branchid }));
+      return;
+    }
+    setFormData(form);
 
     const existingUrls: string[] = Array.isArray(p.imageurls) && p.imageurls.length
       ? p.imageurls
@@ -645,6 +683,17 @@ const AddEditProductService = () => {
       target: { name, value: checked, type: "checkbox", checked }
     } as any);
   };
+
+  // Duplicate: typing the product name renames the variant that carried it.
+  useEffect(() => {
+    if (!copyId) return;
+    setFormData((prev: any) =>
+      prev.productvariants.some((v: any) => v.followsname && v.name !== prev.name)
+        ? { ...prev, productvariants: prev.productvariants.map((v: any) => (v.followsname ? { ...v, name: prev.name } : v)) }
+        : prev
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copyId, formData.name]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -1136,7 +1185,7 @@ const AddEditProductService = () => {
 
   const handleSubmit = async () => {
     // Don't save an edit form before the product has loaded.
-    if (isEdit && !productData) {
+    if ((isEdit || copyId) && !productData) {
       dispatch(showMessage({ message: "Still loading this product — try again in a moment.", type: "error" }));
       return;
     }
@@ -1243,7 +1292,7 @@ const AddEditProductService = () => {
       <FormRules module="products">
       <FormPage
         breadcrumb="Products"
-        title={isEdit ? "Edit Product" : "Add Product"}
+        title={isEdit ? "Edit Product" : copyId ? "Duplicate Product" : "Add Product"}
         onSave={handleSubmit}
         onCancel={() => navigate('/products')}
         saveLabel={isEdit ? 'Update Product' : 'Add Product'}
