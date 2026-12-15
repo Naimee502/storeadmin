@@ -277,7 +277,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
     if ((isSelect || isMultiSelect) && searchable) {
       const SelectWithCustom = Select as any;
       // Chips stay on one line and scroll sideways, so the box keeps its height.
-      const chipScroll = isMultiSelect ? { flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' } : {};
+      const chipScroll = isMultiSelect ? { flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', padding: 0, margin: '0 0 0 8px' } : {};
       return (
         <div className="relative" ref={boxRef}>
         <SelectWithCustom

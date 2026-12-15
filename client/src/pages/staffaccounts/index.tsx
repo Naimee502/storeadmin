@@ -541,11 +541,8 @@ const StaffAccounts = () => {
             {/* Password */}
             {isFieldEnabled("password") && (
               <FormField
-              label={
-                isEditing
-                  ? "New Password (leave blank to keep current)"
-                  : "Password"
-              }
+              label={isEditing ? "New Password" : "Password"}
+              placeholder={isEditing ? "Leave blank to keep" : undefined}
               name="password"
               type="password"
               value={formValues.password}
