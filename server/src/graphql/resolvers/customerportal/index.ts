@@ -123,7 +123,7 @@ export const customerPortalResolvers = {
     myJobCardPrintLink: async (_: any, { id }: any, context: any) => {
       const m = await me(context);
       await myJob(id, m.partyid, m.adminid);
-      return `/print/jobcard/${jobPrintToken(id, m.partyid, m.adminid)}`;
+      return `/graphql/print/jobcard/${jobPrintToken(id, m.partyid, m.adminid)}`;
     },
   },
 };

@@ -35,7 +35,7 @@ export const clinicResolvers = {
     myPrescriptionPrintLink: async (_: any, { id }: any, context: any) => {
       const m = await me(context);
       await myRx(id, m.partyid, m.adminid);
-      return `/print/prescription/${rxPrintToken(id, m.partyid, m.adminid)}`;
+      return `/graphql/print/prescription/${rxPrintToken(id, m.partyid, m.adminid)}`;
     },
   },
 };

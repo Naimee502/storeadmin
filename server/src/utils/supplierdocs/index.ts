@@ -146,7 +146,7 @@ const timeIst = (d?: any) => {
 };
 const stateLabel = (slug?: string) => String(slug || "").split("_").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 const DEFAULT_TERMS = '1. Goods once sold will not be taken back.\n2. Interest @18% p.a. will be charged if payment is not made within due date.\n3. Our risk and responsibility ceases as soon as the goods leave our premises.\n4. "Subject to RAJKOT Jurisdiction only. E.&.O.E"';
-const PRINT_CSS = `body{margin:0;background:#fff}@media print{.bar{display:none}@page{margin:10mm}}.bar{text-align:right;padding:12px 16px}.bar button{background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer}
+const PRINT_CSS = `body{margin:0;background:#fff}@media print{.bar{display:none}@page{margin:10mm}.inv-table tr,.inv-totals,.inv-words,.inv-footer{break-inside:avoid}}.bar{text-align:right;padding:12px 16px}.bar button{background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer}
 .inv-root{max-width:900px;margin:auto;padding:16px;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5}.inv-box{border:1.5px solid #111}
 .inv-company{text-align:center;padding:14px 16px 4px}.inv-company-name{font-size:22px;font-weight:700;letter-spacing:.5px;margin:0}.inv-company-addr{font-size:11.5px;color:#333;margin-top:4px;padding-bottom:10px}
 .inv-titlebar{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #111;border-bottom:1px solid #111;padding:7px 12px;font-weight:700;font-size:12.5px;background:#f3f4f6}

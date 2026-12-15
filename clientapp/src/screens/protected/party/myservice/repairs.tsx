@@ -1,10 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, TextInput, Alert, Linking } from 'react-native';
+import { View, Text, TextInput, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useTheme } from '../../../../config';
-import { API_CONFIG } from '../../../../config/apiconfig';
 import { GET_MY_JOBCARD, GET_MY_JOBCARDS, MY_JOBCARD_PRINT_LINK, RESPOND_MY_ESTIMATE } from '../../../../apollo/queries/myservice';
 import { Btn, Card, Pill, Screen, dateLabel, rupees, s } from './shared';
 
@@ -44,6 +43,7 @@ export function MyRepairs() {
 
 /** One repair: status steps, details, estimate approval and job sheet. */
 export function MyRepair() {
+  const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const { id } = (useRoute<any>().params || {}) as { id: string };
   const { data, loading, error, refetch } = useQuery(GET_MY_JOBCARD, { variables: { id }, fetchPolicy: 'cache-and-network' });
@@ -66,7 +66,7 @@ export function MyRepair() {
   const print = async () => {
     try {
       const { data: r } = await printLink({ variables: { id } });
-      await Linking.openURL(`${API_CONFIG.GRAPHQL_URL.replace(/\/graphql$/, '')}${(r as any)?.myJobCardPrintLink}`);
+      navigation.navigate('PrintPreview', { path: (r as any)?.myJobCardPrintLink, title: 'Job Sheet' });
     } catch (e: any) { Alert.alert('Could not open job sheet', e?.message || 'Please try again.'); }
   };
   const info = (label: string, value?: string | null) => value ? (

@@ -1,10 +1,9 @@
 import React, { useCallback } from 'react';
-import { View, Text, Alert, Linking } from 'react-native';
+import { View, Text, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useTheme } from '../../../../config';
-import { API_CONFIG } from '../../../../config/apiconfig';
 import { GET_MY_PRESCRIPTION, GET_MY_PRESCRIPTIONS, MY_PRESCRIPTION_PRINT_LINK } from '../../../../apollo/queries/myservice';
 import { Btn, Card, Screen, dateLabel, s } from './shared';
 
@@ -41,6 +40,7 @@ export function MyPrescriptions() {
 
 /** One prescription with medicines and a print copy. */
 export function MyPrescription() {
+  const navigation = useNavigation<any>();
   const { colors } = useTheme();
   const id = (useRoute<any>().params?.id ?? '') as string;
   const { data, loading, error, refetch } = useQuery(GET_MY_PRESCRIPTION, { variables: { id }, skip: !id, fetchPolicy: 'cache-and-network' });
@@ -49,7 +49,7 @@ export function MyPrescription() {
   const print = async () => {
     try {
       const { data: p } = await printLink({ variables: { id } });
-      await Linking.openURL(`${API_CONFIG.GRAPHQL_URL.replace(/\/graphql$/, '')}${(p as any)?.myPrescriptionPrintLink}`);
+      navigation.navigate('PrintPreview', { path: (p as any)?.myPrescriptionPrintLink, title: r ? `RX-${r.rxnumber}` : 'Prescription' });
     } catch (e: any) { Alert.alert('Could not open prescription', e?.message || 'Please try again.'); }
   };
   const v = r?.vitals || {};

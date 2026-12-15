@@ -1095,7 +1095,7 @@ export const salesOrderResolvers = {
       const o: any = await SalesOrder.findOne({ _id: id, adminid: scope.adminid }).select("branchid").lean();
       const mine = !scope.branchid || [scope.branchid, ...(scope.branchids || [])].some((b: any) => String(b) === String(o?.branchid));
       if (!o || !mine) throw new TenantError("Order not found.", "BAD_USER_INPUT");
-      return `/print/salesorder/${salesOrderPrintToken(id, scope.adminid)}`;
+      return `/graphql/print/salesorder/${salesOrderPrintToken(id, scope.adminid)}`;
     },
     addSalesOrder: (_: any, args: any, context: any) =>
       createOnce(context, args?.input, findOrderByRequest, () => addSalesOrderNow(_, args, context)),

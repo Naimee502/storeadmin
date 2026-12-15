@@ -96,3 +96,6 @@
 # ── Hermes ─────────────────────────────────────────────────────────────────
 -keep class com.facebook.hermes.unicode.** { *; }
 -keep class com.facebook.jni.** { *; }
+
+# ── pdfbox (Share PDF): its optional JPEG2000 decoder is not bundled ────────
+-dontwarn com.gemalto.jp2.**

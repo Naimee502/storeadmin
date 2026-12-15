@@ -27,7 +27,11 @@ import com.facebook.react.uimanager.ViewManager
 class ScreenGuardPackage : BaseReactPackage() {
 
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
-      if (name == ScreenGuardModule.NAME) ScreenGuardModule(reactContext) else null
+      when (name) {
+        ScreenGuardModule.NAME -> ScreenGuardModule(reactContext)
+        DocPrintModule.NAME -> DocPrintModule(reactContext)
+        else -> null
+      }
 
   override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = ReactModuleInfoProvider {
     mapOf(
@@ -41,7 +45,9 @@ class ScreenGuardPackage : BaseReactPackage() {
                 /* needsEagerInit = */ false,
                 /* isCxxModule = */ false,
                 /* isTurboModule = */ false,
-            )
+            ),
+        DocPrintModule.NAME to
+            ReactModuleInfo(DocPrintModule.NAME, DocPrintModule::class.java.name, false, false, false, false)
     )
   }
 

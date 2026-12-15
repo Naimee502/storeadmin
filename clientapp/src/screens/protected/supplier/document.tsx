@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, StatusBar, ScrollView, Pressable, TextInput, ActivityIndicator, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, StatusBar, ScrollView, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { FONTS, useTheme } from '../../../config';
-import { API_CONFIG } from '../../../config/apiconfig';
 import { BackHeader } from '../../../components';
 import { GET_SUPPLIER_DOCUMENT, SUPPLIER_PRINT_LINK, UPDATE_SUPPLIER_ORDER } from '../../../apollo/queries/supplier';
 
@@ -17,6 +16,7 @@ const lineTotal = (l: any) => { const t = (Number(l.rate) - (Number(l.discount) 
 
 /** A supplier's purchase order or bill: items, totals, print, and edit while the order is pending. */
 export default function SupplierDocument() {
+  const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
   const { kind, id } = (useRoute<any>().params || {}) as { kind: string; id: string };
   const { data, loading, error, refetch } = useQuery(GET_SUPPLIER_DOCUMENT, { variables: { kind, id }, fetchPolicy: 'network-only' });
@@ -32,7 +32,7 @@ export default function SupplierDocument() {
   const print = async () => {
     try {
       const { data: r } = await printLink({ variables: { kind, id } });
-      await Linking.openURL(`${API_CONFIG.GRAPHQL_URL.replace(/\/graphql$/, '')}${(r as any)?.supplierPrintLink}`);
+      navigation.navigate('PrintPreview', { path: (r as any)?.supplierPrintLink, title: d?.billnumber ? `${title} ${d.billnumber}` : title });
     } catch (e: any) {
       Alert.alert('Could not open print', e?.message || 'Please try again.');
     }

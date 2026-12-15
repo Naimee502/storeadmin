@@ -72,7 +72,7 @@ export const supplierPortalResolvers = {
     supplierPrintLink: async (_: any, { kind, id }: any, context: any) => {
       const acc = await me(context);
       await loadSupplierDoc(kind, id, acc._id, acc.admin);
-      return `/print/supplier/${printToken(kind, id, acc._id, acc.admin)}`;
+      return `/graphql/print/supplier/${printToken(kind, id, acc._id, acc.admin)}`;
     },
     loginSupplier: async (_: any, { adminId, mobile, otp }: any) => {
       const acc = await portalAccount(adminId, { mobile: String(mobile || "").trim() });

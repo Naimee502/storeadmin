@@ -105,8 +105,9 @@ const startServer = async () => {
   // Lead integrations (IndiaMART, JustDial, Meta, WhatsApp, website forms) post here; the token names the business.
   app.use('/webhooks/leads', leadWebhookRouter);
 
+  // Live nginx forwards /graphql but not /print, so links use /graphql/print; /print stays for old links.
   // Customer job sheet print link (short-lived token).
-  app.get("/print/jobcard/:token", async (req, res) => {
+  app.get(["/print/jobcard/:token", "/graphql/print/jobcard/:token"], async (req, res) => {
     const html = await jobSheetHtml(String(req.params.token || "")).catch(() => null);
     res.setHeader("Cache-Control", "no-store");
     if (!html) return res.status(404).send("This print link has expired. Open the repair again and tap Print.");
@@ -114,7 +115,7 @@ const startServer = async () => {
   });
 
   // Patient prescription print link (short-lived token).
-  app.get("/print/prescription/:token", async (req, res) => {
+  app.get(["/print/prescription/:token", "/graphql/print/prescription/:token"], async (req, res) => {
     const html = await rxPrintHtml(String(req.params.token || "")).catch(() => null);
     res.setHeader("Cache-Control", "no-store");
     if (!html) return res.status(404).send("This print link has expired. Open the prescription again and tap Print.");
@@ -122,13 +123,13 @@ const startServer = async () => {
   });
 
   // Supplier print link: a short-lived signed token names the bill or order.
-  app.get("/print/salesorder/:token", async (req, res) => {
+  app.get(["/print/salesorder/:token", "/graphql/print/salesorder/:token"], async (req, res) => {
     const html = await salesOrderPrintHtml(String(req.params.token || "")).catch(() => null);
     res.setHeader("Cache-Control", "no-store");
     if (!html) return res.status(404).send("This print link has expired. Open the order again and tap Print.");
     res.type("html").send(html);
   });
-  app.get("/print/supplier/:token", async (req, res) => {
+  app.get(["/print/supplier/:token", "/graphql/print/supplier/:token"], async (req, res) => {
     const html = await supplierPrintHtml(String(req.params.token || "")).catch(() => null);
     res.setHeader("Cache-Control", "no-store");
     if (!html) return res.status(404).send("This print link has expired. Open the bill again and tap Print.");

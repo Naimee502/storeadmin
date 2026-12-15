@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, StatusBar, ScrollView, ActivityIndicator, Pressable, Alert, Linking } from 'react-native';
+import { View, Text, StyleSheet, StatusBar, ScrollView, ActivityIndicator, Pressable, Alert } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -14,7 +14,6 @@ import {
   MARK_SALES_ORDER_DISPATCHED, MARK_SALES_INVOICE_DISPATCHED,
   DELETE_SALES_ORDER, SALES_ORDER_PRINT_LINK,
 } from '../../../../apollo/mutations/accounts';
-import { API_CONFIG } from '../../../../config/apiconfig';
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { useModuleEnabled, useUserModuleEnabled } from '../../../../apollo/hooks/admin';
 import { formatINR, formatSignedINR, formatDate, formatBillNumber } from '../../../../utils';
@@ -605,7 +604,7 @@ export default function OrderDetail() {
               onPress={async () => {
                 try {
                   const { data: r } = await printLink({ variables: { id } });
-                  await Linking.openURL(`${API_CONFIG.GRAPHQL_URL.replace(/\/graphql$/, '')}${(r as any)?.salesOrderPrintLink}`);
+                  navigation.navigate('PrintPreview', { path: (r as any)?.salesOrderPrintLink, title: `SO-${order?.billnumber ?? ''}` });
                 } catch (e: any) {
                   Alert.alert('Could not open print', e?.message || 'Please try again.');
                 }

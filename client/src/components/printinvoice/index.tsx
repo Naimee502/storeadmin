@@ -180,7 +180,11 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
           @media print {
             body {
               margin: 0;
-              padding: 50mm 0 0 0;
+              /* Header off = pre-printed letterhead: leave its space free. */
+              padding: ${settings?.printShowCompanyHeader === false ? "50mm" : "0"} 0 0 0;
+            }
+            .inv-table tr, .inv-totals, .inv-words, .inv-footer {
+              break-inside: avoid;
             }
             @page {
               margin: 10mm;

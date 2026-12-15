@@ -34,6 +34,9 @@ export const AppButton: React.FC<AppButtonProps> = ({
           backgroundColor: colors.transparent,
           borderWidth: 1,
           borderColor: colors.brand,
+          // A shadow shows through the transparent fill on Android.
+          elevation: 0,
+          shadowOpacity: 0,
         };
       case 'primary':
       default:
