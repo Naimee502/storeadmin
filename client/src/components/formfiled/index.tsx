@@ -264,6 +264,8 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
 
     if ((isSelect || isMultiSelect) && searchable) {
       const SelectWithCustom = Select as any;
+      // Many chips scroll inside the box instead of stretching the form.
+      const chipScroll = isMultiSelect ? { maxHeight: 84, overflowY: 'auto' } : {};
       return (
         <div className="relative" ref={boxRef}>
         <SelectWithCustom
@@ -329,6 +331,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
           styles={{
             menuPortal: (base: any) => ({ ...base, zIndex: 9999 }),
             noOptionsMessage: (base: any) => ({ ...base, fontSize: 12, padding: '6px 10px' }),
+            valueContainer: (base: any) => ({ ...base, ...chipScroll }),
             ...(compact
               ? {
                   control: (base: any, st: any) => ({
@@ -339,7 +342,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
                     borderColor: error ? '#ef4444' : st.isFocused ? '#6366f1' : '#cbd5e1',
                     boxShadow: st.isFocused ? '0 0 0 1px #6366f1' : 'none',
                   }),
-                  valueContainer: (base: any) => ({ ...base, padding: '0 8px', flexWrap: isMultiSelect ? base.flexWrap : 'nowrap' }),
+                  valueContainer: (base: any) => ({ ...base, padding: '0 8px', flexWrap: isMultiSelect ? base.flexWrap : 'nowrap', ...chipScroll }),
                   placeholder: (base: any) => ({ ...base, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
                   singleValue: (base: any) => ({ ...base, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
                   input: (base: any) => ({ ...base, margin: 0, padding: 0 }),
