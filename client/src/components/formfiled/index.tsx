@@ -131,6 +131,18 @@ const CollapsedValues = (props: any) => {
     </components.ValueContainer>
   );
 };
+// Dragging the chips' scrollbar must not open the dropdown.
+const ScrollingValues = (props: any) => (
+  <components.ValueContainer
+    {...props}
+    innerProps={{
+      ...props.innerProps,
+      onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.target === e.currentTarget && e.nativeEvent.offsetX >= e.currentTarget.clientWidth) e.stopPropagation();
+      },
+    }}
+  />
+);
 const TickOption = (props: any) => (
   <components.Option {...props}>
     <span className="flex items-center gap-2">
@@ -264,8 +276,8 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
 
     if ((isSelect || isMultiSelect) && searchable) {
       const SelectWithCustom = Select as any;
-      // Many chips scroll inside the box instead of stretching the form.
-      const chipScroll = isMultiSelect ? { maxHeight: 84, overflowY: 'auto' } : {};
+      // Chips stay on one line and scroll sideways, so the box keeps its height.
+      const chipScroll = isMultiSelect ? { flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' } : {};
       return (
         <div className="relative" ref={boxRef}>
         <SelectWithCustom
@@ -303,7 +315,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
           placeholder={placeholder || `Select ${label}`}
           components={{
             MenuList: DropdownFooter, IndicatorsContainer: IndicatorsWithHistory, IndicatorSeparator: () => null,
-            ...(isMultiSelect && collapsed ? { ValueContainer: CollapsedValues, Option: TickOption } : {}),
+            ...(isMultiSelect && collapsed ? { ValueContainer: CollapsedValues, Option: TickOption } : isMultiSelect ? { ValueContainer: ScrollingValues } : {}),
           }}
           {...(isMultiSelect && collapsed ? { hideSelectedOptions: false, closeMenuOnSelect: false } : {})}
           addable={addable}
@@ -332,6 +344,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
             menuPortal: (base: any) => ({ ...base, zIndex: 9999 }),
             noOptionsMessage: (base: any) => ({ ...base, fontSize: 12, padding: '6px 10px' }),
             valueContainer: (base: any) => ({ ...base, ...chipScroll }),
+            multiValue: (base: any) => ({ ...base, flexShrink: 0 }),
             ...(compact
               ? {
                   control: (base: any, st: any) => ({
@@ -342,7 +355,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
                     borderColor: error ? '#ef4444' : st.isFocused ? '#6366f1' : '#cbd5e1',
                     boxShadow: st.isFocused ? '0 0 0 1px #6366f1' : 'none',
                   }),
-                  valueContainer: (base: any) => ({ ...base, padding: '0 8px', flexWrap: isMultiSelect ? base.flexWrap : 'nowrap', ...chipScroll }),
+                  valueContainer: (base: any) => ({ ...base, padding: '0 8px', flexWrap: 'nowrap', ...chipScroll }),
                   placeholder: (base: any) => ({ ...base, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
                   singleValue: (base: any) => ({ ...base, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }),
                   input: (base: any) => ({ ...base, margin: 0, padding: 0 }),
