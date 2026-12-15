@@ -161,6 +161,8 @@ const StaffAccounts = () => {
   const deptOn = defaultOn("departments");
   // Business Settings → "Salesman sells only assigned products".
   const limitOn = useAppSelector((s: any) => s.adminsettings?.settings?.salesmanProductLimit === true);
+  // A field the Products form has off is not offered as a selling limit either.
+  const productFormPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.products);
   const { data: catData } = useCategoriesQuery();
   const { data: brandData } = useBrandsQuery();
   const { data: groupData } = useProductGroupsQuery();
@@ -678,12 +680,12 @@ const StaffAccounts = () => {
                 <FormField label="Sells Only Categories" name="sellcategoryids" type="multiselect" searchable placeholder="All categories"
                   value={formValues.sellcategoryids} onChange={(e) => handleFormChange("sellcategoryids", e.target.value)}
                   options={(catData?.getCategories || []).map((c: any) => ({ label: c.categoryname, value: c.id }))} />
-                <FormField label="Sells Only Brands" name="sellbrandids" type="multiselect" searchable placeholder="All brands"
+                {fieldOn(productFormPerms, "brandid") && <FormField label="Sells Only Brands" name="sellbrandids" type="multiselect" searchable placeholder="All brands"
                   value={formValues.sellbrandids} onChange={(e) => handleFormChange("sellbrandids", e.target.value)}
-                  options={(brandData?.getBrands || []).map((b: any) => ({ label: b.brandname, value: b.id }))} />
-                <FormField label="Sells Only Product Groups" name="sellgroupids" type="multiselect" searchable placeholder="All groups"
+                  options={(brandData?.getBrands || []).map((b: any) => ({ label: b.brandname, value: b.id }))} />}
+                {fieldOn(productFormPerms, "groupid") && <FormField label="Sells Only Product Groups" name="sellgroupids" type="multiselect" searchable placeholder="All groups"
                   value={formValues.sellgroupids} onChange={(e) => handleFormChange("sellgroupids", e.target.value)}
-                  options={(groupData?.getProductGroups || []).map((g: any) => ({ label: g.productgroupname, value: g.id }))} />
+                  options={(groupData?.getProductGroups || []).map((g: any) => ({ label: g.productgroupname, value: g.id }))} />}
                 <FormField label="Sells Only Products" name="sellproductids" type="multiselect" searchable placeholder="All products"
                   value={formValues.sellproductids} onChange={(e) => handleFormChange("sellproductids", e.target.value)}
                   options={(itemData?.getProductServices || []).map((x: any) => ({ label: x.name, value: x.id }))} />
