@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, StatusBar, Modal, Alert, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, StatusBar, Modal, Alert, ActivityIndicator, TextInput, Linking } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
@@ -9,7 +9,7 @@ import { CHECK_GEO_FENCE } from '../../../../apollo/queries/salesmanreport';
 import { MARK_VISIT } from '../../../../apollo/mutations/tracking';
 import { EDIT_ACCOUNT } from '../../../../apollo/mutations/accounts';
 import { useGeoFence, useSalesmanPhoneOrder } from '../../../../apollo/hooks/adminsettings';
-import { getCurrentLatLng, getRecentFix, GEO_ACC_CAP_M, haversineM, isWithinFence, partyHasLocation } from '../../../../utils/geo';
+import { ensureLocationPermission, getCurrentLatLng, getQuickLatLng, getRecentFix, GEO_ACC_CAP_M, haversineM, isWithinFence, partyHasLocation, type LatLng } from '../../../../utils/geo';
 import { offline } from '../../../../apollo/client';
 import { usePaymentsEnabled } from '../../../../apollo/hooks/admin';
 import { useDispatch, useSelector } from 'react-redux';
@@ -19,6 +19,9 @@ import { setCartParty } from '../../../../store/slices';
 import { GET_SALES_ORDERS, GET_ACCOUNT, GET_TRANSACTIONS, GET_PARTY_SALES_INVOICES } from '../../../../apollo/queries/accounts';
 import { formatINR, formatDate, formatBillNumber, ledgerEntryTotals, pendingBadge } from '../../../../utils';
 import type { RootState } from '../../../../store/rootreducer';
+
+// Longest wait for the server's geo-fence answer on a slow connection.
+const FENCE_WAIT_MS = 6000;
 
 const STATUS_COLOR: Record<string, string> = {
   Cancelled: '#ef4444', Confirmed: '#3b82f6', Pending: '#f59e0b',
@@ -129,6 +132,67 @@ export default function RoutePartyVisit() {
 
   const [editAccount] = useMutation(EDIT_ACCOUNT);
 
+  type Fence = { allowed: boolean; message?: string | null; saveLocation?: boolean };
+
+  /** The server's rule, against the party location on the device (none saved = allowed). */
+  const checkFenceHere = (here: LatLng): Fence => {
+    const party = (accountData as any)?.getAccountById;
+    if (!partyHasLocation(party)) return { allowed: true };
+    const distanceM = haversineM(here.lat, here.lng, Number(party.latitude), Number(party.longitude));
+    return isWithinFence(distanceM, here.acc, geo.radiusM)
+      ? { allowed: true }
+      : { allowed: false, message: `You are ${Math.round(distanceM)} m away from ${party.name || partyName || 'the party'}. Orders can be taken only within ${geo.radiusM} m.` };
+  };
+
+  /** Asks the server; offline or with no answer in time, the same rule runs on the device. */
+  const checkFence = async (here: LatLng): Promise<Fence> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), FENCE_WAIT_MS); });
+    try {
+      const res: any = await Promise.race([
+        apollo.query({
+          query: CHECK_GEO_FENCE,
+          variables: { adminid, partyacc: partyId, latitude: here.lat, longitude: here.lng, accuracy: here.acc },
+          fetchPolicy: 'network-only',
+        }),
+        late,
+      ]);
+      const r = res?.data?.checkGeoFence;
+      // No answer and no party on the device yet: there is nothing to check against.
+      if (!r && !(accountData as any)?.getAccountById) throw new Error('Slow internet. Please try again.');
+      return r ? { allowed: r.allowed, message: r.message, saveLocation: !r.partyHasLocation } : checkFenceHere(here);
+    } catch (e) {
+      if (offline.getState().online) throw e;
+      return checkFenceHere(here);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  // First visit to a party with no saved location: the salesman is at the shop, so a precise
+  // fix becomes the party's location. In the background; never blocks the order.
+  const savePartyLocation = async () => {
+    const here = await getCurrentLatLng({ fresh: true, noCache: true, maxAccM: GEO_ACC_CAP_M });
+    if (!here) return;
+    const acc = (accountData as any)?.getAccountById;
+    try {
+      await editAccount({
+        variables: {
+          id: partyId,
+          input: {
+            name: acc?.name ?? partyName,
+            accountgroupid: acc?.accountgroupid?.id ?? acc?.accountgroupid,
+            latitude: here.lat,
+            longitude: here.lng,
+          },
+        },
+      });
+      refetchAccount?.();
+    } catch (e: any) {
+      console.warn('[visit] save party location failed:', e?.message);
+    }
+  };
+
   /** When geo-fencing is on, confirm the salesman is at the party. Returns the fix (or null when allowed without one). */
   const ensureAtParty = async (): Promise<{ ok: boolean; lat?: number; lng?: number; acc?: number }> => {
     // Geo-fencing OFF: no location check and no GPS wait at all — straight
@@ -138,9 +202,15 @@ export default function RoutePartyVisit() {
       const recent = getRecentFix();
       return { ok: true, lat: recent?.lat, lng: recent?.lng, acc: recent?.acc };
     }
-    // GPS → network/Wi-Fi location → last fix from the list screen (≤ 3 min).
-    const here = await getCurrentLatLng({ fresh: true });
-    if (!here) {
+    if (!(await ensureLocationPermission())) {
+      Alert.alert('Allow precise location', 'Orders are taken at the shop, so the app needs your location. In settings choose Location → Allow, with "Use precise location" on.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => undefined); } },
+      ]);
+      return { ok: false };
+    }
+    const first = await getQuickLatLng();
+    if (!first) {
       Alert.alert(
         'Location not found',
         'Could not get your location. Make sure Location is ON, step near the shop door for a few seconds, and try again.',
@@ -148,47 +218,20 @@ export default function RoutePartyVisit() {
       return { ok: false };
     }
     try {
-      const { data } = await apollo.query({
-        query: CHECK_GEO_FENCE,
-        variables: { adminid, partyacc: partyId, latitude: here.lat, longitude: here.lng, accuracy: here.acc },
-        fetchPolicy: 'network-only',
-      });
-      const r = (data as any)?.checkGeoFence;
-      if (r && !r.allowed) {
+      let here = first;
+      let r = await checkFence(here);
+      // That fix may be from a minute ago, on the way here: ask the phone again before refusing.
+      if (!r.allowed) {
+        const again = await getQuickLatLng(true);
+        if (again) { here = again; r = await checkFence(here); }
+      }
+      if (!r.allowed) {
         Alert.alert('Not at the party', r.message || 'You must be at the party\'s location.');
         return { ok: false };
       }
-      // First visit to a party with no saved location: the salesman is at the
-      // shop now, so this fix becomes the party's location (only if precise
-      // enough to be a fair geo-fence centre). Best-effort — never blocks.
-      if (r && !r.partyHasLocation && (here.acc == null || here.acc <= GEO_ACC_CAP_M)) {
-        const acc = (accountData as any)?.getAccountById;
-        editAccount({
-          variables: {
-            id: partyId,
-            input: {
-              name: acc?.name ?? partyName,
-              accountgroupid: acc?.accountgroupid?.id ?? acc?.accountgroupid,
-              latitude: here.lat,
-              longitude: here.lng,
-            },
-          },
-        }).then(() => refetchAccount?.()).catch((e: any) => console.warn('[visit] save party location failed:', e?.message));
-      }
+      if (r.saveLocation) savePartyLocation();
       return { ok: true, lat: here.lat, lng: here.lng, acc: here.acc };
     } catch (e: any) {
-      // Offline: the server's rule, against the party location saved on the device (none saved = allowed).
-      if (!offline.getState().online) {
-        const party = (accountData as any)?.getAccountById;
-        if (partyHasLocation(party)) {
-          const distanceM = haversineM(here.lat, here.lng, Number(party.latitude), Number(party.longitude));
-          if (!isWithinFence(distanceM, here.acc, geo.radiusM)) {
-            Alert.alert('Not at the party', `You are ${Math.round(distanceM)} m away from ${party.name || partyName || 'the party'}. Orders can be taken only within ${geo.radiusM} m.`);
-            return { ok: false };
-          }
-        }
-        return { ok: true, lat: here.lat, lng: here.lng, acc: here.acc };
-      }
       Alert.alert('Location check failed', e?.message || 'Could not verify your location. Try again.');
       return { ok: false };
     }
@@ -197,8 +240,7 @@ export default function RoutePartyVisit() {
   const handleTakeOrder = async () => {
     if (checking) return;
     setChecking(true);
-    const r = await ensureAtParty();
-    setChecking(false);
+    const r = await ensureAtParty().finally(() => setChecking(false));
     if (!r.ok) return;
     dispatch(setCartParty({ partyId, partyName, routeId, routeDay }));
     navigation.navigate('SalesmanCatalog', { partyId, partyName });

@@ -78,6 +78,8 @@ export async function canLocateSilently(): Promise<boolean> {
 
 const onePosition = (highAccuracy: boolean, timeoutMs: number, maximumAge: number) =>
   new Promise<LatLng | null>((resolve) => {
+    // Never leave the caller waiting when the phone gives no answer at all.
+    setTimeout(() => resolve(null), timeoutMs + 2000);
     try {
       Geolocation.getCurrentPosition(
         (pos: any) => resolve(rememberFix(pos)),
@@ -120,6 +122,30 @@ export async function getCurrentLatLng(
     if (okAcc(recent)) return recent;
   }
   return null;
+}
+
+/**
+ * Quick position for the geo-fence: a fix from the last minute, else GPS and network
+ * together and the first precise one wins (indoors GPS alone waits out its full timeout).
+ * `skipRecent` asks the phone again, e.g. when the recent fix was out of range.
+ */
+export async function getQuickLatLng(skipRecent = false): Promise<LatLng | null> {
+  if (!(await ensureLocationPermission())) return null;
+  const precise = (f: LatLng | null) => !!f && (f.acc == null || f.acc <= GEO_ACC_CAP_M);
+  const recent = getRecentFix(60000);
+  if (!skipRecent && precise(recent)) return recent;
+  return new Promise((resolve) => {
+    let left = 2;
+    let best: LatLng | null = null;
+    const got = (f: LatLng | null) => {
+      left -= 1;
+      if (precise(f)) { resolve(f); return; }
+      if (f && (!best || (f.acc ?? 0) < (best.acc ?? 0))) best = f;
+      if (!left) resolve(best ?? getRecentFix());
+    };
+    onePosition(true, 10000, 5000).then(got);
+    onePosition(false, 8000, 30000).then(got);
+  });
 }
 
 /** Local (device) calendar day as YYYY-MM-DD — toISOString() is UTC and gives yesterday before 05:30 IST. */
