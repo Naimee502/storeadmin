@@ -57,6 +57,7 @@ import PartyView from "../pages/accounts/view";
 import StaffView from "../pages/staffaccounts/view";
 import AdminList from "../pages/adminregister/list";
 import DeletedAdmins from "../pages/adminregister/deletedentries";
+import PlatformLeads from "../pages/adminregister/leads";
 import SubCategories from "../pages/subcategories";
 import DeletedSubCategories from "../pages/subcategories/deletedentries";
 import Transaction from "../pages/transactions";
@@ -180,6 +181,16 @@ const AppRoutes = () => {
           <PublicRoutes>
             <PlatformKeyGate>
               <AdminList />
+            </PlatformKeyGate>
+          </PublicRoutes>
+        }
+      />
+      <Route
+        path="/adminregister/leads"
+        element={
+          <PublicRoutes>
+            <PlatformKeyGate>
+              <PlatformLeads />
             </PlatformKeyGate>
           </PublicRoutes>
         }

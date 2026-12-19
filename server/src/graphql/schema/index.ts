@@ -53,6 +53,7 @@ import { servicesTypeDefs } from "./services";
 import { aiTypeDefs } from "./ai";
 import { insightTypeDefs } from "./insight";
 import { leadSourceTypeDefs } from "./leadsource";
+import { platformLeadTypeDefs } from "./platformlead";
 import { accessRoleTypeDefs } from "./accessroles";
 import { supportTicketTypeDefs } from "./supportticket";
 import { bookingTypeDefs } from "./booking";
@@ -122,6 +123,7 @@ export const typeDefs = [
   aiTypeDefs,
   insightTypeDefs,
   leadSourceTypeDefs,
+  platformLeadTypeDefs,
   stockMoveTypeDefs,
   accessRoleTypeDefs,
   supportTicketTypeDefs,

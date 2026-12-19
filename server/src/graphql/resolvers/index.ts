@@ -61,6 +61,7 @@ import { insightResolvers } from "./insight";
 import { Appointment, JobCard, Contract, MembershipPlan, Membership } from "../../models/service";
 import { Bom, WorkOrder, ProductionEntry } from "../../models/manufacturing";
 import { leadSourceResolvers } from "./leadsource";
+import { platformLeadResolvers } from "./platformlead";
 import { accessRoleResolvers } from "./accessroles";
 import { supportTicketResolvers } from "./supportticket";
 import { bookingResolvers } from "./booking";
@@ -173,6 +174,7 @@ const guarded = guardResolvers([
   ),
   withOfflineActions(quotationResolvers, Quotation, ["editQuotation", "deleteQuotation", "setQuotationStatus"]),
   leadSourceResolvers,
+  platformLeadResolvers,
   accessRoleResolvers,
   supportTicketResolvers,
   bookingResolvers,

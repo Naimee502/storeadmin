@@ -41,6 +41,13 @@ interface ImportDialogProps {
   onReset: () => void;
 
   busyMessage?: string;
+
+  /** Other screens' wording; the defaults are the product import's. */
+  title?: string;
+  noun?: string;
+  templateHelp?: string;
+  uploadHelp?: string;
+  csvNotes?: string[];
 }
 
 const Chip: React.FC<{ tone: "ok" | "warn" | "bad"; children: React.ReactNode }> = ({
@@ -76,6 +83,11 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
   onConfirm,
   onReset,
   busyMessage,
+  title = "Import Products",
+  noun = "products",
+  templateHelp = "The Excel template carries dropdown lists for every category, brand, unit and account you have, so the right record is always picked.",
+  uploadHelp = "New products are added and existing ones (same Product Code) are updated. Pictures put in the Product Image, Category Image or Sub Category Image cells come in with the file.",
+  csvNotes = CSV_LIMITATIONS,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -111,7 +123,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
           <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-200 shrink-0">
             <div>
               <Dialog.Title className="text-lg font-bold text-gray-900">
-                Import Products
+                {title}
               </Dialog.Title>
               <p className="text-sm text-gray-500 mt-0.5">
                 Download the template, fill it in, and upload it back. Nothing is saved until you approve the summary.
@@ -135,8 +147,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
                 <section>
                   <h3 className="text-sm font-bold text-gray-900 mb-1">1 · Start from a template</h3>
                   <p className="text-sm text-gray-500 mb-3">
-                    The Excel template carries dropdown lists for every category, brand, unit and
-                    account you have, so the right record is always picked.
+                    {templateHelp}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +172,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
                       Download blank template
                     </Button>
                     <Button type="button" variant="outline" onClick={() => onDownloadCurrent(format)}>
-                      Download current products
+                      Download current {noun}
                     </Button>
                   </div>
 
@@ -171,7 +182,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
                         CSV works, but it gives up a few things:
                       </p>
                       <ul className="text-xs text-amber-800 list-disc pl-4 space-y-0.5">
-                        {CSV_LIMITATIONS.map((line) => (
+                        {csvNotes.map((line) => (
                           <li key={line}>{line}</li>
                         ))}
                       </ul>
@@ -182,8 +193,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
                 <section>
                   <h3 className="text-sm font-bold text-gray-900 mb-1">2 · Upload the filled-in file</h3>
                   <p className="text-sm text-gray-500 mb-3">
-                    New products are added and existing ones (same Product Code) are updated. Pictures put in the
-                    Product Image, Category Image or Sub Category Image cells come in with the file.
+                    {uploadHelp}
                   </p>
                   <div
                     onDragOver={(e) => {
@@ -252,7 +262,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
                   </Chip>
                   {summary.updated > 0 && <Chip tone="ok">{summary.updated} to update</Chip>}
                   {summary.skipped > 0 && <Chip tone="bad">{summary.skipped} with problems</Chip>}
-                  <span className="text-xs text-gray-500">{summary.total} products read</span>
+                  <span className="text-xs text-gray-500">{summary.total} {noun} read</span>
                 </div>
 
                 {warnings.length > 0 && (
@@ -361,7 +371,7 @@ const ImportDialog: React.FC<ImportDialogProps> = ({
                   >
                     {abortOnError && errors.length > 0
                       ? "Fix the problems first"
-                      : `Import ${summary ? summary.created + summary.updated : 0} products`}
+                      : `Import ${summary ? summary.created + summary.updated : 0} ${noun}`}
                   </Button>
                 </>
               )}

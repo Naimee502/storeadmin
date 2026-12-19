@@ -230,6 +230,11 @@ const AdminList = () => {
           onEdit={handleEdit}
           onAdd={() => navigate("/adminregister")}
           onShowDeleted={() =>navigate("/adminregister/deletedentries")}
+          toolbarActions={
+            <Button type="button" variant="outline" onClick={() => navigate("/adminregister/leads")}>
+              Leads
+            </Button>
+          }
           onDelete={async (row) => {
             if (window.confirm(`Are you sure you want to delete admin "${row.name}"?`)) {
               try {

@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { useMutation } from "@apollo/client";
+import { EDIT_PLATFORM_LEAD } from "../../graphql/mutations/platformlead";
 import LoginLayout from "../../layouts/login";
 import FormField from "../../components/formfiled";
 import Button from "../../components/button";
@@ -12,17 +14,20 @@ import { BILLING_OPTIONS, PLAN_OPTIONS } from "../../config/plans";
 const AdminRegister = () => {
   const navigate = useNavigate();
   const [createAdmin] = useCreateAdminMutation();
+  const [editLead] = useMutation(EDIT_PLATFORM_LEAD);
+  // Opened from Leads → Convert to Client: start from the lead's details.
+  const lead: any = (useLocation().state as any)?.lead || null;
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState(lead?.name || "");
+  const [email, setEmail] = useState(lead?.email || "");
   const [password, setPassword] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [address, setAddress] = useState("");
+  const [companyName, setCompanyName] = useState(lead?.company || "");
+  const [mobile, setMobile] = useState(lead?.mobile || "");
+  const [address, setAddress] = useState(lead ? [lead.city, lead.state].filter(Boolean).join(", ") : "");
   const [gstin, setGstin] = useState("");
   const [noOfBranches, setNoOfBranches] = useState<number>(1);
   const [subscription, setSubscription] = useState("monthly");
-  const [businesstype, setBusinesstype] = useState("retail");
+  const [businesstype, setBusinesstype] = useState(lead?.businesstype || "retail");
   const [businesskind, setBusinesskind] = useState("");
   const [plan, setPlan] = useState("");
 
@@ -86,7 +91,7 @@ const AdminRegister = () => {
     if (!isValid) return;
 
     try {
-      await createAdmin({
+      const { data: created } = await createAdmin({
         variables: {
           input: {
             name,
@@ -107,6 +112,16 @@ const AdminRegister = () => {
         },
       });
 
+      if (lead?.id) {
+        // The lead is now a client: mark it won and link the business; a failure here does not undo the sign-up.
+        try {
+          await editLead({ variables: { id: lead.id, input: { stage: "won", adminid: created?.createAdmin?.id } } });
+        } catch (e) {
+          console.error("Could not mark the lead won:", e);
+        }
+        navigate("/adminregister/leads");
+        return;
+      }
       navigate("/login");
     } catch (err: any) {
       const errorMessage = err?.message || "Registration failed. Try again.";

@@ -127,7 +127,9 @@ interface DataTableProps {
     showBarcode?: boolean | ((row: any) => boolean);
     showSpecs?: boolean;
     onSpecs?: (row: any) => void;
-    showConvert?: boolean;
+    showConvert?: boolean | ((row: any) => boolean);
+    /** Tooltip on the convert button — "Convert to Invoice" unless a screen says otherwise. */
+    convertTitle?: string;
     // Optional per-row "create Return" action; may be a per-row function.
     showReturn?: boolean | ((row: any) => boolean);
     // Per-row action: cancel an order (Sales Order / Purchase Order).
@@ -207,6 +209,7 @@ const DataTable: React.FC<DataTableProps> = ({
     showSpecs = false,
     onSpecs,
     showConvert = false,
+    convertTitle = "Convert to Invoice",
     showReturn = false,
     showCancel = false,
     cancelTitle = "Cancel Order",
@@ -621,8 +624,8 @@ const DataTable: React.FC<DataTableProps> = ({
                                                     <FaBarcode />
                                                 </button>
                                             )}
-                                            {showConvert && (
-                                                <button onClick={() => onConvert?.(row)} title="Convert to Invoice" className="text-orange-600">
+                                            {(typeof showConvert === "function" ? showConvert(row) : showConvert) && (
+                                                <button onClick={() => onConvert?.(row)} title={convertTitle} className="text-orange-600">
                                                     <FaFileInvoice />
                                                 </button>
                                             )}
