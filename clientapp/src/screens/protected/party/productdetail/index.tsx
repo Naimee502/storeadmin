@@ -566,7 +566,17 @@ export default function ProductDetail() {
             style={[styles.card, { backgroundColor: colors.cardGlass, borderColor: colors.border }]}
           >
             <Text style={[styles.cardTitle, { color: colors.text }]}>Description</Text>
-            <Text style={[styles.description, { color: colors.subText }]}>{product.description}</Text>
+            <Text style={[styles.description, { color: colors.subText }]}>
+              {String(product.description).split(URL_RE).map((part: string, i: number) =>
+                i % 2 ? (
+                  <Text key={i} style={{ color: colors.brand, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(part).catch(() => {})}>
+                    {part}
+                  </Text>
+                ) : (
+                  part
+                )
+              )}
+            </Text>
           </Animated.View>
         )}
 
@@ -622,6 +632,8 @@ export default function ProductDetail() {
     </View>
   );
 }
+
+const URL_RE = /(https?:\/\/[^\s]+)/g;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

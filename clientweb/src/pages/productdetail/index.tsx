@@ -99,6 +99,25 @@ async function downloadProductImage(url: string, name: string) {
   }
 }
 
+const URL_RE = /(https?:\/\/[^\s]+)/g;
+
+/** Text with any http(s) links made clickable. */
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(URL_RE).map((part, i) =>
+        i % 2 ? (
+          <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="break-all text-brand-700 underline">
+            {part}
+          </a>
+        ) : (
+          part
+        )
+      )}
+    </>
+  );
+}
+
 const tabs = ["Description", "Highlights", "Reviews"] as const;
 
 const sampleReviews = [
@@ -491,7 +510,7 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="py-6" id="reviews">
-            {tab === "Description" && <p className="max-w-2xl text-sm leading-relaxed text-slate-600">{product.description}</p>}
+            {tab === "Description" && <p className="max-w-2xl text-sm leading-relaxed text-slate-600"><LinkedText text={product.description || ""} /></p>}
 
             {tab === "Highlights" && (
               <ul className="max-w-2xl space-y-2">
