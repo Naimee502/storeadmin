@@ -159,6 +159,9 @@ const PRINT_CSS = `body{margin:0;background:#fff}@media print{.bar{display:none}
 .inv-words{border-top:1px solid #111;padding:9px 12px}.inv-footer{display:flex;border-top:1px solid #111}.inv-terms{flex:1 1 62%;padding:10px 12px;border-right:1px solid #111;font-size:11px;line-height:1.7}
 .inv-sign{flex:1 1 38%;padding:10px 12px;display:flex;flex-direction:column;justify-content:flex-end;text-align:right;min-height:90px}.inv-sign.standalone{flex:0 0 auto;width:260px;margin-left:auto}`;
 
+// Sales orders: every font 25% larger, like the paper order form.
+const SO_CSS = `.inv-root{font-size:15px}.inv-company-name{font-size:27.5px}.inv-company-addr{font-size:14.4px}.inv-titlebar{font-size:15.6px}.inv-meta-label{font-size:12.5px}.inv-meta-value{font-size:15px}.inv-table th{font-size:13.75px}.inv-totals-row.grand{font-size:17.5px}.inv-terms{font-size:13.75px}`;
+
 /** Printable page for a supplier print link, in the billing system's invoice layout; null when the link is bad or expired. */
 export const supplierPrintHtml = async (token: string): Promise<string | null> => {
   let t: any;
@@ -189,9 +192,10 @@ export const docPrintHtml = async (kind: string, d: any, partyid: any, adminid: 
   // Same totals as the billing system's print.
   const items = d.productservice || [];
   const productsTotal = items.reduce((a: number, p: any) => a + p.qty * p.rate, 0);
-  const totalDiscount = items.reduce((a: number, p: any) => a + (p.discount || 0), 0);
+  // Discount is per unit, as the bill form and the books use it.
+  const totalDiscount = items.reduce((a: number, p: any) => a + p.qty * (p.discount || 0), 0);
   const taxableTotal = productsTotal - totalDiscount;
-  const totalGST = items.reduce((a: number, p: any) => a + ((p.qty * p.rate - (p.discount || 0)) * p.gst) / 100, 0);
+  const totalGST = items.reduce((a: number, p: any) => a + (p.qty * (p.rate - (p.discount || 0)) * p.gst) / 100, 0);
   const invDisc = d.invoicediscount || 0;
   const computedInvDisc = d.invoicediscounttype === "percent" ? (taxableTotal * invDisc) / 100 : invDisc;
   const charges = d.othercharges || [];
@@ -221,7 +225,7 @@ export const docPrintHtml = async (kind: string, d: any, partyid: any, adminid: 
   const meta = cells.map(([l, v], i) => `<div class="inv-meta-cell${i % 3 === 2 ? " nr" : ""}${i >= lastRow ? " nb" : ""}"><div class="inv-meta-label">${esc(l)}</div><div class="inv-meta-value">${esc(v)}</div></div>`).join("");
 
   const rows = items.map((p: any, i: number) => {
-    const disc = p.discount || 0;
+    const disc = p.qty * (p.discount || 0);
     const taxable = p.qty * p.rate - disc;
     const total = taxable + (taxable * p.gst) / 100;
     const un = p.purchaseunitid?.unitname || p.salesunitid?.unitname;
@@ -250,7 +254,7 @@ export const docPrintHtml = async (kind: string, d: any, partyid: any, adminid: 
   const footer = `<div class="inv-footer">${showTerms ? `<div class="inv-terms"><strong>Terms &amp; Condition :</strong><br/>${terms.map(esc).join("<br/>")}</div>` : ""}<div class="inv-sign${showTerms ? "" : " standalone"}">${s.printShowCompanyNameInSignature !== false ? `<div><strong>For, ${esc(companyName)}</strong></div>` : ""}<div>Authorised Signatory</div></div></div>`;
 
   // A4-wide page: phones scale the whole bill to fit instead of cutting columns.
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=940"><title>${title} ${esc(docNo)}</title><style>${PRINT_CSS}</style></head>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=940"><title>${title} ${esc(docNo)}</title><style>${PRINT_CSS}${isSales ? SO_CSS : ""}</style></head>
 <body><div class="bar"><button onclick="window.print()">Print / Save PDF</button></div><div class="inv-root"><div class="inv-box">${header}
 <div class="inv-titlebar"><span>Online Memo</span><span>${title} &nbsp;|&nbsp; Original</span></div>
 <div class="inv-meta">${meta}</div>

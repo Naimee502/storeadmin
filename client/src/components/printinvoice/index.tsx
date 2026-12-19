@@ -68,6 +68,8 @@ interface PrintableInvoiceProps {
   memoLabel?: string;
   /** Real prices even when "Encrypt invoice prices" is on (sales orders). */
   plainPrices?: boolean;
+  /** Bigger text, like the paper order form (sales orders). */
+  largeText?: boolean;
 }
 
 // Default Terms & Conditions (matches the server default).
@@ -98,7 +100,8 @@ function QrSvg({ text, size = 96 }: { text: string; size?: number }) {
 
 /* COMPONENT */
 const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
-  ({ invoice, title = "TAX INVOICE", docNoLabel = "Invoice No.", memoLabel = "Online Memo", plainPrices = false }, ref) => {
+  ({ invoice, title = "TAX INVOICE", docNoLabel = "Invoice No.", memoLabel = "Online Memo", plainPrices = false, largeText = false }, ref) => {
+    const fs = (n: number) => `${largeText ? n * 1.25 : n}px`;
     const localRef = useRef<HTMLDivElement>(null);
     useImperativeHandle(ref, () => localRef.current!);
 
@@ -130,14 +133,15 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
     );
 
     const totalDiscount = products.reduce(
-      (sum, p) => sum + (p.discount || 0),
+      // Discount is per unit, as the bill form and the books use it.
+      (sum, p) => sum + p.qty * (p.discount || 0),
       0
     );
 
     const taxableTotal = productsTotal - totalDiscount;
 
     const totalGST = products.reduce((sum, p) => {
-      const taxable = p.qty * p.rate - (p.discount || 0);
+      const taxable = p.qty * (p.rate - (p.discount || 0));
       return sum + (taxable * p.gst) / 100;
     }, 0);
 
@@ -196,7 +200,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             background: #ffffff;
             color: #111111;
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 12px;
+            font-size: ${fs(12)};
             line-height: 1.5;
           }
           .inv-box {
@@ -209,13 +213,13 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             padding: 14px 16px 4px;
           }
           .inv-company-name {
-            font-size: 22px;
+            font-size: ${fs(22)};
             font-weight: 700;
             letter-spacing: 0.5px;
             margin: 0;
           }
           .inv-company-addr {
-            font-size: 11.5px;
+            font-size: ${fs(11.5)};
             color: #333333;
             margin-top: 4px;
             padding-bottom: 10px;
@@ -228,7 +232,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             border-bottom: 1px solid #111111;
             padding: 7px 12px;
             font-weight: 700;
-            font-size: 12.5px;
+            font-size: ${fs(12.5)};
             background: #f3f4f6;
           }
 
@@ -252,7 +256,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             border-bottom: none;
           }
           .inv-meta-label {
-            font-size: 10px;
+            font-size: ${fs(10)};
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.4px;
@@ -260,7 +264,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             margin-bottom: 2px;
           }
           .inv-meta-value {
-            font-size: 12px;
+            font-size: ${fs(12)};
             font-weight: 600;
             word-break: break-word;
           }
@@ -276,7 +280,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             border-bottom: 1px solid #111111;
             border-right: 1px solid #cccccc;
             padding: 8px;
-            font-size: 11px;
+            font-size: ${fs(11)};
             text-transform: uppercase;
             letter-spacing: 0.3px;
             text-align: center;
@@ -332,7 +336,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             border-bottom: none;
             background: #f3f4f6;
             padding: 8px 12px;
-            font-size: 14px;
+            font-size: ${fs(14)};
             font-weight: 700;
           }
           .inv-totals-row.inv-balance-row {
@@ -359,7 +363,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             flex: 1 1 62%;
             padding: 10px 12px;
             border-right: 1px solid #111111;
-            font-size: 11px;
+            font-size: ${fs(11)};
             line-height: 1.7;
           }
           .inv-sign {
@@ -405,7 +409,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
 
           {/* ---- e-Invoice (IRN + signed QR) ---- */}
           {invoice.irn && invoice.irnStatus !== "cancelled" && (
-            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 8px", borderBottom: "1px solid #000", fontSize: 11 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 8px", borderBottom: "1px solid #000", fontSize: fs(11) }}>
               {invoice.signedQr && <QrSvg text={invoice.signedQr} />}
               <div style={{ wordBreak: "break-all" }}>
                 <div><b>IRN:</b> {invoice.irn}</div>
@@ -479,7 +483,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
                 <tbody>
                   {products.map((item, idx) => {
                     const base = item.qty * item.rate;
-                    const discount = item.discount || 0;
+                    const discount = item.qty * (item.discount || 0);
                     const taxable = base - discount;
                     const gstAmt = (taxable * item.gst) / 100;
                     const total = taxable + gstAmt;
@@ -493,15 +497,15 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
                           {(item.salesunitid?.unitname || item.purchaseunitid?.unitname) &&
                             ` (${item.salesunitid?.unitname || item.purchaseunitid?.unitname})`}
                           {item.batchno && (
-                            <div style={{ fontSize: 10.5, color: "#555" }}>
+                            <div style={{ fontSize: fs(10.5), color: "#555" }}>
                               Batch: {item.batchno}{item.expirydate ? ` · Exp: ${formatDateDMY(item.expirydate)}` : ""}
                             </div>
                           )}
                           {!!item.serials?.length && (
-                            <div style={{ fontSize: 10.5, color: "#555" }}>IMEI / Serial: {item.serials.join(", ")}</div>
+                            <div style={{ fontSize: fs(10.5), color: "#555" }}>IMEI / Serial: {item.serials.join(", ")}</div>
                           )}
                           {item.jewel?.metal && (
-                            <div style={{ fontSize: 10.5, color: "#555" }}>
+                            <div style={{ fontSize: fs(10.5), color: "#555" }}>
                               {item.jewel.metal[0].toUpperCase() + item.jewel.metal.slice(1)} {item.jewel.purity} · Gross {item.jewel.grossweight ?? "-"} g{item.jewel.stoneweight ? ` · Stone ${item.jewel.stoneweight} g` : ""} · Net {item.jewel.netweight} g @ {item.jewel.metalrate}/g
                               {item.jewel.makingamount ? ` · Making ${mask(item.jewel.makingamount).toFixed(2)}` : ""}{item.jewel.stonecharge ? ` · Stone ${mask(item.jewel.stonecharge).toFixed(2)}` : ""}{item.jewel.huid ? ` · HUID ${item.jewel.huid}` : ""}
                             </div>

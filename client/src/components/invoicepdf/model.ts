@@ -61,6 +61,8 @@ export interface PdfOptions {
   memoLabel?: string;
   /** Real prices even when "Encrypt invoice prices" is on (sales orders). */
   plainPrices?: boolean;
+  /** Bigger text, like the paper order form (sales orders). */
+  largeText?: boolean;
 }
 
 // Same fallback as AdminSettings.printTermsAndConditions on the server.
@@ -95,6 +97,7 @@ export interface InvoicePdfModel {
   showTerms: boolean;
   termsLines: string[];
   showSignatureCompanyName: boolean;
+  largeText: boolean;
 }
 
 export const buildInvoicePdfModel = (
@@ -106,10 +109,11 @@ export const buildInvoicePdfModel = (
   const products = invoice.productservice || [];
 
   const productsTotal = products.reduce((sum, p) => sum + p.qty * p.rate, 0);
-  const totalDiscount = products.reduce((sum, p) => sum + (p.discount || 0), 0);
+  // Discount is per unit, as the bill form and the books use it.
+  const totalDiscount = products.reduce((sum, p) => sum + p.qty * (p.discount || 0), 0);
   const taxableTotal = productsTotal - totalDiscount;
   const totalGST = products.reduce((sum, p) => {
-    const taxable = p.qty * p.rate - (p.discount || 0);
+    const taxable = p.qty * (p.rate - (p.discount || 0));
     return sum + (taxable * p.gst) / 100;
   }, 0);
 
@@ -181,7 +185,7 @@ export const buildInvoicePdfModel = (
 
   const rows = products.map((item, idx) => {
     const base = item.qty * item.rate;
-    const discount = item.discount || 0;
+    const discount = item.qty * (item.discount || 0);
     const taxable = base - discount;
     const gstAmt = (taxable * item.gst) / 100;
     const unit = item.salesunitid?.unitname || item.purchaseunitid?.unitname;
@@ -277,5 +281,6 @@ export const buildInvoicePdfModel = (
       .map((l: string) => l.trim())
       .filter(Boolean),
     showSignatureCompanyName: settings?.printShowCompanyNameInSignature !== false,
+    largeText: !!opts.largeText,
   };
 };

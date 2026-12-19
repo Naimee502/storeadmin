@@ -10,7 +10,7 @@ const GREY_LINE = "#cccccc";
 const ROW_LINE = "#dddddd";
 const HEAD_BG = "#f3f4f6";
 
-const s = StyleSheet.create({
+const base = StyleSheet.create({
   page: {
     paddingVertical: px(40),
     paddingHorizontal: px(40),
@@ -140,7 +140,13 @@ const s = StyleSheet.create({
   bold: { fontFamily: "Helvetica-Bold" },
 });
 
+// Same styles with every font 25% larger.
+const large = Object.fromEntries(
+  Object.entries(base).map(([k, v]: [string, any]) => [k, v.fontSize ? { ...v, fontSize: v.fontSize * 1.25 } : v])
+) as typeof base;
+
 export const InvoiceDocument = ({ model: m }: { model: InvoicePdfModel }) => {
+  const s = m.largeText ? large : base;
   // Column widths, as percentages, in the order the header declares them.
   const cols: { key: keyof (typeof m.rows)[number]; w: string; align: "left" | "center" | "right"; head: string }[] = [
     { key: "sr", w: "6%", align: "center", head: "Sr" },

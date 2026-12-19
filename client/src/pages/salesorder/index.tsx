@@ -221,6 +221,7 @@ const SalesOrders = () => {
           title: "SALES ORDER",
           docNoLabel: "Order No.",
           plainPrices: true,
+          largeText: true,
         });
         const result = await shareBlobOnWhatsApp({
           blob,
@@ -401,6 +402,7 @@ const SalesOrders = () => {
               title="SALES ORDER"
               docNoLabel="Order No."
               plainPrices
+              largeText
             />
           </div>
         )}
