@@ -128,14 +128,6 @@ const AccountingFinanceReports: React.FC = () => {
             // Per-unit rates, so the cost can be checked against the bills.
             saleRate: r.soldQty ? (r.sales / r.soldQty).toFixed(2) : "-",
             costRate: r.soldQty ? (r.cost / r.soldQty).toFixed(2) : "-",
-            remarks: [
-                r.costMissing ? `No cost on ${r.costMissing} line(s): set the product's purchase rate` : "",
-                r.masterRateLines
-                    ? r.masterRateLines >= (r.costLines || 0)
-                        ? "No purchase bill: cost from product purchase rate"
-                        : `${r.masterRateLines} of ${r.costLines} sales were before the first purchase bill: those use the product purchase rate`
-                    : "",
-            ].filter(Boolean).join(" · ") || "Cost from purchase bills",
         }));
     }, [profitData, profitError, profitGroups]);
 
@@ -761,7 +753,6 @@ const AccountingFinanceReports: React.FC = () => {
                 { label: "Profit (₹)", key: "profit", numeric: true },
                 // Not `numeric`: adding margins up is meaningless.
                 { label: "Margin", key: "margin", render: (row: any) => <span className="block text-right whitespace-nowrap">{row.margin}</span> },
-                { label: "Remarks", key: "remarks" },
             ];
             filterFields = [
                 ...filterFields,
