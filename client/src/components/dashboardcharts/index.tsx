@@ -21,6 +21,8 @@ import MonthlySalesChart from "./monthlysaleschart";
 import RevenueAndSalesChart from "./revenuevssaleschart";
 import StockInOutDoughnutChart from "./stockinoutdoughnutchart";
 import ProfitLossChart from "./profilevslosschart";
+import ItemProfitChart from "./itemprofitchart";
+import PurchaseTrendChart from "./purchasetrendchart";
 import DailySalesChart from "./dailysaleschart";
 import TargetVsSalesChart from "./targetsvssaleschart";
 import CategoryWiseSalesChart from "./categorywisesaleschart";
@@ -335,7 +337,8 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({ summary, loading }) =
 
       <div>
         {activeTab === "core" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 items-stretch">
+          // Four charts in view; the rest scroll sideways.
+          <div className="grid grid-flow-col auto-cols-[100%] md:auto-cols-[calc((100%_-_0.5rem)/2)] lg:auto-cols-[calc((100%_-_1.5rem)/4)] gap-2 items-stretch overflow-x-auto snap-x pb-1 [&>*]:snap-start">
             <MonthlySalesChart months={months} loading={waiting} link={salesLink} />
             <RevenueAndSalesChart days={days} loading={waiting} link={salesLink} />
             <StockInOutDoughnutChart
@@ -348,6 +351,10 @@ const DashboardCharts: React.FC<DashboardChartsProps> = ({ summary, loading }) =
             />
             <ProfitLossChart months={months} profit={s.profit ?? 0} costMissing={s.costMissing ?? 0} loading={waiting}
               link={reportUrl("reports.accounting", "/reports/accounting", "Profit & Loss")} />
+            <ItemProfitChart months={months} profit={s.itemProfit ?? 0} loading={waiting}
+              link={reportUrl("reports.accounting", "/reports/accounting", "Product Profit")} />
+            <PurchaseTrendChart months={months} loading={waiting}
+              link={reportUrl("reports.purchase", "/reports/purchase", "Purchase Invoice")} />
           </div>
         )}
 

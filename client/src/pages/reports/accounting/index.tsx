@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import HomeLayout from "../../../layouts/home";
 import ReportTable, { type ReportFilterField } from "../../../components/reporttable";
-import { FaBookOpen, FaChartPie, FaBalanceScale, FaWater, FaListUl, FaHandHoldingUsd, FaReceipt } from "react-icons/fa";
+import { FaBookOpen, FaChartLine, FaChartPie, FaBalanceScale, FaWater, FaListUl, FaHandHoldingUsd, FaReceipt } from "react-icons/fa";
 
 import { useAccountsQuery } from "../../../graphql/hooks/accounts";
 import { useAccountLedgersQuery } from "../../../graphql/hooks/accountledgers";
@@ -9,9 +9,11 @@ import { useQuery } from "@apollo/client";
 import { useAppSelector, useShownTabs } from "../../../redux/hooks";
 import { GET_TRANSACTIONS } from "../../../graphql/queries/transactions";
 import { GET_PAYMENTS } from "../../../graphql/queries/payments";
-import { GET_BOOKS } from "../../../graphql/queries/insight";
+import { GET_BOOKS, GET_PROFIT_REPORT } from "../../../graphql/queries/insight";
 import { GET_EXPENSE_NOTES } from "../../../graphql/queries/expensenote";
 import { GET_STAFF } from "../../../graphql/queries/staffaccounts";
+import { GET_CATEGORIES } from "../../../graphql/queries/categories";
+import { PRODUCT_REPORT_PRODUCT_OPTIONS } from "../../../graphql/queries/reports/product";
 import { useAdminSettingsQuery } from "../../../graphql/hooks/adminsettings";
 import { normalizeToYMD, formatDateDMY, todayYMD, shiftDaysYMD, timestampOf, compareStatementRows, reportLink } from "../../../utils/helper";
 
@@ -19,6 +21,7 @@ const reportTabsObj = [
     // Ledger Statement first.
     { id: "Ledger Statement", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Ledger Statement", icon: <FaBookOpen className="text-[12px] text-blue-600" /> },
     { id: "Profit & Loss", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Profit & Loss", icon: <FaChartPie className="text-[12px] text-emerald-600" /> },
+    { id: "Product Profit", needs: "salesinvoice", label: "Product Profit", icon: <FaChartLine className="text-[12px] text-emerald-600" /> },
     { id: "Balance Sheet", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Balance Sheet", icon: <FaBalanceScale className="text-[12px] text-purple-600" /> },
     { id: "Cash Flow Statement", needs: "salesinvoice|purchaseinvoice|salesreturn|purchasereturn|transactions|payments|expensenote", label: "Cash Flow Statement", icon: <FaWater className="text-[12px] text-cyan-600" /> },
     { id: "Transactions Summary", needs: "transactions", label: "Transactions Summary", icon: <FaListUl className="text-[12px] text-amber-600" /> },
@@ -77,7 +80,7 @@ const AccountingFinanceReports: React.FC = () => {
     const needTransactions = ["Ledger", "Transactions Summary"].includes(activeTab);
     const needPayments = ["Ledger", "Ledger Statement", "Cash Flow Statement", "Payments / Receipts"].includes(activeTab);
     const needExpenses = ["Ledger", "Expense Notes"].includes(activeTab);
-    const needStaff = activeTab === "Expense Notes";
+    const needStaff = activeTab === "Expense Notes" || activeTab === "Product Profit";
 
     // Profit & Loss and Balance Sheet: the same books as the dashboard (Tally style).
     const isBooks = activeTab === "Profit & Loss" || activeTab === "Balance Sheet";
@@ -86,6 +89,52 @@ const AccountingFinanceReports: React.FC = () => {
         skip: !isBooks || !appliedFilters.fromDate || !appliedFilters.toDate,
         fetchPolicy: "cache-and-network",
     });
+    // Product Profit: what each product, category, party or staff earned on goods sold.
+    // Several groups can be picked (e.g. Party + Product); shown broadest first.
+    const profitGroups: string[] = useMemo(() => {
+        const raw = appliedFilters.profitGroup;
+        const picked = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((x: any) => (typeof x === "string" ? x : x?.value));
+        const order = ["party", "staff", "category", "product"].filter((g) => picked.includes(g));
+        return order.length ? order : ["product"];
+    }, [appliedFilters.profitGroup]);
+    // Multi-select values arrive as ids or { value } options.
+    const idsOf = (raw: any): string[] | undefined => {
+        const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((x: any) => (typeof x === "string" ? x : x?.value)).filter(Boolean);
+        return list.length ? list : undefined;
+    };
+    const isProfit = activeTab === "Product Profit";
+    const { data: categoryData } = useQuery(GET_CATEGORIES, { variables: { adminId: adminid }, skip: !adminid || !isProfit });
+    const { data: productOptionData } = useQuery(PRODUCT_REPORT_PRODUCT_OPTIONS, {
+        variables: { filter: { adminid, branchid, status: true }, limit: 0, offset: 0 },
+        skip: !adminid || !isProfit,
+    });
+    const { data: profitData, error: profitError } = useQuery(GET_PROFIT_REPORT, {
+        variables: {
+            branchid: type === "admin" && selectedBranchId ? selectedBranchId : undefined,
+            from: appliedFilters.fromDate, to: appliedFilters.toDate,
+            groupBy: profitGroups.join(","), costMethod: appliedFilters.costMethod || "average",
+            partyIds: idsOf(appliedFilters.profitParty), staffIds: idsOf(appliedFilters.profitStaff),
+            categoryIds: idsOf(appliedFilters.profitCategory), productIds: idsOf(appliedFilters.profitProduct),
+        },
+        skip: activeTab !== "Product Profit" || !appliedFilters.fromDate || !appliedFilters.toDate,
+        fetchPolicy: "cache-and-network",
+    });
+    const profitRows = useMemo(() => {
+        if (profitError) return [{ [profitGroups[0]]: profitError.message }];
+        return (profitData?.getProfitReport || []).map((r: any, i: number) => ({
+            ...r,
+            seqNo: i + 1,
+            margin: `${Number(r.margin).toFixed(2)}%`,
+            // Per-unit rates, so the cost can be checked against the bills.
+            saleRate: r.soldQty ? (r.sales / r.soldQty).toFixed(2) : "-",
+            costRate: r.soldQty ? (r.cost / r.soldQty).toFixed(2) : "-",
+            remarks: [
+                r.costMissing ? `No cost on ${r.costMissing} line(s): set the product's purchase rate` : "",
+                r.masterRateLines ? "No purchase bill: cost from product purchase rate" : "",
+            ].filter(Boolean).join(" · ") || "Cost from purchase bills",
+        }));
+    }, [profitData, profitError, profitGroups]);
+
     const errorRow = (msg: string) => [{ leftLabel: msg, leftAmount: "", rightLabel: "", rightAmount: "" }];
     const note = (text: string) => ({ leftLabel: text, leftAmount: "", rightLabel: "", rightAmount: "" });
 
@@ -681,6 +730,60 @@ const AccountingFinanceReports: React.FC = () => {
             exportFileName = "ProfitLossReport";
             columns = T_COLUMNS("Particulars (Dr)", "Particulars (Cr)");
             break;
+
+        case "Product Profit": {
+            tableData = profitRows;
+            title = "Product Profit Report";
+            exportFileName = "ProductProfitReport";
+            const groupLabel: Record<string, string> = { product: "Product", category: "Category", party: "Party", staff: "Staff" };
+            // Purchases and stock are per product, so they show with Product (and Category), not with Party or Staff.
+            const productOnly = profitGroups.includes("product") && profitGroups.every((g) => g === "product" || g === "category");
+            pdfSubtitle = [
+                `Profit = Sales (before GST, after discount) - Cost of the qty sold. Cost: ${({ average: "average purchase rate", last: "last purchase rate", master: "product purchase rate" } as any)[appliedFilters.costMethod || "average"]}.`,
+            ];
+            columns = [
+                { label: "Seq No", key: "seqNo" },
+                ...profitGroups.map((g) => ({ label: groupLabel[g], key: g })),
+                ...(productOnly ? [
+                    { label: "Purchased Qty", key: "purchasedQty", numeric: true },
+                    { label: "Purchase (₹)", key: "purchaseAmount", numeric: true },
+                ] : []),
+                { label: "Sold Qty", key: "soldQty", numeric: true },
+                ...(productOnly ? [{ label: "Stock Now", key: "stockNow", numeric: true }] : []),
+                { label: "Sale Rate", key: "saleRate", render: (row: any) => <span className="block text-right whitespace-nowrap">{row.saleRate}</span> },
+                { label: "Cost Rate", key: "costRate", render: (row: any) => <span className="block text-right whitespace-nowrap">{row.costRate}</span> },
+                { label: "Sales (₹)", key: "sales", numeric: true },
+                { label: "Cost (₹)", key: "cost", numeric: true },
+                { label: "Profit (₹)", key: "profit", numeric: true },
+                // Not `numeric`: adding margins up is meaningless.
+                { label: "Margin", key: "margin", render: (row: any) => <span className="block text-right whitespace-nowrap">{row.margin}</span> },
+                { label: "Remarks", key: "remarks" },
+            ];
+            filterFields = [
+                ...filterFields,
+                { name: "profitGroup", label: "Profit By", placeholder: "Product", type: "multiselect", options: [
+                    { label: "Product", value: "product" },
+                    { label: "Category", value: "category" },
+                    { label: "Party", value: "party" },
+                    { label: "Staff", value: "staff" },
+                ]},
+                { name: "profitParty", label: "Party", placeholder: "All parties", type: "multiselect", searchable: true, options: accounts
+                    .filter((a: any) => ["customer", "both"].includes(String(a.type || "").toLowerCase()))
+                    .map((a: any) => ({ label: a.accountname || a.name, value: a.id })) },
+                { name: "profitStaff", label: "Staff", placeholder: "All staff", type: "multiselect", searchable: true, options: staffOptions },
+                { name: "profitCategory", label: "Category", placeholder: "All categories", type: "multiselect", searchable: true, options: (categoryData?.getCategories || [])
+                    .filter((c: any) => c.status !== false)
+                    .map((c: any) => ({ label: c.categoryname, value: c.id })) },
+                { name: "profitProduct", label: "Product", placeholder: "All products", type: "multiselect", searchable: true, options: (productOptionData?.getProductServices || [])
+                    .map((p: any) => ({ label: p.name, value: p.id })) },
+                { name: "costMethod", label: "Cost Method", placeholder: "Average purchase rate", type: "select", options: [
+                    { label: "Average purchase rate", value: "average" },
+                    { label: "Last purchase rate", value: "last" },
+                    { label: "Product purchase rate", value: "master" },
+                ]},
+            ];
+            break;
+        }
 
         case "Balance Sheet":
             tableData = balanceSheetRows;

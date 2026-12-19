@@ -109,6 +109,10 @@ export const insightTypeDefs = gql`
     otherExpenses: Float!
     "Net profit, Tally style: income - cogs - otherExpenses, where cogs = opening stock + purchases + direct expenses - closing stock."
     profit: Float!
+    "Product Profit report for the month: sales (before GST, after discount), their cost, and the difference."
+    itemSales: Float
+    itemCost: Float
+    itemProfit: Float
   }
 
   type DashboardDay {
@@ -188,6 +192,8 @@ export const insightTypeDefs = gql`
     cashIn: Float!
     cashOut: Float!
     profit: Float!
+    "Profit on goods sold in the range: sales (before GST, after discount) less their cost, as the Product Profit report."
+    itemProfit: Float
     "Profit & Loss by account group for the range; the Purchase Account group is replaced by the cost of goods sold."
     pnl: [DashboardPnlRow!]!
     "Items sold without a purchase rate; their cost is taken as 0."
@@ -213,6 +219,27 @@ export const insightTypeDefs = gql`
     salesmen: [DashboardShare!]!
   }
 
+  "Profit on items sold in a period, grouped by product, category, party or staff."
+  type ProfitRow {
+    key: String!
+    name: String!
+    product: String
+    category: String
+    party: String
+    staff: String
+    soldQty: Float!
+    sales: Float!
+    cost: Float!
+    profit: Float!
+    margin: Float!
+    purchasedQty: Float!
+    purchaseAmount: Float!
+    stockNow: Float!
+    costMissing: Int!
+    "Lines costed at the product's purchase rate (no purchase bill up to the sale date)."
+    masterRateLines: Int
+  }
+
   extend type Query {
     getBusinessPulse(kind: String, limit: Int): BusinessPulse!
     "How each salesman did over the last N days. A staff login only sees its own row."
@@ -221,6 +248,8 @@ export const insightTypeDefs = gql`
     getDashboardSummary(branchid: ID, from: String, to: String): DashboardSummary!
     "Tally-style Profit & Loss for the range and Balance Sheet as on its last day (YYYY-MM-DD)."
     getBooks(branchid: ID, from: String!, to: String!): Books!
+    "groupBy: product | category | party | staff, or several joined by commas (party,product). costMethod: average | last | master (YYYY-MM-DD dates)."
+    getProfitReport(branchid: ID, from: String!, to: String!, groupBy: String, costMethod: String, partyIds: [ID!], staffIds: [ID!], categoryIds: [ID!], productIds: [ID!]): [ProfitRow!]!
   }
 
   extend type Mutation {

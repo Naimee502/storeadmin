@@ -10,6 +10,9 @@ import { StockMove } from "../../models/stockmove";
 import { Transaction } from "../../models/transactions";
 import { AccountLedger } from "../../models/accountledgers";
 import { AccountGroup } from "../../models/accountgroups";
+import { Category } from "../../models/categories";
+import { Account } from "../../models/accounts";
+import { StaffAccount } from "../../models/staffaccounts";
 import { convertToBaseUnit } from "../unitconversation";
 import { istDate } from "../ist";
 
@@ -332,4 +335,187 @@ export async function balanceSheet(scope: Scope, asOf: string): Promise<BalanceS
     costMissing: Math.max(opening.costMissing, closing.costMissing),
     openingBalancesIncluded: !scope.branchid,
   };
+}
+
+/* --------------------------- Profit by item --------------------------- */
+
+export type ProfitGroup = "product" | "category" | "party" | "staff" | "month";
+export type CostMethod = "average" | "last" | "master";
+export type ProfitRow = {
+  key: string; name: string; product?: string; category?: string; party?: string; staff?: string; soldQty: number; sales: number; cost: number; profit: number; margin: number;
+  purchasedQty: number; purchaseAmount: number; stockNow: number; costMissing: number; masterRateLines: number;
+};
+
+/** Profit on what was sold: sale value (before GST, after discounts) less the cost of those units. */
+export type ProfitFilter = { partyIds?: string[]; staffIds?: string[]; categoryIds?: string[]; productIds?: string[] };
+
+export async function profitReport(scope: Scope, from: string, to: string, groupBy: ProfitGroup[], method: CostMethod, only: ProfitFilter = {}): Promise<ProfitRow[]> {
+  const own = scope.branchid ? { branchid: scope.branchid } : {};
+  const range = { $gte: from, $lte: `${to}\uffff` };
+  const live = { adminid: scope.adminid, status: true, cancelStatus: { $ne: "cancelled" } };
+  const lineSel = "productservice.productserviceid productservice.variantid productservice.qty productservice.unitqty productservice.rate productservice.discount";
+  const [si, sr, pi, pr, stockRows] = await Promise.all([
+    SalesInvoice.find({ ...live, ...own, billdate: range })
+      .select(`billdate partyacc salesmenid createdby_name invoicediscount invoicediscounttype ${lineSel} productservice.salesunitid`).lean(),
+    SalesReturn.find({ adminid: scope.adminid, status: true, ...own, returndate: range })
+      .select(`returndate partyacc salesmenid createdby_name ${lineSel} productservice.salesunitid`).lean(),
+    // Every purchase up to the last day: the cost basis, and the period's purchases for the product view.
+    PurchaseInvoice.find({ ...live, billdate: { $lte: `${to}\uffff` } }).select(`billdate branchid ${lineSel} productservice.purchaseunitid`).lean(),
+    PurchaseReturn.find({ adminid: scope.adminid, status: true, ...own, returndate: range }).select(`${lineSel} productservice.purchaseunitid`).lean(),
+    ProductBranchStock.find({ adminid: scope.adminid, ...own }).select("productid variantid currentstock").lean(),
+  ]);
+
+  const ids = new Set<string>();
+  [si, sr, pi, pr].forEach((list: any[]) => list.forEach((d) => (d.productservice || []).forEach((l: any) => l.productserviceid && ids.add(String(l.productserviceid)))));
+  const products: any[] = await ProductService.find({ _id: { $in: Array.from(ids).map((x) => new Types.ObjectId(x)) } })
+    .select("name isservice categoryid productvariants._id productvariants.name productvariants.baseunitid productvariants.purchaseunitid productvariants.purchaserate productvariants.unitconversions")
+    .lean();
+  const productById = new Map(products.map((p) => [String(p._id), p]));
+  const variantOf = (pid: any, vid: any) => {
+    const vs: any[] = productById.get(String(pid))?.productvariants || [];
+    return vid ? vs.find((v) => String(v._id) === String(vid)) : vs.length === 1 ? vs[0] : undefined;
+  };
+  const keyOf = (pid: any, vid: any) => `${pid}:${vid || variantOf(pid, vid)?._id || ""}`;
+  const baseQty = (l: any, unit: any) => convertToBaseUnit(num(l.qty) * num(l.unitqty ?? 1), unit ? String(unit) : undefined, variantOf(l.productserviceid, l.variantid) as any);
+  // Line value before GST; the discount is per unit, as on the bill form.
+  const lineValue = (l: any) => num(l.qty) * (num(l.rate) - num(l.discount));
+
+  // Purchases per item, oldest first, as base quantity and value.
+  const buys = new Map<string, { d: string; q: number; v: number }[]>();
+  const periodBuy = new Map<string, { q: number; v: number }>();
+  const addBuy = (k: string, q: number, v: number) => {
+    const c = periodBuy.get(k) || { q: 0, v: 0 };
+    periodBuy.set(k, { q: c.q + q, v: c.v + v });
+  };
+  pi.forEach((d: any) => (d.productservice || []).forEach((l: any) => {
+    const k = keyOf(l.productserviceid, l.variantid);
+    const q = baseQty(l, l.purchaseunitid);
+    if (!(q > 0)) return;
+    const day = textDay(d.billdate);
+    (buys.get(k) || buys.set(k, []).get(k)!).push({ d: day, q, v: lineValue(l) });
+    const ownBranch = !scope.branchid || String(d.branchid) === String(scope.branchid);
+    if (ownBranch && day >= from && day <= to) addBuy(k, q, lineValue(l));
+  }));
+  pr.forEach((d: any) => (d.productservice || []).forEach((l: any) => addBuy(keyOf(l.productserviceid, l.variantid), -baseQty(l, l.purchaseunitid), -lineValue(l))));
+  buys.forEach((list) => list.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)));
+
+  const masterRate = (k: string) => {
+    const [pid, vid] = k.split(":");
+    const v: any = variantOf(pid, vid || undefined);
+    const rate = num(v?.purchaserate);
+    if (!(rate > 0)) return null;
+    const f = convertToBaseUnit(1, v.purchaseunitid ? String(v.purchaseunitid) : undefined, v);
+    return rate / (f > 0 ? f : 1);
+  };
+  // Cost of one base unit on a day; null when nothing gives a cost. `master` says it came from the product's rate.
+  const unitCost = (k: string, day: string): { c: number; master: boolean } | null => {
+    const fromMaster = () => { const c = masterRate(k); return c === null ? null : { c, master: true }; };
+    if (method === "master") return fromMaster();
+    const upTo = (buys.get(k) || []).filter((b) => b.d <= day);
+    if (!upTo.length) return fromMaster();
+    if (method === "last") { const b = upTo[upTo.length - 1]; return { c: b.v / b.q, master: false }; }
+    return { c: upTo.reduce((t, b) => t + b.v, 0) / upTo.reduce((t, b) => t + b.q, 0), master: false };
+  };
+
+  // One row per combination of the chosen groups (e.g. party + product).
+  const partsOf = (pid: any, vid: any, doc: any, day: string): Record<ProfitGroup, string> => ({
+    month: day.slice(0, 7),
+    product: keyOf(pid, vid),
+    category: String(productById.get(String(pid))?.categoryid || ""),
+    party: String(doc.partyacc || ""),
+    staff: doc.salesmenid ? `s:${doc.salesmenid}` : `n:${doc.createdby_name || ""}`,
+  });
+  const acc = new Map<string, ProfitRow>();
+  const partsByKey = new Map<string, Record<ProfitGroup, string>>();
+  const rowFor = (pid: any, vid: any, doc: any, day: string) => {
+    const parts = partsOf(pid, vid, doc, day);
+    const g = groupBy.map((d) => parts[d]).join("|");
+    if (!acc.has(g)) {
+      partsByKey.set(g, parts);
+      acc.set(g, { key: g, name: "", soldQty: 0, sales: 0, cost: 0, profit: 0, margin: 0, purchasedQty: 0, purchaseAmount: 0, stockNow: 0, costMissing: 0, masterRateLines: 0 });
+    }
+    return acc.get(g)!;
+  };
+
+  const has = (list: string[] | undefined, v: any) => !list?.length || list.includes(String(v || ""));
+  const docOk = (doc: any) => has(only.partyIds, doc.partyacc) && has(only.staffIds, doc.salesmenid);
+  const addSale = (doc: any, day: string, sign: 1 | -1, share: (l: any) => number) => docOk(doc) && (doc.productservice || []).forEach((l: any) => {
+    const p = productById.get(String(l.productserviceid));
+    if (!p || !has(only.productIds, l.productserviceid) || !has(only.categoryIds, p.categoryid)) return;
+    const k = keyOf(l.productserviceid, l.variantid);
+    const q = baseQty(l, l.salesunitid);
+    const value = lineValue(l) - share(l);
+    const r = rowFor(l.productserviceid, l.variantid, doc, day);
+    r.soldQty += sign * q;
+    r.sales += sign * value;
+    if (p.isservice) return;
+    const c = unitCost(k, day);
+    if (c === null) { r.costMissing += 1; return; }
+    r.cost += sign * q * c.c;
+    if (c.master) r.masterRateLines += 1;
+  });
+  si.forEach((d: any) => {
+    // The bill discount is spread over its lines by value.
+    const gross = (d.productservice || []).reduce((t: number, l: any) => t + lineValue(l), 0);
+    const disc = d.invoicediscounttype === "percent" ? (gross * num(d.invoicediscount)) / 100 : num(d.invoicediscount);
+    addSale(d, textDay(d.billdate), 1, (l) => (gross > 0 ? (disc * lineValue(l)) / gross : 0));
+  });
+  sr.forEach((d: any) => addSale(d, textDay(d.returndate), -1, () => 0));
+
+  // Purchases and stock belong to a product (and so its category), not to a party or salesman.
+  if (groupBy.includes("product") && groupBy.every((d) => d === "product" || d === "category")) {
+    const stockOf = new Map<string, number>();
+    stockRows.forEach((s: any) => {
+      const k = keyOf(s.productid, s.variantid);
+      stockOf.set(k, (stockOf.get(k) || 0) + num(s.currentstock));
+    });
+    partsByKey.forEach((parts, g) => {
+      const r = acc.get(g)!;
+      const b = periodBuy.get(parts.product);
+      r.purchasedQty = b?.q || 0;
+      r.purchaseAmount = b?.v || 0;
+      r.stockNow = stockOf.get(parts.product) || 0;
+    });
+  }
+
+  // Names for each group.
+  const all = Array.from(partsByKey.values());
+  const oid = (x: string) => (Types.ObjectId.isValid(x) ? [new Types.ObjectId(x)] : []);
+  const want = (d: ProfitGroup) => groupBy.includes(d);
+  const [cats, parties, staff]: any[][] = await Promise.all([
+    want("category") ? Category.find({ _id: { $in: all.flatMap((p) => oid(p.category)) } }).select("categoryname").lean() : [],
+    want("party") ? Account.find({ _id: { $in: all.flatMap((p) => oid(p.party)) } }).select("name").lean() : [],
+    want("staff") ? StaffAccount.find({ _id: { $in: all.filter((p) => p.staff.startsWith("s:")).flatMap((p) => oid(p.staff.slice(2))) } }).select("name").lean() : [],
+  ]);
+  const catName = new Map(cats.map((c) => [String(c._id), c.categoryname]));
+  const partyName = new Map(parties.map((a) => [String(a._id), a.name]));
+  const staffName = new Map(staff.map((s) => [`s:${s._id}`, s.name]));
+  const productLabel = (k: string) => {
+    const [pid, vid] = k.split(":");
+    const p = productById.get(pid);
+    const v = (p?.productvariants || []).length > 1 ? variantOf(pid, vid || undefined) : null;
+    return `${p?.name || "Product"}${v?.name ? ` - ${v.name}` : ""}`;
+  };
+  partsByKey.forEach((parts, g) => {
+    const r = acc.get(g)!;
+    const names: Record<ProfitGroup, string> = {
+      product: productLabel(parts.product),
+      category: catName.get(parts.category) || "No Category",
+      party: partyName.get(parts.party) || "Unknown party",
+      staff: staffName.get(parts.staff) || (parts.staff.startsWith("n:") && parts.staff.slice(2)) || "No salesman",
+      month: parts.month,
+    };
+    groupBy.forEach((d) => { if (d !== "month") r[d] = names[d]; });
+    r.name = groupBy.map((d) => names[d]).join(" · ");
+  });
+
+  return Array.from(acc.values()).map((r) => {
+    const profit = r.sales - r.cost;
+    return {
+      ...r,
+      soldQty: r2(r.soldQty), sales: r2(r.sales), cost: r2(r.cost), profit: r2(profit),
+      margin: r.sales ? r2((profit / r.sales) * 100) : 0,
+      purchasedQty: r2(r.purchasedQty), purchaseAmount: r2(r.purchaseAmount), stockNow: r2(r.stockNow),
+    };
+  }).sort((a, b) => b.profit - a.profit);
 }

@@ -5,7 +5,7 @@ import { notCleared } from "../../../utils/listquery";
 import { findInsights } from "../../../utils/insightfinder";
 import { salesmanScorecard } from "../../../utils/scorecard";
 import { dashboardSummary } from "../../../utils/dashboard";
-import { profitAndLoss, balanceSheet } from "../../../utils/books";
+import { profitAndLoss, balanceSheet, profitReport } from "../../../utils/books";
 import { isActionAllowed } from "../../../utils/permissiongate";
 
 const isoOf = (d: any) => (d ? new Date(d).toISOString() : null);
@@ -94,6 +94,18 @@ export const insightResolvers = {
       const books = { adminid: scope.adminid, branchid: scope.branchid };
       const [[pnl], sheet] = await Promise.all([profitAndLoss(books, [[from, to]]), balanceSheet(books, to)]);
       return { pnl, balanceSheet: sheet };
+    },
+
+    getProfitReport: async (_: any, { branchid, from, to, groupBy, costMethod, partyIds, staffIds, categoryIds, productIds }: any, context: any) => {
+      const scope = await requireBackofficeTenant(context, { requestedBranchId: branchid });
+      const ymd = /^\d{4}-\d{2}-\d{2}$/;
+      if (!ymd.test(String(from)) || !ymd.test(String(to)) || from > to) {
+        throw new TenantError("Choose a valid From and To date.", "BAD_USER_INPUT");
+      }
+      const picked = String(groupBy || "").split(",").map((g) => g.trim());
+      const group = ["party", "staff", "category", "product"].filter((g) => picked.includes(g)) as any[];
+      const method = ["average", "last", "master"].includes(costMethod) ? costMethod : "average";
+      return profitReport({ adminid: scope.adminid, branchid: scope.branchid }, from, to, group.length ? group : ["product"], method, { partyIds, staffIds, categoryIds, productIds });
     },
 
     getDashboardSummary: async (_: any, { branchid, from, to }: any, context: any) => {

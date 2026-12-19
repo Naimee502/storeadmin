@@ -50,6 +50,7 @@ export const GET_DASHBOARD_SUMMARY = gql`
       cashIn
       cashOut
       profit
+      itemProfit
       costMissing
       salesOrders { pendingNow pending converted }
       purchaseOrders { pendingNow pending converted }
@@ -69,6 +70,7 @@ export const GET_DASHBOARD_SUMMARY = gql`
       months {
         month sales salesCount units netSales cogs salesReturns returnsNet returnCogs
         purchases purchaseReturns orders expenses expensesNet income otherExpenses profit
+        itemSales itemCost itemProfit
       }
       pnl { section group amount }
       days { date sales count units }
@@ -95,6 +97,36 @@ export const GET_BOOKS = gql`
         liabilities { group amount }
         assets { group amount }
       }
+    }
+  }
+`;
+
+// Profit on items sold, grouped by product, category, party or staff.
+export const GET_PROFIT_REPORT = gql`
+  query GetProfitReport(
+    $branchid: ID, $from: String!, $to: String!, $groupBy: String, $costMethod: String,
+    $partyIds: [ID!], $staffIds: [ID!], $categoryIds: [ID!], $productIds: [ID!]
+  ) {
+    getProfitReport(
+      branchid: $branchid, from: $from, to: $to, groupBy: $groupBy, costMethod: $costMethod,
+      partyIds: $partyIds, staffIds: $staffIds, categoryIds: $categoryIds, productIds: $productIds
+    ) {
+      key
+      name
+      product
+      category
+      party
+      staff
+      soldQty
+      sales
+      cost
+      profit
+      margin
+      purchasedQty
+      purchaseAmount
+      stockNow
+      costMissing
+      masterRateLines
     }
   }
 `;

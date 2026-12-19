@@ -13,7 +13,7 @@ import { StaffAccount } from "../../models/staffaccounts";
 import { Category } from "../../models/categories";
 import { ProductService } from "../../models/products";
 import { Attendance, LeaveRequest } from "../../models/attendance";
-import { profitAndLoss } from "../books";
+import { profitAndLoss, profitReport } from "../books";
 import { convertToBaseUnit } from "../unitconversation";
 import { istDate } from "../ist";
 import { TenantError, type TenantScope } from "../tenant";
@@ -292,7 +292,10 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
     const end = monthEnd(m);
     return [start < from ? from : start, end > to ? to : end];
   });
-  const books = await profitAndLoss({ adminid, branchid }, periods);
+  const [books, itemRows] = await Promise.all([
+    profitAndLoss({ adminid, branchid }, periods),
+    profitReport({ adminid, branchid }, from, to, ["month"], "average"),
+  ]);
   const total = (xs: { amount: number }[]) => xs.reduce((t, x) => t + x.amount, 0);
   const pnlGroups = new Map<string, { section: string; group: string; amount: number }>();
   books.forEach((b, i) => {
@@ -311,15 +314,18 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
   });
   const costMissing = books.reduce((t, b) => Math.max(t, b.costMissing), 0);
 
+  const itemByMonth = new Map(itemRows.map((r) => [r.key, r]));
   const monthRows = months.map((month) => {
     const m = byMonth.get(month)!;
     const profit = m.profit;
+    const item = itemByMonth.get(month);
     return {
       month,
       sales: r2(m.sales), salesCount: m.salesCount, units: r2(m.units), netSales: r2(m.netSales), cogs: r2(m.cogs),
       salesReturns: r2(m.salesReturns), returnsNet: r2(m.returnsNet), returnCogs: r2(m.returnCogs),
       purchases: r2(m.purchases), purchaseReturns: r2(m.purchaseReturns), orders: r2(m.orders),
       expenses: r2(m.expenses), expensesNet: r2(m.expensesNet), income: r2(m.income), otherExpenses: r2(m.otherExpenses), profit: r2(profit),
+      itemSales: item?.sales || 0, itemCost: item?.cost || 0, itemProfit: item?.profit || 0,
     };
   });
   const sum = (f: (m: any) => number) => r2(monthRows.reduce((s, m) => s + f(m), 0));
@@ -402,6 +408,7 @@ export async function dashboardSummary(scope: TenantScope, context: any, range: 
     cashIn: r2(cashRow.cashIn),
     cashOut: r2(cashRow.cashOut),
     profit: sum((m) => m.profit),
+    itemProfit: r2(itemRows.reduce((t, r) => t + r.profit, 0)),
     pnl: Array.from(pnlGroups.values())
       .filter((g) => Math.abs(g.amount) >= 0.005)
       .map((g) => ({ ...g, amount: r2(g.amount) }))
