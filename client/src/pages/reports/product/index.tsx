@@ -16,6 +16,7 @@ import { partyLabel } from "../../../utils/partylabel";
 import {
   PRODUCT_REPORT_PRODUCT_OPTIONS,
   PRODUCT_REPORT_SALES_INVOICES,
+  PRODUCT_REPORT_SALES_ORDERS,
   PRODUCT_REPORT_PURCHASE_INVOICES,
   PRODUCT_REPORT_SALES_RETURNS,
   PRODUCT_REPORT_PURCHASE_RETURNS,
@@ -26,6 +27,7 @@ import {
 
 const reportTabsObj = [
   { id: "Complete Statement", label: "Complete Statement", icon: <FaClipboardList className="text-xs text-blue-600" /> },
+  { id: "Sales Orders", needs: "salesorder", label: "Sales Orders", icon: <FaClipboardList className="text-xs text-amber-600" /> },
   { id: "Sales Invoices", needs: "salesinvoice", label: "Sales Invoices", icon: <FaFileInvoiceDollar className="text-xs text-emerald-600" /> },
   { id: "Purchase Invoices", needs: "purchaseinvoice", label: "Purchase Invoices", icon: <FaFileInvoiceDollar className="text-xs text-violet-600" /> },
   { id: "Sales Returns", needs: "salesreturn", label: "Sales Returns", icon: <FaUndoAlt className="text-xs text-amber-600" /> },
@@ -39,6 +41,17 @@ const shiftYMD = (ymd: string, days: number): string | null => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || "");
   if (!m) return null;
   return normalizeToYMD(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+};
+
+// "cash" → "Cash"; "-" when empty.
+const cap = (v: any) => (v ? String(v).charAt(0).toUpperCase() + String(v).slice(1) : "-");
+// Same document prefixes as the Sales / Purchase reports.
+const docNo = (prefix: string, n: any) => (String(n || "").startsWith(`${prefix}-`) ? String(n) : `${prefix}-${n ?? ""}`);
+
+// "Product - Variant × 2 Pcs", as in the Sales / Purchase reports.
+const productLine = (name: string, variant: any, qty: any, line?: any) => {
+  const unit = line?.salesunitid?.unitname || line?.purchaseunitid?.unitname;
+  return `${name}${variant ? ` - ${variant}` : ""} × ${Math.abs(Number(qty) || 0)}${unit ? ` ${unit}` : ""}`;
 };
 
 const ProductStatementReport: React.FC = () => {
@@ -91,6 +104,18 @@ const ProductStatementReport: React.FC = () => {
     skip: !need("Purchase Returns"),
     fetchPolicy: "cache-and-network",
   });
+  // Orders don't move stock, so they get their own tab and stay out of the statement.
+  const { data: salesOrderData } = useQuery(PRODUCT_REPORT_SALES_ORDERS, {
+    variables: {
+      filter: {
+        adminid, branchid, includeConverted: true,
+        ...(retFrom ? { billdateFrom: retFrom } : {}),
+        ...(retToDay ? { billdateTo: `${retToDay}\uffff` } : {}),
+      },
+    },
+    skip: !selected || activeTab !== "Sales Orders",
+    fetchPolicy: "cache-and-network",
+  });
   const { data: transferData } = useQuery(PRODUCT_REPORT_TRANSFER_STOCKS, {
     variables: { adminId: adminid, frombranchid: branchid },
     skip: !need("Stock Transfers"),
@@ -107,6 +132,7 @@ const ProductStatementReport: React.FC = () => {
 
   const products: any[] = productData?.getProductServices || [];
   const salesInvoices = useMemo(() => [...(salesData?.getSalesInvoices || [])].reverse(), [salesData]);
+  const salesOrders = useMemo(() => [...(salesOrderData?.getSalesOrders || [])].reverse(), [salesOrderData]);
   const purchaseInvoices = useMemo(() => [...(purchaseData?.getPurchaseInvoices || [])].reverse(), [purchaseData]);
   const salesReturns = useMemo(() => [...(salesReturnData?.getSalesReturns || [])].reverse(), [salesReturnData]);
   const purchaseReturns = useMemo(() => [...(purchaseReturnData?.getPurchaseReturns || [])].reverse(), [purchaseReturnData]);
@@ -117,6 +143,10 @@ const ProductStatementReport: React.FC = () => {
     (branchData?.getBranches || []).forEach((b: any) => m.set(b.id, b.branchname));
     return m;
   }, [branchData]);
+  const productName = useMemo(
+    () => products.find((x: any) => x.id === appliedFilters.product)?.name || "Product",
+    [products, appliedFilters.product]
+  );
   // Variant names, since transfer/adjustment lines only carry the variant id.
   const variantNames = useMemo(() => {
     const m = new Map<string, string>();
@@ -151,14 +181,17 @@ const ProductStatementReport: React.FC = () => {
           const cancelled = inv.cancelStatus === "cancelled";
           const rows = [{
             transactionType: "Sales Invoice",
-            invoiceNo: inv.billnumber,
+            invoiceNo: docNo("INV", inv.billnumber),
             date: formatDateDMY(inv.billdate),
             dateYMD: normalizeToYMD(inv.billdate),
             party: partyLabel(inv.partyacc) || "-",
+            paymentType: cap(inv.paymenttype),
             quantity: productItem.qty || 0,
             rate: productItem.rate || 0,
+            discount: productItem.discount || 0,
             amount: productItem.amount || 0,
-            variant: productItem.variantid?.name || "-",
+            product: productLine(productName, productItem.variantid?.name, productItem.qty, productItem),
+            status: cancelled ? "Cancelled" : "Active",
             remarks: cancelled ? "Cancelled — see reversal below" : "-",
           }];
           // Cancellation gets its own row, dated when it happened.
@@ -166,21 +199,50 @@ const ProductStatementReport: React.FC = () => {
             // Negative so the sale and its reversal net to zero in totals.
             rows.push({
               transactionType: "Sales Invoice Cancelled",
-              invoiceNo: inv.billnumber,
+              invoiceNo: docNo("INV", inv.billnumber),
               date: formatDateDMY(inv.cancelledAt || inv.billdate),
               dateYMD: normalizeToYMD(inv.cancelledAt || inv.billdate),
               party: partyLabel(inv.partyacc) || "-",
+              paymentType: cap(inv.paymenttype),
               quantity: -(productItem.qty || 0),
               rate: productItem.rate || 0,
+              discount: -(productItem.discount || 0),
               amount: -(productItem.amount || 0),
-              variant: productItem.variantid?.name || "-",
+              product: productLine(productName, productItem.variantid?.name, productItem.qty, productItem),
+              status: "Cancelled",
               remarks: `Stock returned${inv.cancelReason ? ` — ${inv.cancelReason}` : ""}`,
             });
           }
           return rows;
         });
       });
-  }, [salesInvoices, appliedFilters.product]);
+  }, [salesInvoices, appliedFilters.product, productName]);
+
+  const productSalesOrders = useMemo(() => {
+    if (!appliedFilters.product) return [];
+    return salesOrders.flatMap((o: any) =>
+      (o.productservice || [])
+        .filter((ps: any) => ps.productserviceid?.id === appliedFilters.product)
+        .map((ps: any) => {
+          const st = o.orderStatus || "pending";
+          return {
+            invoiceNo: `SO-${o.billnumber}`,
+            date: formatDateDMY(o.billdate),
+            dateYMD: normalizeToYMD(o.billdate),
+            party: partyLabel(o.partyacc) || "-",
+            paymentType: cap(o.paymenttype),
+            quantity: ps.qty || 0,
+            rate: ps.rate || 0,
+            discount: ps.discount || 0,
+            amount: ps.amount || 0,
+            product: productLine(productName, ps.variantid?.name, ps.qty, ps),
+            status: st.charAt(0).toUpperCase() + st.slice(1),
+            invoiceRef: o.isConverted && o.invoicenumber ? o.invoicenumber : "-",
+            remarks: st === "cancelled" && o.cancelReason ? o.cancelReason : "-",
+          };
+        })
+    );
+  }, [salesOrders, appliedFilters.product, productName]);
 
   const productPurchaseInvoices = useMemo(() => {
     if (!appliedFilters.product) return [];
@@ -196,14 +258,17 @@ const ProductStatementReport: React.FC = () => {
           const cancelled = inv.cancelStatus === "cancelled";
           const rows = [{
             transactionType: "Purchase Invoice",
-            invoiceNo: inv.billnumber,
+            invoiceNo: docNo("INV", inv.billnumber),
             date: formatDateDMY(inv.billdate),
             dateYMD: normalizeToYMD(inv.billdate),
             party: partyLabel(inv.partyacc) || "-",
+            paymentType: cap(inv.paymenttype),
             quantity: productItem.qty || 0,
             rate: productItem.rate || 0,
+            discount: productItem.discount || 0,
             amount: productItem.amount || 0,
-            variant: productItem.variantid?.name || "-",
+            product: productLine(productName, productItem.variantid?.name, productItem.qty, productItem),
+            status: cancelled ? "Cancelled" : "Active",
             remarks: cancelled ? "Cancelled — see reversal below" : "-",
           }];
           // Purchase cancellation: the goods went back out.
@@ -211,21 +276,24 @@ const ProductStatementReport: React.FC = () => {
             // Signed so the pair nets to zero in totals.
             rows.push({
               transactionType: "Purchase Invoice Cancelled",
-              invoiceNo: inv.billnumber,
+              invoiceNo: docNo("INV", inv.billnumber),
               date: formatDateDMY(inv.cancelledAt || inv.billdate),
               dateYMD: normalizeToYMD(inv.cancelledAt || inv.billdate),
               party: partyLabel(inv.partyacc) || "-",
+              paymentType: cap(inv.paymenttype),
               quantity: -(productItem.qty || 0),
               rate: productItem.rate || 0,
+              discount: -(productItem.discount || 0),
               amount: -(productItem.amount || 0),
-              variant: productItem.variantid?.name || "-",
+              product: productLine(productName, productItem.variantid?.name, productItem.qty, productItem),
+              status: "Cancelled",
               remarks: `Stock reversed${inv.cancelReason ? ` — ${inv.cancelReason}` : ""}`,
             });
           }
           return rows;
         });
       });
-  }, [purchaseInvoices, appliedFilters.product]);
+  }, [purchaseInvoices, appliedFilters.product, productName]);
 
   const productSalesReturns = useMemo(() => {
     if (!appliedFilters.product) return [];
@@ -240,19 +308,22 @@ const ProductStatementReport: React.FC = () => {
         return productItems.flatMap((productItem: any) => {
           return [{
             transactionType: "Sales Return",
-            invoiceNo: ret.returnNumber || ret.billnumber || ret.id,
+            invoiceNo: docNo("CN", ret.returnNumber || ret.billnumber || ret.id),
             date: formatDateDMY(ret.returnDate || ret.returndate || ret.createdAt),
             dateYMD: normalizeToYMD(ret.returnDate || ret.returndate || ret.createdAt),
             party: partyLabel(ret.partyacc) || "-",
+            paymentType: cap(ret.paymenttype),
             quantity: productItem.qty || 0,
             rate: productItem.rate || 0,
+            discount: productItem.discount || 0,
             amount: productItem.amount || 0,
-            variant: productItem.variantid?.name || "-",
+            product: productLine(productName, productItem.variantid?.name, productItem.qty, productItem),
+            status: "Active",
             remarks: ret.remarks || ret.reason || "-",
           }];
         });
       });
-  }, [salesReturns, appliedFilters.product]);
+  }, [salesReturns, appliedFilters.product, productName]);
 
   const productPurchaseReturns = useMemo(() => {
     if (!appliedFilters.product) return [];
@@ -267,19 +338,22 @@ const ProductStatementReport: React.FC = () => {
         return productItems.flatMap((productItem: any) => {
           return [{
             transactionType: "Purchase Return",
-            invoiceNo: ret.returnNumber || ret.billnumber || ret.id,
+            invoiceNo: docNo("DN", ret.returnNumber || ret.billnumber || ret.id),
             date: formatDateDMY(ret.returnDate || ret.returndate || ret.createdAt),
             dateYMD: normalizeToYMD(ret.returnDate || ret.returndate || ret.createdAt),
             party: partyLabel(ret.partyacc) || "-",
+            paymentType: cap(ret.paymenttype),
             quantity: productItem.qty || 0,
             rate: productItem.rate || 0,
+            discount: productItem.discount || 0,
             amount: productItem.amount || 0,
-            variant: productItem.variantid?.name || "-",
+            product: productLine(productName, productItem.variantid?.name, productItem.qty, productItem),
+            status: "Active",
             remarks: ret.remarks || ret.reason || "-",
           }];
         });
       });
-  }, [purchaseReturns, appliedFilters.product]);
+  }, [purchaseReturns, appliedFilters.product, productName]);
 
   const productTransfers = useMemo(() => {
     if (!appliedFilters.product) return [];
@@ -294,13 +368,16 @@ const ProductStatementReport: React.FC = () => {
           dateYMD: normalizeToYMD(t.transferdate),
           party: `${branchNames.get(t.frombranchid) || t.frombranchid} → ${branchNames.get(t.tobranchid) || t.tobranchid}`,
           quantity: it.transferqty || 0,
+          paymentType: "-",
           rate: it.rate ?? "-",
+          discount: "-",
           amount: it.amount ?? "-",
-          variant: (it.variantid && variantNames.get(it.variantid)) || it.variantid || "-",
+          status: "-",
+          product: productLine(productName, it.variantid && (variantNames.get(it.variantid) || it.variantid), it.transferqty),
           remarks: t.narration || "-",
         }))
     );
-  }, [transfers, appliedFilters.product, branchNames, variantNames]);
+  }, [transfers, appliedFilters.product, branchNames, variantNames, productName]);
 
   const productAdjustments = useMemo(() => {
     if (!appliedFilters.product) return [];
@@ -315,14 +392,17 @@ const ProductStatementReport: React.FC = () => {
           date: formatDateDMY(adj.adjustmentdate || adj.createdAt),
           dateYMD: normalizeToYMD(adj.adjustmentdate || adj.createdAt),
           party: "-",
+          paymentType: "-",
           quantity: sign * (it.quantity || 0),
           rate: it.rate ?? "-",
+          discount: "-",
+          status: "-",
           amount: sign * (it.amount || 0),
-          variant: (it.variantid && variantNames.get(it.variantid)) || it.variantid || "-",
+          product: productLine(productName, it.variantid && (variantNames.get(it.variantid) || it.variantid), it.quantity),
           remarks: [adj.type, adj.reason].filter(Boolean).join(" — ") || "-",
         }));
     });
-  }, [adjustments, appliedFilters.product, variantNames]);
+  }, [adjustments, appliedFilters.product, variantNames, productName]);
 
   const completeStatement = useMemo(() => {
     const combined = [
@@ -363,74 +443,113 @@ const ProductStatementReport: React.FC = () => {
     case "Complete Statement":
       tableData = completeStatement;
       columns = [
+        { label: "Seq No", key: "seqNo" },
         { label: "Type", key: "transactionType" },
         { label: "Invoice/Ref No", key: "invoiceNo" },
         { label: "Date", key: "date" },
         { label: "Party", key: "party" },
-        { label: "Variant", key: "variant" },
+        { label: "Payment Type", key: "paymentType" },
+        { label: "Product", key: "product" },
         { label: "Qty", key: "quantity", numeric: true },
         { label: "Rate (₹)", key: "rate", numeric: true },
+        { label: "Discount (₹)", key: "discount", numeric: true },
         { label: "Amount (₹)", key: "amount", numeric: true },
+        { label: "Status", key: "status" },
+        { label: "Remarks", key: "remarks" },
+      ];
+      break;
+    case "Sales Orders":
+      tableData = filterByDateRange(productSalesOrders);
+      columns = [
+        { label: "Seq No", key: "seqNo" },
+        { label: "Order No", key: "invoiceNo" },
+        { label: "Date", key: "date" },
+        { label: "Party", key: "party" },
+        { label: "Payment Type", key: "paymentType" },
+        { label: "Product", key: "product" },
+        { label: "Qty", key: "quantity", numeric: true },
+        { label: "Rate (₹)", key: "rate", numeric: true },
+        { label: "Discount (₹)", key: "discount", numeric: true },
+        { label: "Amount (₹)", key: "amount", numeric: true },
+        { label: "Status", key: "status" },
+        { label: "Invoice No", key: "invoiceRef" },
         { label: "Remarks", key: "remarks" },
       ];
       break;
     case "Sales Invoices":
       tableData = filterByDateRange(productSalesInvoices);
       columns = [
-        { label: "Invoice No", key: "invoiceNo" },
+        { label: "Seq No", key: "seqNo" },
+        { label: "Bill No", key: "invoiceNo" },
         { label: "Date", key: "date" },
-        { label: "Customer", key: "party" },
-        { label: "Variant", key: "variant" },
+        { label: "Party A/c", key: "party" },
+        { label: "Payment Type", key: "paymentType" },
+        { label: "Product", key: "product" },
         { label: "Qty", key: "quantity", numeric: true },
         { label: "Rate (₹)", key: "rate", numeric: true },
+        { label: "Discount (₹)", key: "discount", numeric: true },
         { label: "Amount (₹)", key: "amount", numeric: true },
+        { label: "Status", key: "status" },
       ];
       break;
     case "Purchase Invoices":
       tableData = filterByDateRange(productPurchaseInvoices);
       columns = [
-        { label: "Invoice No", key: "invoiceNo" },
+        { label: "Seq No", key: "seqNo" },
+        { label: "Bill No", key: "invoiceNo" },
         { label: "Date", key: "date" },
-        { label: "Vendor", key: "party" },
-        { label: "Variant", key: "variant" },
+        { label: "Party A/c", key: "party" },
+        { label: "Payment Type", key: "paymentType" },
+        { label: "Product", key: "product" },
         { label: "Qty", key: "quantity", numeric: true },
         { label: "Rate (₹)", key: "rate", numeric: true },
+        { label: "Discount (₹)", key: "discount", numeric: true },
         { label: "Amount (₹)", key: "amount", numeric: true },
+        { label: "Status", key: "status" },
       ];
       break;
     case "Sales Returns":
       tableData = filterByDateRange(productSalesReturns);
       columns = [
-        { label: "Return No", key: "invoiceNo" },
+        { label: "Seq No", key: "seqNo" },
+        { label: "CN No", key: "invoiceNo" },
         { label: "Date", key: "date" },
-        { label: "Customer", key: "party" },
-        { label: "Variant", key: "variant" },
+        { label: "Party", key: "party" },
+        { label: "Payment Type", key: "paymentType" },
+        { label: "Product", key: "product" },
         { label: "Qty", key: "quantity", numeric: true },
         { label: "Rate (₹)", key: "rate", numeric: true },
+        { label: "Discount (₹)", key: "discount", numeric: true },
         { label: "Amount (₹)", key: "amount", numeric: true },
+        { label: "Status", key: "status" },
         { label: "Remarks", key: "remarks" },
       ];
       break;
     case "Purchase Returns":
       tableData = filterByDateRange(productPurchaseReturns);
       columns = [
-        { label: "Return No", key: "invoiceNo" },
+        { label: "Seq No", key: "seqNo" },
+        { label: "DN No", key: "invoiceNo" },
         { label: "Date", key: "date" },
-        { label: "Vendor", key: "party" },
-        { label: "Variant", key: "variant" },
+        { label: "Party", key: "party" },
+        { label: "Payment Type", key: "paymentType" },
+        { label: "Product", key: "product" },
         { label: "Qty", key: "quantity", numeric: true },
         { label: "Rate (₹)", key: "rate", numeric: true },
+        { label: "Discount (₹)", key: "discount", numeric: true },
         { label: "Amount (₹)", key: "amount", numeric: true },
+        { label: "Status", key: "status" },
         { label: "Remarks", key: "remarks" },
       ];
       break;
     case "Stock Transfers":
       tableData = filterByDateRange(productTransfers);
       columns = [
+        { label: "Seq No", key: "seqNo" },
         { label: "Transfer ID", key: "invoiceNo" },
         { label: "Date", key: "date" },
         { label: "Branch Transfer", key: "party" },
-        { label: "Variant", key: "variant" },
+        { label: "Product", key: "product" },
         { label: "Qty", key: "quantity", numeric: true },
         { label: "Remarks", key: "remarks" },
       ];
@@ -438,14 +557,17 @@ const ProductStatementReport: React.FC = () => {
     case "Stock Adjustments":
       tableData = filterByDateRange(productAdjustments);
       columns = [
+        { label: "Seq No", key: "seqNo" },
         { label: "Adjustment ID", key: "invoiceNo" },
         { label: "Date", key: "date" },
-        { label: "Variant", key: "variant" },
+        { label: "Product", key: "product" },
         { label: "Adjustment Qty", key: "quantity", numeric: true },
         { label: "Reason", key: "remarks" },
       ];
       break;
   }
+
+  tableData = tableData.map((r, i) => ({ ...r, seqNo: i + 1 }));
 
   filterFields = [
     { name: "product", label: "Select Product", type: "select", options: productOptions, searchable: true, required: true },

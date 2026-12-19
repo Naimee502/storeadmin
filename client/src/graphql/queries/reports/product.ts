@@ -13,17 +13,20 @@ export const PRODUCT_REPORT_PRODUCT_OPTIONS = gql`
   }
 `;
 
-const INVOICE_FIELDS = `
+const invoiceFields = (unit: string) => `
   id
   billnumber
   billdate
+  paymenttype
   partyacc { id accountname mobile city }
   productservice {
     productserviceid { id }
     variantid { id name }
+    ${unit} { id unitname }
     qty
     rate
     amount
+    discount
   }
   cancelStatus
   cancelledAt
@@ -33,7 +36,7 @@ const INVOICE_FIELDS = `
 export const PRODUCT_REPORT_SALES_INVOICES = gql`
   query ProductReportSalesInvoices($filter: SalesInvoiceFilterInput) {
     getSalesInvoices(filter: $filter) {
-      ${INVOICE_FIELDS}
+      ${invoiceFields("salesunitid")}
     }
   }
 `;
@@ -41,23 +44,52 @@ export const PRODUCT_REPORT_SALES_INVOICES = gql`
 export const PRODUCT_REPORT_PURCHASE_INVOICES = gql`
   query ProductReportPurchaseInvoices($filter: PurchaseInvoiceFilterInput) {
     getPurchaseInvoices(filter: $filter) {
-      ${INVOICE_FIELDS}
+      ${invoiceFields("purchaseunitid")}
     }
   }
 `;
 
-const RETURN_FIELDS = `
+// Sales orders with their status, converted ones included.
+export const PRODUCT_REPORT_SALES_ORDERS = gql`
+  query ProductReportSalesOrders($filter: SalesOrderFilterInput) {
+    getSalesOrders(filter: $filter) {
+      id
+      billnumber
+      billdate
+      partyacc { id accountname mobile city }
+      productservice {
+        productserviceid { id }
+        variantid { id name }
+        salesunitid { id unitname }
+        qty
+        rate
+        amount
+        discount
+      }
+      paymenttype
+      orderStatus
+      isConverted
+      invoicenumber
+      cancelReason
+    }
+  }
+`;
+
+const returnFields = (unit: string) => `
   id
   billnumber
   returndate
   reason
+  paymenttype
   partyacc { id accountname mobile city }
   productservice {
     productserviceid { id }
     variantid { id name }
+    ${unit} { id unitname }
     qty
     rate
     amount
+    discount
   }
   createdAt
 `;
@@ -65,7 +97,7 @@ const RETURN_FIELDS = `
 export const PRODUCT_REPORT_SALES_RETURNS = gql`
   query ProductReportSalesReturns($filter: SalesReturnFilterInput) {
     getSalesReturns(filter: $filter) {
-      ${RETURN_FIELDS}
+      ${returnFields("salesunitid")}
     }
   }
 `;
@@ -73,7 +105,7 @@ export const PRODUCT_REPORT_SALES_RETURNS = gql`
 export const PRODUCT_REPORT_PURCHASE_RETURNS = gql`
   query ProductReportPurchaseReturns($filter: PurchaseReturnFilterInput) {
     getPurchaseReturns(filter: $filter) {
-      ${RETURN_FIELDS}
+      ${returnFields("purchaseunitid")}
     }
   }
 `;
