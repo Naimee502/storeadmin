@@ -58,8 +58,9 @@ export const buildLeadFile = async (leads: any[], format: "xlsx" | "csv"): Promi
   ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4F46E5" } };
   rows.forEach((r) => ws.addRow(r));
 
-  // Dropdown lists on a hidden sheet, so long lists still work.
-  const lists = wb.addWorksheet("Lists", { state: "veryHidden" });
+  // Short lists go in the cell rule itself (Apple Numbers reads only those); a list over Excel's
+  // 255-character limit points at the Lists sheet, which Excel and Google Sheets show as a dropdown.
+  const lists = wb.addWorksheet("Lists");
   const listCols: [Key, string[]][] = [
     ["businesstype", BUSINESS_TYPE_OPTIONS.map((o) => o.label)],
     ["source", LEAD_SOURCES],
@@ -69,11 +70,12 @@ export const buildLeadFile = async (leads: any[], format: "xlsx" | "csv"): Promi
     const col = String.fromCharCode(65 + i);
     values.forEach((v, r) => (lists.getCell(`${col}${r + 1}`).value = v));
     const at = COLUMNS.findIndex((c) => c.key === key) + 1;
+    const inline = `"${values.join(",")}"`;
     for (let r = 2; r <= MAX_ROWS + 1; r++) {
       ws.getCell(r, at).dataValidation = {
         type: "list",
         allowBlank: true,
-        formulae: [`Lists!$${col}$1:$${col}$${values.length}`],
+        formulae: [inline.length <= 250 ? inline : `Lists!$${col}$1:$${col}$${values.length}`],
         // Source may be anything; the others must be on the list.
         showErrorMessage: key !== "source",
         errorTitle: "Pick from the list",
