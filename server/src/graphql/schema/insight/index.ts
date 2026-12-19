@@ -238,6 +238,8 @@ export const insightTypeDefs = gql`
     costMissing: Int!
     "Lines costed at the product's purchase rate (no purchase bill up to the sale date)."
     masterRateLines: Int
+    "Goods lines sold (and returned) in the row, the base for masterRateLines and costMissing."
+    costLines: Int
   }
 
   extend type Query {

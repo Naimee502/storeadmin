@@ -130,7 +130,11 @@ const AccountingFinanceReports: React.FC = () => {
             costRate: r.soldQty ? (r.cost / r.soldQty).toFixed(2) : "-",
             remarks: [
                 r.costMissing ? `No cost on ${r.costMissing} line(s): set the product's purchase rate` : "",
-                r.masterRateLines ? "No purchase bill: cost from product purchase rate" : "",
+                r.masterRateLines
+                    ? r.masterRateLines >= (r.costLines || 0)
+                        ? "No purchase bill: cost from product purchase rate"
+                        : `${r.masterRateLines} of ${r.costLines} sales were before the first purchase bill: those use the product purchase rate`
+                    : "",
             ].filter(Boolean).join(" · ") || "Cost from purchase bills",
         }));
     }, [profitData, profitError, profitGroups]);

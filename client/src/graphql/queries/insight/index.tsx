@@ -127,6 +127,7 @@ export const GET_PROFIT_REPORT = gql`
       stockNow
       costMissing
       masterRateLines
+      costLines
     }
   }
 `;

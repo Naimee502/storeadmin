@@ -343,7 +343,7 @@ export type ProfitGroup = "product" | "category" | "party" | "staff" | "month";
 export type CostMethod = "average" | "last" | "master";
 export type ProfitRow = {
   key: string; name: string; product?: string; category?: string; party?: string; staff?: string; soldQty: number; sales: number; cost: number; profit: number; margin: number;
-  purchasedQty: number; purchaseAmount: number; stockNow: number; costMissing: number; masterRateLines: number;
+  purchasedQty: number; purchaseAmount: number; stockNow: number; costMissing: number; masterRateLines: number; costLines: number;
 };
 
 /** Profit on what was sold: sale value (before GST, after discounts) less the cost of those units. */
@@ -432,7 +432,7 @@ export async function profitReport(scope: Scope, from: string, to: string, group
     const g = groupBy.map((d) => parts[d]).join("|");
     if (!acc.has(g)) {
       partsByKey.set(g, parts);
-      acc.set(g, { key: g, name: "", soldQty: 0, sales: 0, cost: 0, profit: 0, margin: 0, purchasedQty: 0, purchaseAmount: 0, stockNow: 0, costMissing: 0, masterRateLines: 0 });
+      acc.set(g, { key: g, name: "", soldQty: 0, sales: 0, cost: 0, profit: 0, margin: 0, purchasedQty: 0, purchaseAmount: 0, stockNow: 0, costMissing: 0, masterRateLines: 0, costLines: 0 });
     }
     return acc.get(g)!;
   };
@@ -449,6 +449,7 @@ export async function profitReport(scope: Scope, from: string, to: string, group
     r.soldQty += sign * q;
     r.sales += sign * value;
     if (p.isservice) return;
+    r.costLines += 1;
     const c = unitCost(k, day);
     if (c === null) { r.costMissing += 1; return; }
     r.cost += sign * q * c.c;
