@@ -11,7 +11,7 @@ import { GET_PRODUCTS, GET_ACCOUNT, RESOLVE_PRICE } from '../../../../apollo/que
 import { apolloClient } from '../../../../apollo/client';
 import { formatINR } from '../../../../utils';
 import { addToCart, updateQty, setCartParty } from '../../../../store/slices';
-import { useShowProductStock, useShowProductPrice, usePartyStockVisible, usePartyStockTracked, usePartyStockMap } from '../../../../apollo/hooks/adminsettings';
+import { useShowProductStock, useShowProductPrice, usePartyStockVisible, usePartyStockTracked, usePartyStockMap, useSubCategoryChips } from '../../../../apollo/hooks/adminsettings';
 import type { RootState } from '../../../../store/rootreducer';
 
 const DUMMY_PRODUCTS = [
@@ -69,6 +69,8 @@ export default function StaffCatalog() {
 
   const [search,        setSearch]        = useState('');
   const [category,     setCategory]     = useState<string | null>(null);
+  const [subCategory,  setSubCategory]  = useState<string | null>(null);
+  const subChipsOn = useSubCategoryChips();
   const [selectedUnits, setSelectedUnits] = useState<Record<string, number>>({});
 
   // No limit — the server reads limit=0 as "everything". A fixed page hid
@@ -142,6 +144,20 @@ export default function StaffCatalog() {
     return cats;
   }, [products]);
 
+  const subCategories = useMemo(() => {
+    if (!subChipsOn || !category) return [];
+    const seen = new Set<string>();
+    const subs: { id: string; name: string }[] = [];
+    products.forEach((p: any) => {
+      const sc = p.subcategoryid;
+      if (p.categoryid?.id === category && sc?.id && !seen.has(sc.id)) {
+        seen.add(sc.id);
+        subs.push({ id: sc.id, name: sc.subcategoryname });
+      }
+    });
+    return subs;
+  }, [products, category, subChipsOn]);
+
   // Out-of-stock items can't be added (no Add button), so they sink to the
   // bottom; everything else keeps the server's order (stable sort) — same as
   // the salesman catalogue.
@@ -149,14 +165,15 @@ export default function StaffCatalog() {
     const isOut = (p: any) => (isOutFor(p) ? 1 : 0);
     return products
       .filter((p: any) => {
-        const matchCat    = !category || p.categoryid?.id === category;
+        const matchCat    = (!category || p.categoryid?.id === category)
+                         && (!subCategory || p.subcategoryid?.id === subCategory);
         const matchSearch = !search   || p.name.toLowerCase().includes(search.toLowerCase());
         return matchCat && matchSearch && p.status !== false;
       })
       .map((p: any, i: number) => ({ p, i }))
       .sort((a: any, b: any) => isOut(a.p) - isOut(b.p) || a.i - b.i)
       .map((x: any) => x.p);
-  }, [products, category, search, sellFromMyStock, myStock]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [products, category, subCategory, search, sellFromMyStock, myStock]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cartCount = cartItems.reduce((s, i) => s + i.qty, 0);
 
@@ -347,7 +364,19 @@ export default function StaffCatalog() {
           {[{ id: null, name: 'All' }, ...categories].map((item: any) => {
             const active = category === item.id;
             return (
-              <Pressable key={item.id ?? 'all'} style={[styles.chip, active ? { backgroundColor: colors.brand, borderColor: colors.brand } : { backgroundColor: colors.raisedSurface, borderColor: colors.border }]} onPress={() => setCategory(item.id)}>
+              <Pressable key={item.id ?? 'all'} style={[styles.chip, active ? { backgroundColor: colors.brand, borderColor: colors.brand } : { backgroundColor: colors.raisedSurface, borderColor: colors.border }]} onPress={() => { setCategory(item.id); setSubCategory(null); }}>
+                <Text style={[styles.chipText, { color: active ? colors.onBrand : colors.subText }]}>{item.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+      {subCategories.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipList} style={styles.chipScroll}>
+          {[{ id: null, name: 'All' }, ...subCategories].map((item: any) => {
+            const active = subCategory === item.id;
+            return (
+              <Pressable key={item.id ?? 'all'} style={[styles.chip, active ? { backgroundColor: colors.brand, borderColor: colors.brand } : { backgroundColor: colors.raisedSurface, borderColor: colors.border }]} onPress={() => setSubCategory(item.id)}>
                 <Text style={[styles.chipText, { color: active ? colors.onBrand : colors.subText }]}>{item.name}</Text>
               </Pressable>
             );

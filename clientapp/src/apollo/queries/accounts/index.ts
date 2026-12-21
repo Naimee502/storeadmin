@@ -524,6 +524,7 @@ export const GET_ADMIN_SETTINGS = gql`
       appCatalogBrowseMode
       appCategoryAutoScroll
       appProductAutoScroll
+      appSubCategoryChips
       showPartyLiveLocation
       allowProductImageDownload
       showWhatsappChat

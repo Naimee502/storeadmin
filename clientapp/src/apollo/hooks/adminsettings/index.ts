@@ -385,3 +385,14 @@ export function usePartyStockMap(partyId?: string | null, enabled = true) {
   rows.forEach((r) => { map[`${r.productid}:${r.variantid ?? ''}`] = { qty: Number(r.qty) || 0, unit: r.unitname || '' }; });
   return { map, loaded: !!data };
 }
+
+// Business Settings -> "Sub-category chips in order screen" (appSubCategoryChips).
+export function useSubCategoryChips(): boolean {
+  const adminid = useSelector((s: RootState) => s.tenant.adminId) ?? '';
+  const { data } = useQuery(GET_ADMIN_SETTINGS, {
+    variables: { adminid },
+    skip: !adminid,
+    fetchPolicy: 'cache-and-network',
+  });
+  return (data as any)?.getAdminSettings?.appSubCategoryChips === true;
+}
