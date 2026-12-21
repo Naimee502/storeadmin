@@ -468,6 +468,9 @@ const adminSettingsSchema = new mongoose.Schema(
      */
     appCategoryAutoScroll: { type: Boolean, default: false },
 
+    // Salesman/staff order screen shows a sub-category chip row under the category row.
+    appSubCategoryChips: { type: Boolean },
+
     /**
      * Party Profile (app + website) shows the device's LIVE location (GPS /
      * browser geolocation, turned into an address) below the saved address.

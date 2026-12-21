@@ -36,7 +36,7 @@ const ANON_FIELDS: Record<string, string[]> = {
     "minOrderValue", "onlyWhenDeliveryBoy", "paymentTypes", "priority", "value",
   ],
   AdminSettings: [
-    "id", "allowProductImageDownload", "branchWiseMasters", "appCatalogBrowseMode", "appCategoryAutoScroll", "appProductAutoScroll",
+    "id", "allowProductImageDownload", "branchWiseMasters", "appCatalogBrowseMode", "appCategoryAutoScroll", "appProductAutoScroll", "appSubCategoryChips",
     "appProductImageRatio", "attendanceSelfieRequired", "brandLogo", "deliveryMode", "displayProductPriceOnWebsite",
     "displayStockOnWebsite", "doubleDisplayPrice", "enablePaymentDiscountCommission", "geoFenceEnabled",
     "geoFenceRadiusM", "heroBannerSlides", "partyManagesDownline", "printShowPartyBalance", "privacyPolicyUrl",

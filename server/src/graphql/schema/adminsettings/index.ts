@@ -244,6 +244,7 @@ export const adminSettingsTypeDefs = gql`
     appCatalogBrowseMode: Boolean
     # App Home/Shop category row auto-scrolls sideways. Off by default.
     appCategoryAutoScroll: Boolean
+    appSubCategoryChips: Boolean
     appProductAutoScroll: Boolean
     # Billing-panel login (Admin/Branch/Staff) needs an email OTP. Off by default.
     loginEmailOtp: Boolean
@@ -532,6 +533,7 @@ export const adminSettingsTypeDefs = gql`
     websiteShopInfiniteScroll: Boolean
     appCatalogBrowseMode: Boolean
     appCategoryAutoScroll: Boolean
+    appSubCategoryChips: Boolean
     appProductAutoScroll: Boolean
     loginEmailOtp: Boolean
     loginTabs: [String]
