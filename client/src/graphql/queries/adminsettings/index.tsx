@@ -105,6 +105,7 @@ const SETTINGS_FIELDS = `
   appCatalogBrowseMode
   appCategoryAutoScroll
   appProductAutoScroll
+  appSubCategoryChips
   showPartyLiveLocation
   loginEmailOtp
   loginTabs
