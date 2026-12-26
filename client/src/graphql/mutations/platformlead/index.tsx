@@ -40,3 +40,20 @@ export const IMPORT_PLATFORM_LEADS = gql`
     }
   }
 `;
+
+export const FIND_PLATFORM_LEADS = gql`
+  mutation FindPlatformLeads($product: String!, $city: String!) {
+    findPlatformLeads(product: $product, city: $city) {
+      company
+      name
+      mobile
+      email
+      city
+      state
+      grade
+      about
+      url
+      exists
+    }
+  }
+`;

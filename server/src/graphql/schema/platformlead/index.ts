@@ -57,6 +57,23 @@ export const platformLeadTypeDefs = gql`
     errors: [PlatformLeadImportError!]!
   }
 
+  "A company AI found on the web; not saved yet."
+  type FoundPlatformLead {
+    company: String!
+    name: String!
+    mobile: String
+    email: String
+    city: String
+    state: String
+    "A7, B5, C2: points from the lead plan."
+    grade: String!
+    about: String
+    "The page it was found on."
+    url: String!
+    "Already in Leads."
+    exists: Boolean!
+  }
+
   extend type Query {
     "Deleted ones when deleted is true."
     getPlatformLeads(deleted: Boolean): [PlatformLead!]!
@@ -69,5 +86,7 @@ export const platformLeadTypeDefs = gql`
     resetPlatformLead(id: ID!): Boolean!
     "Rows from the import file; an existing lead (same mobile, else same email) is updated. dryRun only checks."
     importPlatformLeads(rows: [PlatformLeadInput!]!, dryRun: Boolean): PlatformLeadImportResult!
+    "Searches the web for companies; saves nothing."
+    findPlatformLeads(product: String!, city: String!): [FoundPlatformLead!]!
   }
 `;

@@ -99,7 +99,7 @@ const limitLogin = async (field: string, args: any, context: any, run: () => any
 const PLATFORM = new Set([
   "getAdminByEmail", "getDeletedAdmins", "getPendingSubscriptions",
   "createAdmin", "deleteAdmin", "resetAdmin", "approveSubscription", "rejectSubscription",
-  "getPlatformLeads", "addPlatformLead", "editPlatformLead", "deletePlatformLead", "resetPlatformLead", "importPlatformLeads",
+  "getPlatformLeads", "addPlatformLead", "editPlatformLead", "deletePlatformLead", "resetPlatformLead", "importPlatformLeads", "findPlatformLeads",
 ]);
 
 // Fields acting on one record by `id`: the record must belong to the caller's business.

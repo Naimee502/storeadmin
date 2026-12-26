@@ -11,7 +11,7 @@ export const LEAD_STAGES = [
   { value: "won", label: "Won" },
   { value: "lost", label: "Lost" },
 ];
-export const LEAD_SOURCES = ["Google", "Facebook", "Instagram", "WhatsApp", "Referral", "Website", "IndiaMART", "Call", "Manual"];
+export const LEAD_SOURCES = ["Google", "Facebook", "Instagram", "WhatsApp", "Referral", "Website", "IndiaMART", "AI Search", "Call", "Manual"];
 
 const COLUMNS = [
   { key: "company", header: "Company", width: 28 },

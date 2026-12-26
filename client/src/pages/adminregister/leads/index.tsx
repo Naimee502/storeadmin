@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery } from "@apollo/client";
 import { saveAs } from "file-saver";
-import { Users } from "lucide-react";
+import { Sparkles, Users } from "lucide-react";
 import LoginLayout from "../../../layouts/login";
 import DataTable from "../../../components/datatable";
 import Modal from "../../../components/modal";
@@ -10,6 +10,7 @@ import FormField from "../../../components/formfiled";
 import Button from "../../../components/button";
 import ImportDialog, { type ImportStage, type ImportSummary } from "../../../components/importdialog";
 import type { RowError } from "../../../utils/excel/importproducts";
+import FindLeads from "./findleads";
 import { useAppDispatch } from "../../../redux/hooks";
 import { showMessage } from "../../../redux/slices/message";
 import { clearPlatformKey } from "../../../graphql/platformkey";
@@ -41,6 +42,7 @@ const PlatformLeads = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const set = (k: keyof Form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const toast = (message: string, type: "success" | "error" = "success") => dispatch(showMessage({ message, type }));
 
@@ -231,9 +233,14 @@ const PlatformLeads = () => {
             }
           }}
           toolbarActions={
-            <Button type="button" variant="outline" icon={<Users size={14} />} onClick={() => navigate("/adminregister/list")}>
-              Manage Admins
-            </Button>
+            <>
+              <Button type="button" variant="outline" icon={<Sparkles size={14} />} onClick={() => setFindOpen(true)}>
+                Find with AI
+              </Button>
+              <Button type="button" variant="outline" icon={<Users size={14} />} onClick={() => navigate("/adminregister/list")}>
+                Manage Admins
+              </Button>
+            </>
           }
           isLoading={loading && !leads.length}
         />
@@ -265,6 +272,8 @@ const PlatformLeads = () => {
             </div>
           </div>
         </Modal>
+
+        <FindLeads isOpen={findOpen} onClose={() => setFindOpen(false)} onAdded={refetch} />
 
         <ImportDialog
           isOpen={importOpen}

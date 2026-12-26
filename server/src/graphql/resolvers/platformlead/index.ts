@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 import { PlatformLead, PLATFORM_LEAD_STAGES } from "../../../models/platformlead";
 import { TenantError } from "../../../utils/tenant";
+import { findLeads } from "../../../utils/leadfinder";
 
 // Platform-owner only: the auth guard lets these through with the platform key alone.
 
@@ -95,6 +96,8 @@ export const platformLeadResolvers = {
 
     resetPlatformLead: async (_: any, { id }: any) =>
       !!(await PlatformLead.findOneAndUpdate({ _id: id, status: false }, { $set: { status: true } })),
+
+    findPlatformLeads: (_: any, { product, city }: any) => findLeads(product, city),
 
     importPlatformLeads: async (_: any, { rows, dryRun }: any) => {
       const list: any[] = Array.isArray(rows) ? rows : [];
