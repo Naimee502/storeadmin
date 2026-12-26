@@ -23,6 +23,13 @@ const itemFields = (unit: string) => `
   }
   totaldiscount @include(if: $withItems)
   totalgst @include(if: $withItems)
+  othercharges @include(if: $withItems) {
+    ledgerid { id ledgername }
+    ledgername
+    gstpercent
+    totalamount
+    remarks
+  }
 `;
 
 export const PARTY_REPORT_SALES_INVOICES = gql`
