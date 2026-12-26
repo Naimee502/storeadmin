@@ -49,7 +49,7 @@ const chargeLinesOf = (charges: any[]): ChargeLine[] =>
     amount: Number(c.totalamount).toFixed(2),
   }));
 
-/** Particulars cell: bill no with total qty and products total, each item, then bill discount, GST and other charges. */
+/** Particulars cell: bill no, each item, total qty and products total, then bill discount, GST and other charges. */
 const renderParticulars = (row: any) =>
   row.itemLines?.length ? (
     // Fixed qty / rate widths keep the columns lined up from row to row.
@@ -57,12 +57,7 @@ const renderParticulars = (row: any) =>
       <colgroup><col /><col className="w-24" /><col className="w-20" /></colgroup>
       <tbody>
         <tr>
-          <td colSpan={3} className="pb-1">
-            <div className="flex justify-between gap-3 whitespace-nowrap font-medium">
-              <span>Bill No {row.ref}</span>
-              <span className="tabular-nums">Total Qty: {row.itemQty} &nbsp; Total: ₹{row.itemTotal}</span>
-            </div>
-          </td>
+          <td colSpan={3} className="pb-1 whitespace-nowrap font-medium">Bill No {row.ref}</td>
         </tr>
         {row.itemLines.map((l: ItemLine, i: number) => (
           <tr key={i} className="align-top">
@@ -74,6 +69,11 @@ const renderParticulars = (row: any) =>
             <td className="text-right tabular-nums">{l.rate}</td>
           </tr>
         ))}
+        <tr>
+          <td colSpan={3} className="py-1 text-right whitespace-nowrap font-medium tabular-nums">
+            Total Qty: {row.itemQty} &nbsp; Total: ₹{row.itemTotal}
+          </td>
+        </tr>
         {Number(row.itemDiscount) > 0 ? (
           <tr className="text-slate-500"><td className="pr-6">Bill Discount</td><td /><td className="text-right tabular-nums">{row.itemDiscount}</td></tr>
         ) : null}
@@ -111,11 +111,12 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
       ...(o.withItems && numOf(row.gst) ? [["GST", inr(numOf(row.gst))]] : []),
       ...(o.withItems ? ((row.chargeLines || []) as ChargeLine[]).map((c) => [c.name, inr(numOf(c.amount))]) : []),
     ];
+    const totals = items.length
+      ? `<tr class="sub"><td colspan="3">Total Qty: ${escHtml(row.itemQty)}&nbsp;&nbsp; Total: ${inr(numOf(row.itemTotal))}</td></tr>` : "";
     const lines = items.map((l) =>
       `<tr><td class="in">${escHtml(l.name)}${l.variant ? ` <span class="vr">${escHtml(l.variant)}</span>` : ""}</td><td class="q qt">${escHtml(l.qty)}</td><td class="q rt">${escHtml(l.rate)}</td></tr>`).join("")
-      + extra.map(([k, v]) => `<tr class="ex"><td class="in" colspan="2">${escHtml(k)}</td><td class="q rt">${v}</td></tr>`).join("");
-    const totals = items.length ? `<span>Total Qty: ${escHtml(row.itemQty)}&nbsp;&nbsp; Total: ${inr(numOf(row.itemTotal))}</span>` : "";
-    const ref = row.ref ? `<div class="rf"><span>${BILL_TYPES.test(row.txnType || "") ? "Bill No" : "Ref No"}&nbsp;&nbsp;${escHtml(row.ref)}</span>${totals}</div>` : "";
+      + totals + extra.map(([k, v]) => `<tr class="ex"><td class="in" colspan="2">${escHtml(k)}</td><td class="q rt">${v}</td></tr>`).join("");
+    const ref = row.ref ? `<div class="rf">${BILL_TYPES.test(row.txnType || "") ? "Bill No" : "Ref No"}&nbsp;&nbsp;${escHtml(row.ref)}</div>` : "";
     const remark = row.remarks && row.remarks !== "-" ? `<div class="rm">Remarks: ${escHtml(row.remarks)}</div>` : "";
     return `<tr class="en"><td class="dt">${escHtml(row.date)}</td>
       <td><div class="tt">${escHtml(row.txnType)}</div>${ref}${lines ? `<table class="it">${lines}</table>` : ""}${remark}</td>
@@ -144,7 +145,7 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
   td.dt{white-space:nowrap;width:78px;}
   td.am{text-align:right;white-space:nowrap;width:92px;font-variant-numeric:tabular-nums;}
   .tt{font-weight:bold;}
-  .rf{margin:2px 0 4px 12px;width:355px;display:flex;justify-content:space-between;white-space:nowrap;}
+  .rf{margin:2px 0 4px 12px;white-space:nowrap;}
   table.it{border-collapse:collapse;margin-left:12px;table-layout:fixed;width:355px;}
   table.it td{padding:1px 0;}
   table.it td.in{width:190px;padding-right:10px;}
@@ -153,6 +154,7 @@ const printStatement = (o: { company: string; party: string; from: string; to: s
   table.it td.q{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .vr{color:#666;font-size:10px;}
   tr.ex td{color:#555;}
+  tr.sub td{text-align:right;white-space:nowrap;padding:3px 0;font-weight:bold;font-variant-numeric:tabular-nums;}
   .rm{margin:4px 0 0 12px;color:#555;font-style:italic;}
   tr.tot td{font-weight:bold;padding:6px;border-top:1px solid #111;border-bottom:3px double #111;}
   @media print{body{margin:0;}}
@@ -818,8 +820,9 @@ const PartyReports: React.FC = () => {
       const itemQty = Number(items.reduce((s, p) => s + Number(p.qty || 0), 0).toFixed(3));
       const itemTotal = items.reduce((s, p) => s + Number(p.qty || 0) * Number(p.rate || 0), 0).toFixed(2);
       const particulars = [
-        ...(lines.length ? [`Bill No ${ref}   Total Qty: ${itemQty}   Total: ${itemTotal}`] : []),
+        ...(lines.length ? [`Bill No ${ref}`] : []),
         ...lines.map((l) => `${l.name}${l.variant ? ` (${l.variant})` : ""}   ${l.qty} × ${l.rate}`),
+        ...(lines.length ? [`Total Qty: ${itemQty}   Total: ${itemTotal}`] : []),
         ...(Number(itemDiscount) > 0 ? [`Bill Discount ${itemDiscount}`] : []),
         ...(Number(gst) > 0 ? [`GST ${gst}`] : []),
         ...chargeLines.map((c) => `${c.name} ${c.amount}`),
