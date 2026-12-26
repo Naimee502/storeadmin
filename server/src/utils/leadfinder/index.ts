@@ -15,6 +15,11 @@ const text = (v: any) => (v === null || v === undefined ? "" : String(v).trim())
 const phoneKey = (v: any) => text(v).replace(/\D/g, "").slice(-10);
 const companyKey = (v: any) => text(v).toLowerCase().replace(/\b(private|pvt|limited|ltd|llp|co|company)\b/g, "").replace(/[^a-z0-9]/g, "");
 
+/** Company name with common spelling differences removed: Vadalia / Vadaliya, Shree / Shri, Namkeen / Namkeens. */
+export const nameKey = (v: any) =>
+  text(v).toLowerCase().replace(/s\b/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\b(private|pvt|limited|ltd|llp|co|company)\b/g, "")
+    .replace(/[^a-z0-9]/g, "").replace(/iy/g, "i").replace(/ee/g, "i").replace(/oo/g, "u").replace(/w/g, "v").replace(/([a-z])\1/g, "$1");
+
 type Page = { url: string; title: string; body: string };
 
 async function search(key: string, query: string): Promise<Page[]> {
@@ -127,7 +132,7 @@ export async function findLeads(productIn: any, cityIn: any) {
   const saved: any[] = await PlatformLead.find({ cleared: { $ne: true } }).select("company mobile email").lean();
   const phones = new Set(saved.map((s) => phoneKey(s.mobile)).filter((p) => p.length === 10));
   const emails = new Set(saved.map((s) => text(s.email).toLowerCase()).filter(Boolean));
-  const companies = new Set(saved.map((s) => companyKey(s.company)).filter(Boolean));
+  const companies = new Set(saved.map((s) => nameKey(s.company)).filter(Boolean));
 
   const out: any[] = [];
   const seen = new Set<string>();
@@ -135,8 +140,9 @@ export async function findLeads(productIn: any, cityIn: any) {
     const page = pages[Number(l?.page) - 1];
     const company = text(l?.company);
     const key = companyKey(company);
-    if (!page || !key || seen.has(key)) continue;
-    seen.add(key);
+    const name = nameKey(company);
+    if (!page || !key || seen.has(name)) continue;
+    seen.add(name);
     // A number, email or name the page does not show was made up: drop it.
     const digits = page.body.replace(/\D/g, "");
     const lower = page.body.toLowerCase();
@@ -156,7 +162,7 @@ export async function findLeads(productIn: any, cityIn: any) {
       grade: gradeOf(l, !!owner, !!(mobile || email), place),
       about: text(l.about),
       url: page.url,
-      exists: companies.has(key) || (!!mobile && phones.has(mobile)) || (!!email && emails.has(email)),
+      exists: companies.has(name) || (!!mobile && phones.has(mobile)) || (!!email && emails.has(email)),
     });
   }
   return out.sort((a, b) => Number(a.exists) - Number(b.exists) || Number(b.grade.slice(1)) - Number(a.grade.slice(1)));

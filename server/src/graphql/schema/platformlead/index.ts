@@ -84,7 +84,7 @@ export const platformLeadTypeDefs = gql`
     editPlatformLead(id: ID!, input: PlatformLeadInput!): PlatformLead!
     deletePlatformLead(id: ID!): Boolean!
     resetPlatformLead(id: ID!): Boolean!
-    "Rows from the import file; an existing lead (same mobile, else same email) is updated. dryRun only checks."
+    "Rows from the import file; an existing lead (same mobile, else same email, else same company when either has no contact) is updated. dryRun only checks."
     importPlatformLeads(rows: [PlatformLeadInput!]!, dryRun: Boolean): PlatformLeadImportResult!
     "Searches the web for companies; saves nothing."
     findPlatformLeads(product: String!, city: String!): [FoundPlatformLead!]!

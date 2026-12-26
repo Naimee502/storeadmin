@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import { PlatformLead, PLATFORM_LEAD_STAGES } from "../../../models/platformlead";
 import { TenantError } from "../../../utils/tenant";
-import { findLeads } from "../../../utils/leadfinder";
+import { findLeads, nameKey } from "../../../utils/leadfinder";
 
 // Platform-owner only: the auth guard lets these through with the platform key alone.
 
@@ -76,6 +76,12 @@ export const platformLeadResolvers = {
     addPlatformLead: async (_: any, { input }: any) => {
       const c = clean(input || {}, true);
       if (c.error) throw bad(`${c.error.column}: ${c.error.message}`);
+      const phone = phoneKey(c.set.mobile);
+      if (phone || c.set.email) {
+        const saved: any[] = await PlatformLead.find({ status: true }).select("company name mobile email").lean();
+        const same = saved.find((s) => (phone && phoneKey(s.mobile) === phone) || (c.set.email && emailKey(s.email) === c.set.email));
+        if (same) throw bad(`Already in Leads: ${same.company || same.name}.`);
+      }
       return shape((await PlatformLead.create({ ...c.set, stage: c.set.stage || "new" })).toObject());
     },
 
@@ -102,12 +108,18 @@ export const platformLeadResolvers = {
     importPlatformLeads: async (_: any, { rows, dryRun }: any) => {
       const list: any[] = Array.isArray(rows) ? rows : [];
       if (list.length > 5000) throw bad("Import up to 5,000 leads at a time.");
-      const existing: any[] = await PlatformLead.find({ status: true }).select("mobile email").lean();
+      const existing: any[] = await PlatformLead.find({ status: true }).select("company mobile email").lean();
       const byPhone = new Map<string, string>();
       const byEmail = new Map<string, string>();
+      // By company name, used only when the row or the saved lead has no mobile and no email.
+      const byName = new Map<string, string>();
+      const byNameBare = new Map<string, string>();
       existing.forEach((e) => {
         if (phoneKey(e.mobile).length === 10) byPhone.set(phoneKey(e.mobile), String(e._id));
         if (e.email) byEmail.set(emailKey(e.email), String(e._id));
+        const n = nameKey(e.company);
+        if (n) byName.set(n, String(e._id));
+        if (n && !e.mobile && !e.email) byNameBare.set(n, String(e._id));
       });
 
       const errors: any[] = [];
@@ -119,12 +131,14 @@ export const platformLeadResolvers = {
         const c = clean(input || {}, true);
         if (c.error) return errors.push({ row, ...c.error });
         const p = phoneKey(c.set.mobile);
-        const key = p.length === 10 ? `p:${p}` : c.set.email ? `e:${emailKey(c.set.email)}` : "";
+        const n = nameKey(c.set.company);
+        const key = p.length === 10 ? `p:${p}` : c.set.email ? `e:${emailKey(c.set.email)}` : n ? `n:${n}` : "";
         if (key && seen.has(key)) {
-          return errors.push({ row, column: p.length === 10 ? "Mobile" : "Email", value: c.set.mobile || c.set.email, message: `Same lead is on row ${seen.get(key)} too.` });
+          return errors.push({ row, column: p.length === 10 ? "Mobile" : c.set.email ? "Email" : "Company", value: c.set.mobile || c.set.email || c.set.company, message: `Same lead is on row ${seen.get(key)} too.` });
         }
         if (key) seen.set(key, row);
-        const id = (p.length === 10 && byPhone.get(p)) || (c.set.email && byEmail.get(emailKey(c.set.email)));
+        const id = (p.length === 10 && byPhone.get(p)) || (c.set.email && byEmail.get(emailKey(c.set.email)))
+          || (n && (c.set.mobile || c.set.email ? byNameBare : byName).get(n));
         if (id && seen.has(`id:${id}`)) {
           return errors.push({ row, column: "Mobile", value: c.set.mobile || c.set.email || "", message: `Matches the same saved lead as row ${seen.get(`id:${id}`)}.` });
         }
