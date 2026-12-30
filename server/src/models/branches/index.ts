@@ -53,6 +53,14 @@ branchSchema.index({ admin: 1, branchcode: 1 }, { unique: true });
 branchSchema.index({ admin: 1, mobile: 1 }, { unique: true });
 branchSchema.index({ admin: 1, email: 1 }, { unique: true });
 
+/** Next #BRC code of a business. */
+export const nextBranchCode = async (admin: any): Promise<string> => {
+  const last: any = await mongoose.model('Branch').findOne({ admin, branchcode: { $regex: /^#BRC\d{4}$/ } })
+    .sort({ branchcode: -1 }).select("branchcode").lean();
+  const n = last ? parseInt(last.branchcode.replace('#BRC', ''), 10) + 1 : 1;
+  return `#BRC${String(n).padStart(4, '0')}`;
+};
+
 branchSchema.pre('save', async function (next) {
   try {
     const Branch = mongoose.model('Branch');
@@ -72,17 +80,7 @@ branchSchema.pre('save', async function (next) {
 
     // Auto-generate branch code
     if (!this.branchcode) {
-      const lastBranch = await Branch.findOne({
-        admin: this.admin,
-        branchcode: { $regex: /^#BRC\d{4}$/ }
-      }).sort({ branchcode: -1 }).exec();
-
-      let nextNumber = 1;
-      if (lastBranch?.branchcode) {
-        const lastNumber = parseInt(lastBranch.branchcode.replace('#BRC', ''), 10);
-        if (!isNaN(lastNumber)) nextNumber = lastNumber + 1;
-      }
-      this.branchcode = `#BRC${nextNumber.toString().padStart(4, '0')}`;
+      this.branchcode = await nextBranchCode(this.admin);
     }
 
     next();

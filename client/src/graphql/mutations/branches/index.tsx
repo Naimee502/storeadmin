@@ -35,6 +35,7 @@ export const EDIT_BRANCH = gql`
   mutation EditBranch($id: ID!, $input: BranchInput!) {
     editBranch(id: $id, input: $input) {
       id
+      isMain
       branchcode
       branchname
       mobile

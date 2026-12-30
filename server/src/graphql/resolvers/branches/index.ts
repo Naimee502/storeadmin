@@ -1,4 +1,4 @@
-import { Branch } from "../../../models/branches";
+import { Branch, nextBranchCode } from "../../../models/branches";
 import { ApolloError } from "apollo-server-express";
 import { subscriptionEnded } from "../../../utils/subscription";
 import { generateTokens, sendRefreshToken } from "../../../utils/auth";
@@ -123,6 +123,19 @@ export const branchResolvers = {
     editBranch: async (_: any, { id, input }: any) => {
       // A blank password on edit keeps the current one.
       if (input && (input.password === "" || input.password == null)) delete input.password;
+      const email = String(input?.email || "").trim();
+      const mobile = String(input?.mobile || "").trim();
+      if (email && mobile && input.password) {
+        const cur: any = await Branch.findById(id).select("isMain admin").lean();
+        // Main given its own login becomes a normal branch; its id, and so all its data, stays.
+        if (cur?.isMain) {
+          return await Branch.findByIdAndUpdate(
+            id,
+            { $set: { ...input, email, mobile, branchcode: await nextBranchCode(cur.admin) }, $unset: { isMain: 1 } },
+            { new: true },
+          ).populate('admin');
+        }
+      }
       return await Branch.findByIdAndUpdate(id, input, { new: true }).populate('admin');
     },
 

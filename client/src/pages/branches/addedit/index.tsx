@@ -22,8 +22,10 @@ const AddEditBranch = () => {
   const { admin } = useAppSelector((state) => state.auth);
 
   const { data } = useBranchByIDQuery(id || "");
-  // The automatic Main branch has no login: no email, mobile or password to edit.
+  // The automatic Main branch has no login until the owner gives it one; then it is a normal branch.
   const isMain = !!data?.getBranch?.isMain;
+  const [ownLogin, setOwnLogin] = useState(false);
+  const hasLogin = !isMain || ownLogin;
   const bw = useBranchWise();
 
   useEffect(() => {
@@ -31,8 +33,9 @@ const AddEditBranch = () => {
       const branch = data.getBranch;
       setFormData({
         branchname: branch.branchname || "",
-        mobile: branch.mobile || "",
-        password: branch.password || "",
+        // Main holds placeholder contacts only.
+        mobile: branch.isMain ? "" : branch.mobile || "",
+        password: branch.isMain ? "" : branch.password || "",
         logo: branch.logo || "",
         imageurl: branch.imageurl || "",
         location: branch.location || "",
@@ -40,7 +43,7 @@ const AddEditBranch = () => {
         city: branch.city || "",
         pincode: branch.pincode || "",
         phone: branch.phone || "",
-        email: branch.email || "",
+        email: branch.isMain ? "" : branch.email || "",
         gstin: branch.gstin || "",
         state: branch.state || "",
         legalName: branch.legalName || "",
@@ -90,9 +93,9 @@ const AddEditBranch = () => {
   const validate = () => {
     const newErrors: { [key: string]: string } = {};
     if (!formData.branchname.trim()) newErrors.branchname = "Branch name is required";
-    if (!isMain && !formData.mobile.trim()) newErrors.mobile = "Mobile number is required";
-    if (!isMain && !formData.email.trim()) newErrors.email = "Email is required";
-    if (!isEdit && !formData.password.trim()) newErrors.password = "Password is required";
+    if (hasLogin && !formData.mobile.trim()) newErrors.mobile = "Mobile number is required";
+    if (hasLogin && !formData.email.trim()) newErrors.email = "Email is required";
+    if ((!isEdit || (isMain && ownLogin)) && !formData.password.trim()) newErrors.password = "Password is required";
     return newErrors;
   };
 
@@ -133,7 +136,7 @@ const AddEditBranch = () => {
 
     const payload = {
       branchname: formData.branchname,
-      ...(isMain ? {} : { mobile: formData.mobile, password: formData.password, email: formData.email }),
+      ...(!hasLogin ? {} : { mobile: formData.mobile, password: formData.password, email: formData.email }),
       logo: formData.logo,
       imageurl: uploadedUrl,
       location: formData.location,
@@ -187,11 +190,17 @@ const AddEditBranch = () => {
           <div className="space-y-3">
             <FormSection title="Branch details" cols={3}>
               <FormField label="Branch Name" name="branchname" required value={formData.branchname} onChange={handleChange} icon={<FaStore />} placeholder="e.g. Tragad" error={errors.branchname} />
-              {!isMain && <FormField label="Mobile Number" name="mobile" required value={formData.mobile} onChange={handleChange} icon={<FaMobileAlt />} placeholder="10-digit mobile" error={errors.mobile} />}
-              {!isMain && <FormField label="Email" name="email" type="email" required value={formData.email} onChange={handleChange} icon={<FaEnvelope />} placeholder="branch@email.com" error={errors.email} />}
-              {!isMain && <FormField label="Password" name="password" type="password" required={!isEdit} value={formData.password} onChange={handleChange} icon={<FaLock />} placeholder={isEdit ? "Leave blank to keep it" : "Login password"} error={errors.password} noAutofill />}
+              {hasLogin && <FormField label="Mobile Number" name="mobile" required value={formData.mobile} onChange={handleChange} icon={<FaMobileAlt />} placeholder="10-digit mobile" error={errors.mobile} />}
+              {hasLogin && <FormField label="Email" name="email" type="email" required value={formData.email} onChange={handleChange} icon={<FaEnvelope />} placeholder="branch@email.com" error={errors.email} />}
+              {hasLogin && <FormField label="Password" name="password" type="password" required={!isEdit || isMain} value={formData.password} onChange={handleChange} icon={<FaLock />} placeholder={isEdit && !isMain ? "Leave blank to keep it" : "Login password"} error={errors.password} noAutofill />}
               <FormField label="Location" name="location" value={formData.location} onChange={handleChange} icon={<FaMapMarkerAlt />} placeholder="Area / locality" />
               <FormField label="Phone Number" name="phone" type="tel" value={formData.phone} onChange={handleChange} icon={<FaPhone />} placeholder="Landline (optional)" />
+              {isMain && (
+                <Span cols={2}>
+                  <FormSwitch label="Give this branch its own login" name="ownlogin" checked={ownLogin} onChange={setOwnLogin} />
+                  <p className="text-[12px] text-slate-500">On saving it becomes a normal branch with its own login and GST details. Its data stays; this cannot be turned back.</p>
+                </Span>
+              )}
             </FormSection>
 
             <FormSection title="Address" cols={4}>
