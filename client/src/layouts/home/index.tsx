@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApolloClient } from '@apollo/client';
+import { Link } from 'react-router';
 import Sidebar from '../../components/sidebar';
 import Header from '../../components/header';
 import { FormDensityContext } from '../../components/formpage/density';
@@ -155,6 +156,11 @@ const HomeLayout: React.FC<{ children: React.ReactNode; hideNav?: boolean }> = (
         >
           {/* Compact density for all forms in the panel. */}
           <FormDensityContext.Provider value="compact">
+            {type === "admin" && data?.getBranches?.length === 0 && (
+              <div className="m-4 mb-0 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                No branch yet. <Link to="/branches/addedit" className="font-semibold text-indigo-600 hover:underline">Add your first branch</Link> to start billing and stock.
+              </div>
+            )}
             <div>{children}</div>
           </FormDensityContext.Provider>
         </main>

@@ -143,10 +143,14 @@ branchSchema.plugin(hashPasswordPlugin);
 
 export const Branch = mongoose.model('Branch', branchSchema);
 
-/** A business with no branch gets a hidden "Main" one, so billing works without setting branches up. */
+/**
+ * A business with no branch gets a hidden "Main" one, so billing works without setting branches up.
+ * One registered with several branches adds its own first branch instead.
+ */
 export const ensureMainBranch = async (admin: any) => {
   const Branch = mongoose.model('Branch');
   if (await Branch.exists({ admin: admin._id })) return;
+  if (Number(admin.noOfBranches) > 1) return;
   const id = String(admin._id);
   try {
     await Branch.create({

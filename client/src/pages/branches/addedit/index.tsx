@@ -24,8 +24,6 @@ const AddEditBranch = () => {
   const { data } = useBranchByIDQuery(id || "");
   // The automatic Main branch has no login until the owner gives it one; then it is a normal branch.
   const isMain = !!data?.getBranch?.isMain;
-  const [ownLogin, setOwnLogin] = useState(false);
-  const hasLogin = !isMain || ownLogin;
   const bw = useBranchWise();
 
   useEffect(() => {
@@ -75,6 +73,9 @@ const AddEditBranch = () => {
     admin: "",
   });
 
+  // Main: any login detail filled means all three are wanted.
+  const hasLogin = !isMain || !!(formData.mobile.trim() || formData.email.trim() || formData.password.trim());
+
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   const { addBranchMutation, editBranchMutation } = useBranchMutations();
@@ -95,7 +96,7 @@ const AddEditBranch = () => {
     if (!formData.branchname.trim()) newErrors.branchname = "Branch name is required";
     if (hasLogin && !formData.mobile.trim()) newErrors.mobile = "Mobile number is required";
     if (hasLogin && !formData.email.trim()) newErrors.email = "Email is required";
-    if ((!isEdit || (isMain && ownLogin)) && !formData.password.trim()) newErrors.password = "Password is required";
+    if ((!isEdit || (isMain && hasLogin)) && !formData.password.trim()) newErrors.password = "Password is required";
     return newErrors;
   };
 
@@ -190,15 +191,14 @@ const AddEditBranch = () => {
           <div className="space-y-3">
             <FormSection title="Branch details" cols={3}>
               <FormField label="Branch Name" name="branchname" required value={formData.branchname} onChange={handleChange} icon={<FaStore />} placeholder="e.g. Tragad" error={errors.branchname} />
-              {hasLogin && <FormField label="Mobile Number" name="mobile" required value={formData.mobile} onChange={handleChange} icon={<FaMobileAlt />} placeholder="10-digit mobile" error={errors.mobile} />}
-              {hasLogin && <FormField label="Email" name="email" type="email" required value={formData.email} onChange={handleChange} icon={<FaEnvelope />} placeholder="branch@email.com" error={errors.email} />}
-              {hasLogin && <FormField label="Password" name="password" type="password" required={!isEdit || isMain} value={formData.password} onChange={handleChange} icon={<FaLock />} placeholder={isEdit && !isMain ? "Leave blank to keep it" : "Login password"} error={errors.password} noAutofill />}
+              <FormField label="Mobile Number" name="mobile" required={hasLogin} noAutofill={isEdit} value={formData.mobile} onChange={handleChange} icon={<FaMobileAlt />} placeholder="10-digit mobile" error={errors.mobile} />
+              <FormField label="Email" name="email" type="email" required={hasLogin} noAutofill={isEdit} value={formData.email} onChange={handleChange} icon={<FaEnvelope />} placeholder="branch@email.com" error={errors.email} />
+              <FormField label="Password" name="password" type="password" required={!isEdit || (isMain && hasLogin)} value={formData.password} onChange={handleChange} icon={<FaLock />} placeholder={isEdit && !isMain ? "Leave blank to keep it" : "Login password"} error={errors.password} noAutofill />
               <FormField label="Location" name="location" value={formData.location} onChange={handleChange} icon={<FaMapMarkerAlt />} placeholder="Area / locality" />
               <FormField label="Phone Number" name="phone" type="tel" value={formData.phone} onChange={handleChange} icon={<FaPhone />} placeholder="Landline (optional)" />
               {isMain && (
-                <Span cols={2}>
-                  <FormSwitch label="Give this branch its own login" name="ownlogin" checked={ownLogin} onChange={setOwnLogin} />
-                  <p className="text-[12px] text-slate-500">On saving it becomes a normal branch with its own login and GST details. Its data stays; this cannot be turned back.</p>
+                <Span cols="full">
+                  <p className="text-[12px] text-slate-500">This branch has no login yet. Fill mobile, email and password to make it a normal branch with its own login and GST details; its data stays. This cannot be turned back.</p>
                 </Span>
               )}
             </FormSection>
