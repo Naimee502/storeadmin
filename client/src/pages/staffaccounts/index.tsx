@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { gql, useQuery } from "@apollo/client";
-import { GET_PARTY_CITIES } from "../../graphql/queries/accounts";
+import { useCities } from "../../graphql/hooks/accounts";
 import { useCategoriesQuery } from "../../graphql/hooks/categories";
 import { useBrandsQuery } from "../../graphql/hooks/brands";
 import { useProductGroupsQuery } from "../../graphql/hooks/productgroups";
@@ -165,7 +165,6 @@ const StaffAccounts = () => {
   const limitOn = useAppSelector((s: any) => s.adminsettings?.settings?.salesmanProductLimit === true);
   // Business Settings → "Salesman sees parties of his cities".
   const cityOn = useAppSelector((s: any) => s.adminsettings?.settings?.salesmanAllParties === true && s.adminsettings?.settings?.salesmanCityParties === true);
-  const { data: cityData } = useQuery(GET_PARTY_CITIES, { skip: !cityOn, fetchPolicy: "cache-and-network" });
   // A field the Products form has off is not offered as a selling limit either.
   const productFormPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.products);
   const { data: catData } = useCategoriesQuery();
@@ -202,12 +201,15 @@ const StaffAccounts = () => {
     sellproductids: [],
     cities: [],
   });
-  // Picked cities first, so one no party has yet still shows.
-  const cityOptions = useMemo(() => {
-    const seen = new Map<string, string>();
-    [...formValues.cities, ...(cityData?.getPartyCities || [])].forEach((c: string) => { if (!seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
-    return [...seen.values()].map((c) => ({ label: c, value: c }));
-  }, [formValues.cities, cityData]);
+  const { cityOptions, addCity } = useCities(formValues.cities, !cityOn);
+  const createCity = async (text: string) => {
+    try {
+      const city = await addCity(text);
+      setFormValues((prev) => ({ ...prev, cities: prev.cities.some((c) => c.toLowerCase() === city.toLowerCase()) ? prev.cities : [...prev.cities, city] }));
+    } catch (e: any) {
+      dispatch(showMessage({ message: e?.message || "Could not add the city.", type: "error" }));
+    }
+  };
   const fieldRole = formValues.role === "salesman" || formValues.role === "deliveryboy";
 
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
@@ -704,11 +706,11 @@ const StaffAccounts = () => {
               </>
             )}
 
-            {/* Empty = only his own parties and the ones on his routes. */}
+            {/* Parties of these cities show to him; empty = every party. */}
             {cityOn && formValues.role === "salesman" && (
-              <FormField label="Assigned Cities" name="cities" type="multiselect" searchable creatable placeholder="Own parties only"
-                value={formValues.cities} onChange={(e) => handleFormChange("cities", e.target.value.map((c: string) => c.trim()).filter(Boolean))}
-                options={cityOptions} />
+              <FormField label="Assigned Cities" name="cities" type="multiselect" searchable placeholder="All cities"
+                value={formValues.cities} onChange={(e) => handleFormChange("cities", e.target.value)}
+                options={cityOptions} onCreate={createCity} />
             )}
 
             {/* Assigned Channels (Only for Salesman) */}

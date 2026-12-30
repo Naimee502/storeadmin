@@ -44,7 +44,7 @@ const staffAccountSchema = new mongoose.Schema(
       default: undefined,
     },
 
-    // Salesman sees the parties of these cities when the business switch is on.
+    // Salesman sees the parties of these cities when the business switch is on; none = all.
     cities: { type: [String], default: undefined },
 
     assignedChannels: [

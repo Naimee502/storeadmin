@@ -219,6 +219,8 @@ export const accountTypeDefs = gql`
   }
 
   type Mutation {
+    # Adds a city once and returns its saved spelling.
+    addCity(name: String!): String!
     addAccount(input: AccountInput!): Account!
     editAccount(id: ID!, input: AccountInput!, expectedUpdatedAt: String): Account!
     deleteAccount(id: ID!, expectedUpdatedAt: String): Boolean!

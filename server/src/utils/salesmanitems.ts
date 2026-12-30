@@ -46,7 +46,8 @@ export const salesmanShare = async (adminid: any, staffid: any): Promise<null | 
   if (set.salesmanCityParties !== true) return "all";
   const st: any = await StaffAccount.findById(staffid).select("role cities").lean();
   if (st?.role !== "salesman") return "all";
-  return (st.cities || []).map((c: any) => String(c).trim()).filter(Boolean);
+  const cities = (st.cities || []).map((c: any) => String(c).trim()).filter(Boolean);
+  return cities.length ? cities : "all"; // no city assigned = every party
 };
 
 /** $or parts: parties linked to the salesman, on his routes, or customers of the given cities. */

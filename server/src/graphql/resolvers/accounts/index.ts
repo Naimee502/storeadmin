@@ -29,6 +29,7 @@ import {
 } from "../../../utils/listquery";
 import { ApolloError } from "apollo-server-express";
 import { getPartyTotalDue, getPartiesTotalDue } from "../../../utils/allocation";
+import { addCity, listCities } from "../../../utils/cities";
 import { salesmanPartyParts, salesmanShare } from "../../../utils/salesmanitems";
 import { isCustomerParty, isVendorParty, isBothParty, partyTypeQuery } from "../../../utils/partytype";
 
@@ -603,21 +604,8 @@ export const accountResolvers = {
       return await withAccountListRefs(Account.find(query).sort({ createdAt: 1, _id: 1 }));
     },
 
-    // Cities typed on the parties, each once in its most used spelling.
-    getPartyCities: async (_: any, __: any, context: any) => {
-      const scope = await requireBackofficeTenant(context);
-      const rows = await Account.aggregate([
-        { $match: { admin: scope.adminid, status: true, city: { $nin: [null, ""] } } },
-        { $group: { _id: "$city", n: { $sum: 1 } } },
-        { $sort: { n: -1, _id: 1 } },
-      ]);
-      const cities = new Map<string, string>();
-      rows.forEach((r: any) => {
-        const name = String(r._id).trim().replace(/\s+/g, " ");
-        if (name && !cities.has(name.toLowerCase())) cities.set(name.toLowerCase(), name);
-      });
-      return [...cities.values()].sort((a, b) => a.localeCompare(b));
-    },
+    // City table plus the cities already typed on parties, each once.
+    getPartyCities: async (_: any, __: any, context: any) => listCities((await requireBackofficeTenant(context)).adminid),
 
     getAccountsPage: async (
       _: any,
@@ -670,6 +658,8 @@ export const accountResolvers = {
   },
 
   Mutation: {
+    addCity: async (_: any, { name }: { name: string }, context: any) => addCity((await requireBackofficeTenant(context)).adminid, name),
+
     addAccount: async (_: any, { input }: any, context: any) => {
       try {
         if (input?.email) input.email = String(input.email).trim().toLowerCase();

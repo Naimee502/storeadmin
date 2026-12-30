@@ -267,6 +267,12 @@ export const GET_PARTY_CITIES = gql`
   }
 `;
 
+export const ADD_CITY = gql`
+  mutation AddCity($name: String!) {
+    addCity(name: $name)
+  }
+`;
+
 export const REVERSE_GEOCODE = gql`
   query ReverseGeocode($latitude: Float!, $longitude: Float!) {
     reverseGeocode(latitude: $latitude, longitude: $longitude) {

@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router";
-import { useLazyQuery, useQuery } from "@apollo/client";
-import { GET_PARTY_CITIES, REVERSE_GEOCODE } from "../../../graphql/queries/accounts";
+import { useLazyQuery } from "@apollo/client";
+import { REVERSE_GEOCODE } from "../../../graphql/queries/accounts";
 import HomeLayout from "../../../layouts/home";
 import {
-  FaUser, FaMobileAlt, FaEnvelope, FaLocationArrow, FaCity,
+  FaUser, FaMobileAlt, FaEnvelope, FaLocationArrow,
   FaMoneyCheckAlt, FaRupeeSign,
   FaUniversity, FaCrosshairs, FaMapMarkedAlt, FaTimes
 } from "react-icons/fa";
@@ -14,7 +14,7 @@ import FormSwitch from "../../../components/formswitch";
 import FormPage from "../../../components/formpage";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { showMessage } from "../../../redux/slices/message";
-import { useAccountMutations, useAccountByIDQuery, useAccountsPickQuery } from "../../../graphql/hooks/accounts";
+import { useAccountMutations, useAccountByIDQuery, useAccountsPickQuery, useCities } from "../../../graphql/hooks/accounts";
 import { useImageUpload } from "../../../graphql/hooks/uploads";
 import { useStaffQuery } from "../../../graphql/hooks/staffaccounts";
 import { useAccountGroupsQuery } from "../../../graphql/hooks/accountgroups";
@@ -327,7 +327,14 @@ const AddEditAccount = () => {
     setFormErrors(prev => ({ ...prev, [name]: "" }));
   };
 
-  const { data: cityData } = useQuery(GET_PARTY_CITIES, { fetchPolicy: "cache-and-network" });
+  const { cityOptions, addCity } = useCities([formValues.city]);
+  const createCity = async (text: string) => {
+    try {
+      handleChange("city", await addCity(text));
+    } catch (e: any) {
+      dispatch(showMessage({ message: e?.message || "Could not add the city.", type: "error" }));
+    }
+  };
   // Fill empty address fields from the shop location; typed values are kept.
   const [reverseGeocode] = useLazyQuery(REVERSE_GEOCODE, { fetchPolicy: "network-only" });
   const [fillingAddress, setFillingAddress] = useState(false);
@@ -669,7 +676,7 @@ const AddEditAccount = () => {
                 <legend className="text-sm sm:text-base font-medium px-2">Address Info</legend>
                 <div className="grid grid-cols-1 gap-4 mb-4">
                 {isFieldEnabled("address") && <FormField label="Address" name="address" value={formValues.address} onChange={(e) => handleChange("address", e.target.value)} icon={<FaLocationArrow />} placeholder="Enter address" />}
-                {isFieldEnabled("city") && <FormField label="City" name="city" value={formValues.city} onChange={(e) => handleChange("city", e.target.value)} icon={<FaCity />} placeholder="Enter city" autoComplete="off" suggestions={cityData?.getPartyCities} />}
+                {isFieldEnabled("city") && <FormField label="City" name="city" type="select" searchable value={formValues.city} onChange={(e) => handleChange("city", e.target.value)} options={cityOptions} onCreate={createCity} placeholder="Select or type a city" />}
                 {isFieldEnabled("state") && <FormField
                     label="State"
                     name="state"

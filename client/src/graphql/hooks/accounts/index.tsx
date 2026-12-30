@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useMutation, useQuery, type WatchQueryFetchPolicy } from '@apollo/client';
 import {
   ADD_ACCOUNT,
@@ -8,6 +8,8 @@ import {
   RESET_ACCOUNT,
 } from '../../mutations/accounts';
 import {
+  ADD_CITY,
+  GET_PARTY_CITIES,
   GET_ACCOUNTS,
   GET_ACCOUNTS_LITE,
   GET_ACCOUNTS_LIST,
@@ -16,6 +18,26 @@ import {
   GET_PARTY_OUTSTANDING_SUMMARY,
 } from '../../queries/accounts';
 import { useAppSelector } from '../../../redux/hooks';
+
+/** City dropdown: the business's cities, the picked ones included, and "Add" for a new one. */
+export const useCities = (picked: string[], skip = false) => {
+  const { data } = useQuery(GET_PARTY_CITIES, { skip, fetchPolicy: 'cache-and-network' });
+  const [addCityMutation] = useMutation(ADD_CITY, { refetchQueries: [GET_PARTY_CITIES] });
+  const known = picked.filter(Boolean).join('\n');
+  const cityOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    [...known.split('\n').filter(Boolean), ...(data?.getPartyCities || [])].forEach((c: string) => {
+      const key = c.trim().toLowerCase();
+      if (!seen.has(key)) seen.set(key, c);
+    });
+    return [...seen.values()].map((c) => ({ label: c, value: c })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [known, data]);
+  const addCity = useCallback(async (name: string): Promise<string> => {
+    const { data: res } = await addCityMutation({ variables: { name } });
+    return res?.addCity || name.trim();
+  }, [addCityMutation]);
+  return { cityOptions, addCity };
+};
 
 export const useAccountMutations = () => {
   const [addAccountMutation] = useMutation(ADD_ACCOUNT);
