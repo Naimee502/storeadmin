@@ -54,6 +54,7 @@ export const FIND_PLATFORM_LEADS = gql`
       grade
       about
       url
+      website
       exists
     }
   }

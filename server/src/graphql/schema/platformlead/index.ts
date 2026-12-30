@@ -77,6 +77,8 @@ export const platformLeadTypeDefs = gql`
     about: String
     "The page it was found on."
     url: String!
+    "The company's own site, when known."
+    website: String
     "Already in Leads."
     exists: Boolean!
   }
