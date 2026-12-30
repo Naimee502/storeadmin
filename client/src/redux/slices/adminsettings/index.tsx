@@ -38,6 +38,7 @@ interface AdminSettings {
   salesmanProductLimit?: boolean | null;
   salesmanPhoneOrder?: boolean | null;
   salesmanAllParties?: boolean | null;
+  salesmanCityParties?: boolean | null;
   promotionReducesTarget?: boolean | null;
 }
 

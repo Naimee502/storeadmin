@@ -7,7 +7,7 @@ import { Admin } from "../../../models/admin";
 import { pushNotification } from "../../../models/notifications";
 import { activeFilters, notCleared, pageWindow } from "../../../utils/listquery";
 import { sharedError } from "../../../utils/branchwise";
-import { salesmenShareParties } from "../../../utils/salesmanitems";
+import { salesmanPartyParts, salesmanShare } from "../../../utils/salesmanitems";
 import { weekdays } from "../../../utils/ist";
 import { resolveTenant, TenantError } from "../../../utils/tenant";
 
@@ -183,15 +183,36 @@ const byWeekday = (list: any[]): any[] =>
   });
 const daysOf = (list: any[]): string[] => weekdays((list || []).filter((d: any) => d.accounts?.length).map((d: any) => d.day));
 
-/** A salesman creates routes only for himself, with parties he added himself (any party when salesmen share them). */
+/** A salesman creates routes only for himself, with parties he added himself (or parties shared with him). */
 const limitToSalesman = async (input: any, accountIds: string[], context: any) => {
   if (context?.user?.type !== "staff") return;
   const me: any = await StaffAccount.findById(context.user.id).select("role").lean();
   if (me?.role !== "salesman") return;
   input.salesmanid = String(context.user.id);
-  const mine = (await salesmenShareParties(input.adminid)) ? {} : { salesmanid: context.user.id };
+  const share = await salesmanShare(input.adminid, context.user.id);
+  const mine = share === "all" ? {} : share ? { $or: await salesmanPartyParts(context.user.id, share) } : { salesmanid: context.user.id };
   const own = await Account.countDocuments({ _id: { $in: accountIds }, admin: input.adminid, ...mine, status: true });
-  if (own !== accountIds.length) throw new TenantError("You can add only the parties you created.", "FORBIDDEN");
+  if (own !== accountIds.length) throw new TenantError(share ? "You can add only the parties in your list." : "You can add only the parties you created.", "FORBIDDEN");
+};
+
+/** City-wise salesman: another salesman's route keeps only the parties he may see, and goes when none is left. */
+const limitRoutes = async (routes: any[], adminid: any, context: any): Promise<any[]> => {
+  const me = String(context?.user?.id || "");
+  if (context?.user?.type !== "staff" || !adminid) return routes;
+  const share = await salesmanShare(adminid, me);
+  if (!Array.isArray(share)) return routes;
+  const mine = (r: any) => String(r.salesmanid?.id ?? r.salesmanid ?? "") === me;
+  const ids = routes.filter((r) => !mine(r)).flatMap((r) => (r.dayWiseAccounts || []).flatMap((d: any) => d.accounts.map((a: any) => a.id)));
+  if (!ids.length) return routes.filter(mine);
+  const seen = new Set((await Account.find({ _id: { $in: ids }, admin: adminid, $or: await salesmanPartyParts(me, share) }).distinct("_id")).map(String));
+  const keep = (list: any[]) => (list || []).filter((a: any) => seen.has(String(a?.id ?? a?._id ?? a)));
+  return routes
+    .map((r) => (mine(r) ? r : {
+      ...r,
+      accounts: keep(r.accounts),
+      dayWiseAccounts: (r.dayWiseAccounts || []).map((d: any) => ({ ...d, accounts: keep(d.accounts) })).filter((d: any) => d.accounts.length),
+    }))
+    .filter((r) => mine(r) || r.dayWiseAccounts.length);
 };
 
 /** Collect unique account IDs from dayWiseAccounts + explicit accounts */
@@ -292,7 +313,7 @@ const hasText = (text: string, term: string) => text.toLowerCase().includes(term
 
 export const salesRouteResolvers = {
   Query: {
-    getSalesRoutes: async (_: any, { filter, limit, offset }: any) => {
+    getSalesRoutes: async (_: any, { filter, limit, offset }: any, context: any) => {
       try {
         const query: any = {};
         if (filter?.adminId)  query.adminid   = filter.adminId;
@@ -317,7 +338,7 @@ export const salesRouteResolvers = {
         // Deep-populate dayWiseAccounts so list consumers (admin + salesman app)
         // receive the real party details (name, mobile, address, geo) in one query,
         // and attach each party's live ledger balance as `outstanding`.
-        const formatted = await Promise.all(routes.map((r: any) => populateAndFormat(r)));
+        const formatted = await limitRoutes(await Promise.all(routes.map((r: any) => populateAndFormat(r))), query.adminid, context);
         return await Promise.all(
           formatted.map((r: any) => attachOutstanding(r, query.adminid ?? filter?.adminId)),
         );

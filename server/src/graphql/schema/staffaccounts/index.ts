@@ -65,6 +65,7 @@ export const staffAccountTypeDefs = gql`
     departmentid: ID
     accessroleid: ID
     sellsonly: SellsOnly
+    cities: [String!]
     fcmtoken: String
     createdAt: String
     updatedAt: String
@@ -95,6 +96,8 @@ export const staffAccountTypeDefs = gql`
     accessroleid: ID
     "Salesman sells only these (business switch on); empty lists = all products."
     sellsonly: SellsOnlyInput
+    "Salesman sees parties of these cities (business switch on)."
+    cities: [String!]
   }
 
   type SellsOnly {

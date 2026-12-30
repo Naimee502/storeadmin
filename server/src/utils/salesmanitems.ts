@@ -2,6 +2,9 @@ import { Types } from "mongoose";
 import { AdminSettings } from "../models/adminsettings";
 import { StaffAccount } from "../models/staffaccounts";
 import { ProductService } from "../models/products";
+import { SalesRoute } from "../models/salesroutes";
+import { escapeRegex } from "./listquery";
+import { partyTypeQuery } from "./partytype";
 import { TenantError } from "./tenant";
 
 const ids = (list: any) => (Array.isArray(list) ? list.filter((x: any) => Types.ObjectId.isValid(String(x))).map((x: any) => new Types.ObjectId(String(x))) : []);
@@ -33,10 +36,34 @@ export const salesmanItemClause = async (context: any): Promise<any | null> => {
   return clause;
 };
 
-/** Business switch "All salesmen see all parties". */
-export const salesmenShareParties = async (adminid: any): Promise<boolean> => {
-  const set: any = await AdminSettings.findOne({ adminid }).select("salesmanAllParties").lean();
-  return set?.salesmanAllParties === true;
+/**
+ * Parties a salesman sees besides his own, by the business switches:
+ * null = none, "all" = every party, a list = parties of those cities.
+ */
+export const salesmanShare = async (adminid: any, staffid: any): Promise<null | "all" | string[]> => {
+  const set: any = await AdminSettings.findOne({ adminid }).select("salesmanAllParties salesmanCityParties").lean();
+  if (set?.salesmanAllParties !== true) return null;
+  if (set.salesmanCityParties !== true) return "all";
+  const st: any = await StaffAccount.findById(staffid).select("role cities").lean();
+  if (st?.role !== "salesman") return "all";
+  return (st.cities || []).map((c: any) => String(c).trim()).filter(Boolean);
+};
+
+/** $or parts: parties linked to the salesman, on his routes, or customers of the given cities. */
+export const salesmanPartyParts = async (staffid: any, cities: string[] = []): Promise<any[]> => {
+  const routes: any[] = await SalesRoute.find({ salesmanid: staffid, status: true }).select("accounts dayWiseAccounts").lean();
+  const onRoutes = new Set<string>();
+  routes.forEach((r) => {
+    (r.accounts || []).forEach((id: any) => onRoutes.add(String(id)));
+    (r.dayWiseAccounts || []).forEach((d: any) => (d.accounts || []).forEach((id: any) => onRoutes.add(String(id))));
+  });
+  // City is typed by hand: letter case and extra spaces do not matter.
+  const rx = cities.map((c) => new RegExp(`^\\s*${escapeRegex(c).replace(/\s+/g, "\\s+")}\\s*$`, "i"));
+  return [
+    { salesmanid: staffid },
+    ...(onRoutes.size ? [{ _id: { $in: [...onRoutes] } }] : []),
+    ...(rx.length ? [{ type: partyTypeQuery("customer"), city: { $in: rx } }] : []),
+  ];
 };
 
 /** Refuses an order line the salesman is not allowed to sell. */

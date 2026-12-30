@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { gql, useQuery } from "@apollo/client";
+import { GET_PARTY_CITIES } from "../../graphql/queries/accounts";
 import { useCategoriesQuery } from "../../graphql/hooks/categories";
 import { useBrandsQuery } from "../../graphql/hooks/brands";
 import { useProductGroupsQuery } from "../../graphql/hooks/productgroups";
@@ -76,6 +77,7 @@ type FormValues = {
   sellbrandids: string[];
   sellgroupids: string[];
   sellproductids: string[];
+  cities: string[];
 };
 
 // Staff types follow Business Modules: Salesman needs Sales Order or Sales Routes,
@@ -161,6 +163,9 @@ const StaffAccounts = () => {
   const deptOn = defaultOn("departments");
   // Business Settings → "Salesman sells only assigned products".
   const limitOn = useAppSelector((s: any) => s.adminsettings?.settings?.salesmanProductLimit === true);
+  // Business Settings → "Salesman sees parties of his cities".
+  const cityOn = useAppSelector((s: any) => s.adminsettings?.settings?.salesmanAllParties === true && s.adminsettings?.settings?.salesmanCityParties === true);
+  const { data: cityData } = useQuery(GET_PARTY_CITIES, { skip: !cityOn, fetchPolicy: "cache-and-network" });
   // A field the Products form has off is not offered as a selling limit either.
   const productFormPerms = useAppSelector((s: any) => s.permissions.permissions?.formPermissions?.products);
   const { data: catData } = useCategoriesQuery();
@@ -195,7 +200,14 @@ const StaffAccounts = () => {
     sellbrandids: [],
     sellgroupids: [],
     sellproductids: [],
+    cities: [],
   });
+  // Picked cities first, so one no party has yet still shows.
+  const cityOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    [...formValues.cities, ...(cityData?.getPartyCities || [])].forEach((c: string) => { if (!seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c); });
+    return [...seen.values()].map((c) => ({ label: c, value: c }));
+  }, [formValues.cities, cityData]);
   const fieldRole = formValues.role === "salesman" || formValues.role === "deliveryboy";
 
   const [formErrors, setFormErrors] = useState<{ [key: string]: string }>({});
@@ -273,6 +285,7 @@ const StaffAccounts = () => {
       sellbrandids: row.sellsonly?.brandids || [],
       sellgroupids: row.sellsonly?.groupids || [],
       sellproductids: row.sellsonly?.productids || [],
+      cities: row.cities || [],
     });
     setDoctor(row.doctor ? { ...EMPTY_DOCTOR, ...row.doctor, isdoctor: true, experience: row.doctor.experience ?? "", fee: row.doctor.fee ?? "", online: row.doctor.online !== false } : EMPTY_DOCTOR);
     setWasDoctor(!!row.doctor);
@@ -338,6 +351,7 @@ const StaffAccounts = () => {
           ? { categoryids: formValues.sellcategoryids, brandids: formValues.sellbrandids, groupids: formValues.sellgroupids, productids: formValues.sellproductids }
           : null,
       } : {}),
+      ...(cityOn ? { cities: formValues.role === "salesman" ? formValues.cities : [] } : {}),
     };
     if (clinicOn && doctor.isdoctor) {
       const num = (v: any) => (v === "" || v === null || v === undefined ? null : Number(v));
@@ -379,7 +393,7 @@ const StaffAccounts = () => {
     }
 
     dispatch(hideLoading());
-  }, [formValues, selectedFile, isEditing, editingId, doctor, wasDoctor, clinicOn, bw.pickBranch]);
+  }, [formValues, selectedFile, isEditing, editingId, doctor, wasDoctor, clinicOn, bw.pickBranch, cityOn]);
 
   // Empty form with the staff account group pre-filled.
   function resetForm() {
@@ -406,6 +420,7 @@ const StaffAccounts = () => {
       sellbrandids: [],
       sellgroupids: [],
       sellproductids: [],
+      cities: [],
     });
     setDoctor(EMPTY_DOCTOR);
     setWasDoctor(false);
@@ -687,6 +702,13 @@ const StaffAccounts = () => {
                   value={formValues.sellproductids} onChange={(e) => handleFormChange("sellproductids", e.target.value)}
                   options={(itemData?.getProductServices || []).map((x: any) => ({ label: x.name, value: x.id }))} />
               </>
+            )}
+
+            {/* Empty = only his own parties and the ones on his routes. */}
+            {cityOn && formValues.role === "salesman" && (
+              <FormField label="Assigned Cities" name="cities" type="multiselect" searchable creatable placeholder="Own parties only"
+                value={formValues.cities} onChange={(e) => handleFormChange("cities", e.target.value.map((c: string) => c.trim()).filter(Boolean))}
+                options={cityOptions} />
             )}
 
             {/* Assigned Channels (Only for Salesman) */}

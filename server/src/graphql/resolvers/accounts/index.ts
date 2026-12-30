@@ -17,7 +17,7 @@ import { AdminSettings } from "../../../models/adminsettings";
 import { PartyStock } from "../../../models/partystock";
 import { ProductService } from "../../../models/products";
 import { Unit } from "../../../models/units";
-import { resolveTenant } from "../../../utils/tenant";
+import { requireBackofficeTenant, resolveTenant } from "../../../utils/tenant";
 import { AccountLedger } from "../../../models/accountledgers";
 import {
   activeFilters,
@@ -29,7 +29,7 @@ import {
 } from "../../../utils/listquery";
 import { ApolloError } from "apollo-server-express";
 import { getPartyTotalDue, getPartiesTotalDue } from "../../../utils/allocation";
-import { salesmenShareParties } from "../../../utils/salesmanitems";
+import { salesmanPartyParts, salesmanShare } from "../../../utils/salesmanitems";
 import { isCustomerParty, isVendorParty, isBothParty, partyTypeQuery } from "../../../utils/partytype";
 
 /** Filter for the party lists (getAccounts and its paged form). */
@@ -79,23 +79,11 @@ async function buildAccountsQuery(filter: any, context: any): Promise<any> {
   // parties stay hidden until they're assigned to one of their routes.
   // Only the salesman's own app list is widened; the admin's view of a salesman stays his own parties.
   const ownList = context?.user?.type === "staff" && String(filter?.salesmanid || "") === String(context.user.id);
-  if (ownList && filter.admin && (await salesmenShareParties(filter.admin))) {
+  const share = ownList && filter.admin ? await salesmanShare(filter.admin, filter.salesmanid) : null;
+  if (share === "all") {
     if (!query.type) query.type = partyTypeQuery("customer");
   } else if (filter?.salesmanid) {
-    const routes = await SalesRoute.find({ salesmanid: filter.salesmanid, status: true })
-      .select("accounts dayWiseAccounts")
-      .lean();
-    const routePartyIds = new Set<string>();
-    routes.forEach((r: any) => {
-      (r.accounts || []).forEach((id: any) => routePartyIds.add(String(id)));
-      (r.dayWiseAccounts || []).forEach((d: any) =>
-        (d.accounts || []).forEach((id: any) => routePartyIds.add(String(id)))
-      );
-    });
-    query.$or = [
-      { salesmanid: filter.salesmanid },
-      ...(routePartyIds.size ? [{ _id: { $in: [...routePartyIds] } }] : []),
-    ];
+    query.$or = await salesmanPartyParts(filter.salesmanid, share || []);
   }
   if (typeof filter?.duedays === "number") query.duedays = filter.duedays;
   if (filter?.latitude) query.latitude = filter.latitude;
@@ -613,6 +601,22 @@ export const accountResolvers = {
       }
 
       return await withAccountListRefs(Account.find(query).sort({ createdAt: 1, _id: 1 }));
+    },
+
+    // Cities typed on the parties, each once in its most used spelling.
+    getPartyCities: async (_: any, __: any, context: any) => {
+      const scope = await requireBackofficeTenant(context);
+      const rows = await Account.aggregate([
+        { $match: { admin: scope.adminid, status: true, city: { $nin: [null, ""] } } },
+        { $group: { _id: "$city", n: { $sum: 1 } } },
+        { $sort: { n: -1, _id: 1 } },
+      ]);
+      const cities = new Map<string, string>();
+      rows.forEach((r: any) => {
+        const name = String(r._id).trim().replace(/\s+/g, " ");
+        if (name && !cities.has(name.toLowerCase())) cities.set(name.toLowerCase(), name);
+      });
+      return [...cities.values()].sort((a, b) => a.localeCompare(b));
     },
 
     getAccountsPage: async (

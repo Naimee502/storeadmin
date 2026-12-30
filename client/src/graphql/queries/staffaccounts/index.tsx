@@ -96,6 +96,7 @@ export const GET_STAFF_PAGE = gql`
         departmentid
         accessroleid
         sellsonly { categoryids brandids groupids productids }
+        cities
         id
         staffcode
         name

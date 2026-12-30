@@ -210,6 +210,7 @@ export const accountTypeDefs = gql`
     getAccounts(filter: AccountFilterInput): [Account!]!
     getAccountsPage(filter: AccountFilterInput, page: Int, pageSize: Int, search: String, columnFilters: [ColumnFilter!], directPartiesOnly: Boolean): AccountPage!
     getAccountById(id: ID!, adminId: ID): Account
+    getPartyCities: [String!]!
     getDownlinePartyBalances(partyid: ID!): [PartyBalance!]!
     # Batched "what does each party still owe" for list screens. Same basis as
     # the payment screen and the party report, computed for every matching

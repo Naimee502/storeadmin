@@ -278,6 +278,8 @@ const adminSettingsSchema = new mongoose.Schema(
     salesmanPhoneOrder: { type: Boolean },
     // Every salesman sees all customer parties, not only his own.
     salesmanAllParties: { type: Boolean },
+    // With the switch above: only parties in the cities on his staff account, plus his own.
+    salesmanCityParties: { type: Boolean },
     promotionReducesTarget: { type: Boolean },
     // No default: existing businesses stay off; new settings rows get true.
     offlineBilling: { type: Boolean },

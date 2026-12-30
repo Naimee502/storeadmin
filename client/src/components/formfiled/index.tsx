@@ -15,6 +15,7 @@ import {
   FaHistory,
 } from 'react-icons/fa';
 import Select, { components, type MultiValue, type SingleValue } from 'react-select';
+import CreatableSelect from 'react-select/creatable';
 import { useIsCompact } from '../formpage/density';
 import { useFieldVisible } from "../../hooks/useformmode";
 
@@ -71,6 +72,10 @@ interface FormFieldProps {
   noAutofill?: boolean;
   /** Multiselect: one line ("Sales +2") with ticks in the list, so the box never grows. */
   collapsed?: boolean;
+  /** Select / multiselect: a typed value not in the list can be added. */
+  creatable?: boolean;
+  /** Text input: values offered while typing. */
+  suggestions?: string[];
 }
 
 const defaultIcons: Partial<Record<InputType, React.ReactNode>> = {
@@ -228,6 +233,8 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
   autoComplete,
   noAutofill = false,
   collapsed = false,
+  creatable = false,
+  suggestions,
 }) => {
   const [lockedForAutofill, setLockedForAutofill] = useState(noAutofill);
   // Inside a <FormPage>: shorter inputs and smaller labels (desktop density).
@@ -275,7 +282,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
     }
 
     if ((isSelect || isMultiSelect) && searchable) {
-      const SelectWithCustom = Select as any;
+      const SelectWithCustom = (creatable ? CreatableSelect : Select) as any;
       // Chips stay on one line and scroll sideways, so the box keeps its height.
       const chipScroll = isMultiSelect ? { flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', padding: 0, margin: '0 0 0 8px' } : {};
       return (
@@ -311,6 +318,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
         }}
           isClearable
           isSearchable
+          {...(creatable ? { formatCreateLabel: (v: string) => `Add "${v}"` } : {})}
           isMulti={isMultiSelect}
           placeholder={placeholder || `Select ${label}`}
           components={{
@@ -518,10 +526,12 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
     }
 
     return (
+      <>
       <input
         id={name}
         name={name}
         type={type}
+        list={suggestions?.length ? `${name}-list` : undefined}
         value={value ?? ''}
         onChange={onChange}
         disabled={disabled}
@@ -535,6 +545,8 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
         data-1p-ignore={noAutofill ? 'true' : undefined}
         className={`w-full text-sm bg-transparent outline-none ${className}`}
       />
+      {!!suggestions?.length && <datalist id={`${name}-list`}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>}
+      </>
     );
   };
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router";
-import { useLazyQuery } from "@apollo/client";
-import { REVERSE_GEOCODE } from "../../../graphql/queries/accounts";
+import { useLazyQuery, useQuery } from "@apollo/client";
+import { GET_PARTY_CITIES, REVERSE_GEOCODE } from "../../../graphql/queries/accounts";
 import HomeLayout from "../../../layouts/home";
 import {
   FaUser, FaMobileAlt, FaEnvelope, FaLocationArrow, FaCity,
@@ -327,6 +327,7 @@ const AddEditAccount = () => {
     setFormErrors(prev => ({ ...prev, [name]: "" }));
   };
 
+  const { data: cityData } = useQuery(GET_PARTY_CITIES, { fetchPolicy: "cache-and-network" });
   // Fill empty address fields from the shop location; typed values are kept.
   const [reverseGeocode] = useLazyQuery(REVERSE_GEOCODE, { fetchPolicy: "network-only" });
   const [fillingAddress, setFillingAddress] = useState(false);
@@ -668,7 +669,7 @@ const AddEditAccount = () => {
                 <legend className="text-sm sm:text-base font-medium px-2">Address Info</legend>
                 <div className="grid grid-cols-1 gap-4 mb-4">
                 {isFieldEnabled("address") && <FormField label="Address" name="address" value={formValues.address} onChange={(e) => handleChange("address", e.target.value)} icon={<FaLocationArrow />} placeholder="Enter address" />}
-                {isFieldEnabled("city") && <FormField label="City" name="city" value={formValues.city} onChange={(e) => handleChange("city", e.target.value)} icon={<FaCity />} placeholder="Enter city" />}
+                {isFieldEnabled("city") && <FormField label="City" name="city" value={formValues.city} onChange={(e) => handleChange("city", e.target.value)} icon={<FaCity />} placeholder="Enter city" autoComplete="off" suggestions={cityData?.getPartyCities} />}
                 {isFieldEnabled("state") && <FormField
                     label="State"
                     name="state"

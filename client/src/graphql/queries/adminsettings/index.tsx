@@ -39,6 +39,7 @@ const SETTINGS_FIELDS = `
   salesmanProductLimit
   salesmanPhoneOrder
   salesmanAllParties
+  salesmanCityParties
   promotionReducesTarget
   showLastPaymentOnStatement
   deleteInvoiceFromInsideOnly
