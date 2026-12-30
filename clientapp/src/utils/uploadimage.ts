@@ -1,6 +1,7 @@
 import { API_CONFIG } from '../config';
 import { getAuthToken } from '../apollo/client';
 import { UPLOAD_PREFIX } from '../apollo/offline';
+import { sessionExpired } from './safelogout';
 
 /**
  * Upload one local image (a camera / gallery uri) through the server's
@@ -55,7 +56,8 @@ export const uploadImage = async (
   const json: any = await res.json().catch(() => null);
   const url = json?.data?.uploadImage?.url;
   if (!url) {
-    throw new Error(json?.errors?.[0]?.message || 'Could not upload the photo. Please try again.');
+    sessionExpired(json?.errors, token);
+    throw Object.assign(new Error(json?.errors?.[0]?.message || 'Could not upload the photo. Please try again.'), { errors: json?.errors });
   }
   return url;
 };

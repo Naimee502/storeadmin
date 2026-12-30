@@ -1,4 +1,5 @@
 import { ApolloClient, InMemoryCache, createHttpLink, from } from '@apollo/client/core';
+import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { setContext } from '@apollo/client/link/context';
 import { onError } from '@apollo/client/link/error';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -53,7 +54,12 @@ const authLink = setContext((_, { headers }) => {
   };
 });
 
-const errorLink = onError(({ graphQLErrors, networkError }: any) => {
+const errorLink = onError(({ error, operation }: any) => {
+  const graphQLErrors = CombinedGraphQLErrors.is(error) ? error.errors : null;
+  if (graphQLErrors) {
+    const { sessionExpired } = require('../utils/safelogout');
+    sessionExpired(graphQLErrors, String(operation.getContext().headers?.Authorization || '').slice(7));
+  }
   // Business subscription ended: staff, salesman and delivery logins are signed out.
   if (graphQLErrors?.some((e: any) => e?.extensions?.code === 'SUBSCRIPTION_EXPIRED')) {
     const { store } = require('../store/store');
@@ -66,8 +72,8 @@ const errorLink = onError(({ graphQLErrors, networkError }: any) => {
       console.warn(`[GraphQL error] ${message}`, { locations, path });
     });
   }
-  if (networkError) {
-    console.warn('[Network error]', networkError.message);
+  if (error && !graphQLErrors) {
+    console.warn('[Network error]', error.message);
   }
 });
 

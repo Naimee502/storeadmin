@@ -490,6 +490,8 @@ export function createOffline(opts: {
             try {
               item.variables = await withUploads(item.variables, upload);
             } catch (e: any) {
+              // Session expired: the entry keeps its photo until the next sign-in.
+              if (isSignedOut(e)) break;
               // A photo never holds the queue: refused, or still failing while requests go through, it syncs without it.
               const refused = !(e instanceof TypeError);
               if (!refused && state.online) item.uploadTries = (item.uploadTries || 0) + 1;

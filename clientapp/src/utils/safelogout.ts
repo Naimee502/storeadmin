@@ -1,6 +1,6 @@
-import { InteractionManager } from 'react-native';
+import { Alert, AppState, InteractionManager } from 'react-native';
 import { logout } from '../store/slices';
-import { apolloClient } from '../apollo/client';
+import { apolloClient, getAuthToken } from '../apollo/client';
 
 let inFlight = false;
 
@@ -42,4 +42,22 @@ export const setSignOut = (fn: () => any) => { signOutRef = fn; };
 /** The server says the business subscription has ended: sign this device out. */
 export function forceSignOut(dispatch: (a: any) => any) {
   if (signOutRef) safeLogout(dispatch, signOutRef);
+}
+
+let endedToken: string | null = null;
+const showAlert = Alert.alert.bind(Alert);
+// Android shows one alert at a time: a screen's own error must not replace the session message.
+Alert.alert = (...args: Parameters<typeof showAlert>) => {
+  if (!endedToken || endedToken !== getAuthToken()) showAlert(...args);
+};
+
+/** Token expired: one message, OK signs out to the login screen. */
+export function sessionExpired(errors: any, usedToken: string | null) {
+  const ended = (errors || []).some((e: any) => e?.extensions?.code === 'UNAUTHENTICATED' && /sign in again/i.test(e?.message || ''));
+  // A late answer to an older login's request is ignored.
+  if (!ended || !usedToken || usedToken !== getAuthToken() || usedToken === endedToken) return;
+  if (AppState.currentState !== 'active') return;
+  endedToken = usedToken;
+  const { store } = require('../store/store');
+  showAlert('Session expired', 'Please sign in again.', [{ text: 'OK', onPress: () => forceSignOut(store.dispatch) }]);
 }
