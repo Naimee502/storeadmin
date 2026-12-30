@@ -79,6 +79,7 @@ const SETTINGS_FIELDS = `
   printShowGstColumn
   printShowTotalGst
   printShowTaxSplit
+  printShowNotes
   supportEmail
   supportPhone
   supportWhatsapp

@@ -34,6 +34,8 @@ interface Invoice {
   productservice?: Product[];
   totalamount?: number;
   amountinwords?: string;
+  /** Sales Invoice notes; printed only with the Invoice Print switch on. */
+  printNotes?: string;
   othercharges?: { ledgerid?: any; ledgername?: string; totalamount: number }[];
   deliverydate?: string;
   duedate?: string;
@@ -166,6 +168,7 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
 
     // Print layout customisation (Business Settings → Invoice Print)
     const showTerms = settings?.printShowTermsAndConditions !== false;
+    const notes = settings?.printShowNotes === true ? String(invoice.printNotes || "").trim() : "";
     const showSignatureCompanyName = settings?.printShowCompanyNameInSignature !== false;
     const termsLines = (settings?.printTermsAndConditions || DEFAULT_TERMS)
       .split("\n")
@@ -615,6 +618,12 @@ const PrintableInvoice = forwardRef<HTMLDivElement, PrintableInvoiceProps>(
             {invoice.amountinwords ||
               `${toWords(Math.round(mask(grandTotal)))} Rupees`}
           </div>
+
+          {notes && (
+            <div className="inv-words" style={{ whiteSpace: "pre-line", wordBreak: "break-word" }}>
+              <strong>Notes:</strong> {notes}
+            </div>
+          )}
 
           {/* ---- Terms & signature ---- */}
           <div className="inv-footer">

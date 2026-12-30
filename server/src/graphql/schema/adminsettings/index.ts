@@ -194,6 +194,7 @@ export const adminSettingsTypeDefs = gql`
     printShowGstColumn: Boolean
     printShowTotalGst: Boolean
     printShowTaxSplit: Boolean
+    printShowNotes: Boolean
 
     supportEmail: String
     supportPhone: String
@@ -504,6 +505,7 @@ export const adminSettingsTypeDefs = gql`
     printShowGstColumn: Boolean
     printShowTotalGst: Boolean
     printShowTaxSplit: Boolean
+    printShowNotes: Boolean
 
     supportEmail: String
     supportPhone: String

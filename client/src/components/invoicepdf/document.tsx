@@ -250,6 +250,15 @@ export const InvoiceDocument = ({ model: m }: { model: InvoicePdfModel }) => {
             </Text>
           </View>
 
+          {!!m.notes && (
+            <View style={s.words}>
+              <Text>
+                <Text style={s.bold}>Notes: </Text>
+                {m.notes}
+              </Text>
+            </View>
+          )}
+
           {/* ---- terms & signature ---- */}
           <View style={s.footer}>
             {m.showTerms && (

@@ -414,6 +414,7 @@ const SalesInvoices = () => {
     const inv = full?.data?.getSalesInvoiceById;
     if (!inv) throw new Error("Invoice not found.");
     const printable: any = buildRow(inv, (row.seqNo || 1) - 1);
+    printable.printNotes = inv.notes;
     const b = bal?.data?.getSalesInvoiceById;
     if (b) {
       printable.partyPreviousBalance = b.partyPreviousBalance;

@@ -31,6 +31,7 @@ export interface PdfInvoice {
   gstin?: string;
   productservice?: PdfProduct[];
   amountinwords?: string;
+  printNotes?: string;
   othercharges?: { ledgerid?: any; ledgername?: string; totalamount: number }[];
   deliverydate?: string;
   duedate?: string;
@@ -94,6 +95,7 @@ export interface InvoicePdfModel {
   }[];
   totals: { label: string; value: string; grand?: boolean; balance?: boolean }[];
   amountInWords: string;
+  notes: string;
   showTerms: boolean;
   termsLines: string[];
   showSignatureCompanyName: boolean;
@@ -275,6 +277,7 @@ export const buildInvoicePdfModel = (
     totals,
     amountInWords:
       invoice.amountinwords || `${toWords(Math.round(mask(grandTotal)))} Rupees`,
+    notes: settings?.printShowNotes === true ? String(invoice.printNotes || "").trim() : "",
     showTerms: settings?.printShowTermsAndConditions !== false,
     termsLines: (settings?.printTermsAndConditions || DEFAULT_TERMS)
       .split("\n")

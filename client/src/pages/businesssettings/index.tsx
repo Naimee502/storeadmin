@@ -502,6 +502,7 @@ const GeneralTab: React.FC<{ adminId?: string; dispatch: any; allowedModules?: s
           <Toggle label="GST% column" checked={draft.printShowGstColumn !== false} onChange={(v: boolean) => set("printShowGstColumn", v)} />
           <Toggle label="Total GST" checked={draft.printShowTotalGst !== false} onChange={(v: boolean) => set("printShowTotalGst", v)} />
           <Toggle label="CGST / SGST / IGST" checked={draft.printShowTaxSplit === true} onChange={(v: boolean) => set("printShowTaxSplit", v)} />
+          <Toggle label="Notes (Sales Invoice)" checked={draft.printShowNotes === true} onChange={(v: boolean) => set("printShowNotes", v)} />
         </Grid>
         <div className="pt-1">
           <FormField

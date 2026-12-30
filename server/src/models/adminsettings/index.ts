@@ -240,6 +240,7 @@ const adminSettingsSchema = new mongoose.Schema(
     printShowGstColumn: { type: Boolean, default: true },
     printShowTotalGst: { type: Boolean, default: true },
     printShowTaxSplit: { type: Boolean }, // CGST / SGST / IGST amounts; opt-in
+    printShowNotes: { type: Boolean }, // Sales Invoice notes; opt-in, old notes may be internal
 
     /* ============================================================
        FULFILMENT — who delivers orders for this business.
