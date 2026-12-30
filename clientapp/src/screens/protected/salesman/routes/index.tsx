@@ -27,13 +27,15 @@ const DAY_ORDER: Record<string, number> = {
 
 // Map a server SalesRoute (dayWiseAccounts.accounts are full Account docs) into the
 // shape the cards render. Keeps the existing UI untouched.
-function mapServerRoutes(serverRoutes: any[], visitedSet: Set<string>, allowedIds?: Set<string> | null): any[] {
+function mapServerRoutes(serverRoutes: any[], visitedSet: Set<string>, allowedIds?: Set<string> | null, myId?: string): any[] {
   return (serverRoutes ?? []).map((r: any) => ({
     id: r.id,
     routename: r.routename,
     routecode: r.routecode ?? '',
     status: r.status,
     salesmanid: r.salesmanid,
+    // Another salesman's route: orders can be taken, only he or the admin changes its parties.
+    ownerName: r.salesmanid?.id && String(r.salesmanid.id) !== String(myId ?? '') ? r.salesmanid.name || 'Other salesman' : null,
     dayWiseAccounts: [...(r.dayWiseAccounts ?? [])]
       .sort((a: any, b: any) => (DAY_ORDER[dayKey(a.day)] ?? 99) - (DAY_ORDER[dayKey(b.day)] ?? 99))
       .map((dw: any) => ({
@@ -201,7 +203,7 @@ function RouteCard({ route, colors, salesmanLoc, onPartyPress, onAddParty, onMan
         <View style={{ flex: 1 }}>
           <Text style={[styles.routeName, { color: colors.text }]}>{route.routename}</Text>
           <Text style={[styles.routeMeta, { color: colors.subText }]}>
-            {route.routecode}  ·  {visitedCount}/{totalAccounts} visited
+            {route.routecode}  ·  {visitedCount}/{totalAccounts} visited{route.ownerName ? `  ·  ${route.ownerName}` : ''}
           </Text>
         </View>
         <View style={styles.progressWrap}>
@@ -237,7 +239,7 @@ function RouteCard({ route, colors, salesmanLoc, onPartyPress, onAddParty, onMan
                 </View>
               )}
               <Text style={[styles.dayCount, { color: colors.subText }]}>{day.accounts.length} parties</Text>
-              <Pressable
+              {!route.ownerName && <Pressable
                 style={[styles.addPartyBtn, { backgroundColor: colors.brandSoft }]}
                 onPress={() => onAddParty(
                   route.id, route.routename, day.day,
@@ -248,7 +250,7 @@ function RouteCard({ route, colors, salesmanLoc, onPartyPress, onAddParty, onMan
               >
                 <Icon name="plus" size={13} color={colors.brand} />
                 <Text style={[styles.addPartyText, { color: colors.brand }]}>Add</Text>
-              </Pressable>
+              </Pressable>}
             </View>
 
             {[...day.accounts]
@@ -378,7 +380,7 @@ function RouteCard({ route, colors, salesmanLoc, onPartyPress, onAddParty, onMan
                       </View>
                     </View>
                   </Pressable>
-                  <Pressable
+                  {!route.ownerName && <Pressable
                     style={[styles.manageBtn, { backgroundColor: colors.raisedSurface }]}
                     onPress={() => onManageParty(
                       party, route.id, route.routename, day.day,
@@ -387,7 +389,7 @@ function RouteCard({ route, colors, salesmanLoc, onPartyPress, onAddParty, onMan
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   >
                     <Icon name="dots-vertical" size={16} color={colors.subText} />
-                  </Pressable>
+                  </Pressable>}
                 </View>
               );
             })}
@@ -443,8 +445,10 @@ export default function SalesmanRoutes() {
   }, [myPartiesData]);
 
   const allRoutes = useMemo(
-    () => mapServerRoutes((data as any)?.getSalesRoutes ?? [], visitedSet, myPartyIds),
-    [data, visitedSet, myPartyIds],
+    () => mapServerRoutes((data as any)?.getSalesRoutes ?? [], visitedSet, myPartyIds, salesmanId)
+      // Own routes first.
+      .sort((a, b) => (a.ownerName ? 1 : 0) - (b.ownerName ? 1 : 0)),
+    [data, visitedSet, myPartyIds, salesmanId],
   );
 
   // Geo-fencing (Business Settings): every party stays listed; RouteCard
@@ -544,7 +548,7 @@ export default function SalesmanRoutes() {
       currentRouteId: routeId, currentRouteName: routeName,
       currentDay: day, currentDayWiseAccounts: toDayWiseIds(dayWiseAccounts),
       currentSalesmanId: salesmanId,
-      availableRoutes: allRoutes.map((r: any) => ({
+      availableRoutes: allRoutes.filter((r: any) => !r.ownerName).map((r: any) => ({
         id: r.id, routename: r.routename,
         dayWiseAccounts: toDayWiseIds(r.dayWiseAccounts), salesmanid: r.salesmanid,
       })),

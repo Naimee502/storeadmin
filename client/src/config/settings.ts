@@ -95,7 +95,7 @@ export const MODULE_SWITCHES: ModuleSwitch[] = [
   flag("accounts", "partyManagesDownline", "Party manages downline", "A channel party handles its sub-parties' orders and payments."),
   flag("accounts", "directPartyOrdersOnly", "Company sees direct-party orders only", "Sales Orders shows only orders of your direct parties; sub-party orders are handled by their parent party.", false, (s) => !!s?.partyManagesDownline),
   flag("accounts", "trackPartyStock", "Track party stock", "Each party gets its own stock, moved by invoices to it and by its own conversions.", false, (s) => !!s?.partyManagesDownline),
-  flag("accounts", "salesmanAllParties", "All salesmen see all parties", "Every salesman sees all customer parties of the business in the app and can add them to his routes. Off: only his own parties and the ones on his routes."),
+  flag("accounts", "salesmanAllParties", "All salesmen see all parties", "Every salesman sees all customer parties of the business in the app with every salesman's routes, and can add them to his own routes. Off: only his own parties and routes."),
   flag("payments", "enablePaymentDiscountCommission", "Discount & Commission on payment", "Enter a discount / commission per invoice while collecting a payment."),
   flag("payments", "showLastPaymentOnStatement", "Last payment on Outstanding reports", "Adds last payment date, amount and days ago to Customer / Vendor Outstanding."),
   flag("salesorder", "salesmanPhoneOrder", "Telephonic order (salesman)", "On a route the salesman can book an order over a phone call without being at the shop; it is saved as a Phone order."),

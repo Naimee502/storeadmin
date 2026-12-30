@@ -2,13 +2,16 @@ import { useQuery, useMutation } from '@apollo/client/react';
 import { useSelector } from 'react-redux';
 import { GET_SALES_ROUTES, GET_SALESMAN_ORDERS, GET_STAFF_ACCOUNT } from '../../queries/staffaccounts';
 import { UPDATE_SALES_ROUTE } from '../../mutations/staffaccounts';
+import { useSalesmanAllParties } from '../adminsettings';
 import type { RootState } from '../../../store/rootreducer';
 
 export const useSalesRoutesQuery = () => {
   const adminId   = useSelector((s: RootState) => s.tenant.adminId);
   const salesmanId = useSelector((s: RootState) => s.auth.user?.id);
+  // "All salesmen see all parties" shows every salesman's routes too.
+  const allParties = useSalesmanAllParties();
   return useQuery(GET_SALES_ROUTES, {
-    variables: { filter: { adminId, salesmanId } },
+    variables: { filter: allParties ? { adminId } : { adminId, salesmanId } },
     skip: !adminId || !salesmanId,
     fetchPolicy: 'cache-and-network',
   });
