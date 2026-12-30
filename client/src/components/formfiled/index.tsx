@@ -179,9 +179,11 @@ const IndicatorsWithHistory = (props: any) => {
 
 // Custom Dropdown Footer
 const DropdownFooter = (props: any) => {
-  const { addable, onAddNew } = props.selectProps as {
+  const { addable, onAddNew, onCreateOption, inputValue } = props.selectProps as {
     addable?: boolean;
     onAddNew?: () => void;
+    onCreateOption?: (text: string) => void;
+    inputValue?: string;
   };
 
   return (
@@ -197,6 +199,12 @@ const DropdownFooter = (props: any) => {
           className="px-3 py-2 flex items-center gap-2 text-blue-600 cursor-pointer hover:bg-blue-50 border-t"
         >
           <FaPlus size={12} /> <span className="text-sm font-medium">Add New</span>
+        </div>
+      )}
+      {/* Typing a new name shows its own "Add" row in the list. */}
+      {onCreateOption && !inputValue && (
+        <div className="px-3 py-2 flex items-center gap-2 text-blue-600 border-t">
+          <FaPlus size={12} /> <span className="text-sm font-medium">Add New: type the name above</span>
         </div>
       )}
     </>
@@ -247,7 +255,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
   const placeMenu = () => {
     const r = boxRef.current?.getBoundingClientRect();
     if (!r) return;
-    const extra = addable && onAddNew ? 44 : 8;
+    const extra = (addable && onAddNew) || onCreate ? 44 : 8;
     const below = window.innerHeight - r.bottom - 12 - extra;
     const above = r.top - 12 - extra;
     const top = below < 240 && above > below;
