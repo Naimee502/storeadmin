@@ -7,6 +7,7 @@ import { Admin } from "../../../models/admin";
 import { pushNotification } from "../../../models/notifications";
 import { activeFilters, notCleared, pageWindow } from "../../../utils/listquery";
 import { sharedError } from "../../../utils/branchwise";
+import { salesmenShareParties } from "../../../utils/salesmanitems";
 import { weekdays } from "../../../utils/ist";
 import { resolveTenant, TenantError } from "../../../utils/tenant";
 
@@ -182,13 +183,14 @@ const byWeekday = (list: any[]): any[] =>
   });
 const daysOf = (list: any[]): string[] => weekdays((list || []).filter((d: any) => d.accounts?.length).map((d: any) => d.day));
 
-/** A salesman creates routes only for himself, with parties he added himself. */
+/** A salesman creates routes only for himself, with parties he added himself (any party when salesmen share them). */
 const limitToSalesman = async (input: any, accountIds: string[], context: any) => {
   if (context?.user?.type !== "staff") return;
   const me: any = await StaffAccount.findById(context.user.id).select("role").lean();
   if (me?.role !== "salesman") return;
   input.salesmanid = String(context.user.id);
-  const own = await Account.countDocuments({ _id: { $in: accountIds }, admin: input.adminid, salesmanid: context.user.id, status: true });
+  const mine = (await salesmenShareParties(input.adminid)) ? {} : { salesmanid: context.user.id };
+  const own = await Account.countDocuments({ _id: { $in: accountIds }, admin: input.adminid, ...mine, status: true });
   if (own !== accountIds.length) throw new TenantError("You can add only the parties you created.", "FORBIDDEN");
 };
 

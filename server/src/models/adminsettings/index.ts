@@ -276,6 +276,8 @@ const adminSettingsSchema = new mongoose.Schema(
     salesmanProductLimit: { type: Boolean },
     // Salesman can book a phone order from the visit screen without being at the shop.
     salesmanPhoneOrder: { type: Boolean },
+    // Every salesman sees all customer parties, not only his own.
+    salesmanAllParties: { type: Boolean },
     promotionReducesTarget: { type: Boolean },
     // No default: existing businesses stay off; new settings rows get true.
     offlineBilling: { type: Boolean },

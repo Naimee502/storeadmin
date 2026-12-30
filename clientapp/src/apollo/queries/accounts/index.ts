@@ -534,6 +534,7 @@ export const GET_ADMIN_SETTINGS = gql`
       attendanceSelfieRequired
       salesmanOrderDiscountEnabled
       salesmanPhoneOrder
+      salesmanAllParties
       heroBannerSlides {
         image
         video

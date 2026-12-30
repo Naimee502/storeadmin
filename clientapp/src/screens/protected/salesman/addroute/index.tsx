@@ -9,6 +9,7 @@ import { useSelector } from 'react-redux';
 import { FONTS, useTheme } from '../../../../config';
 import { AppButton, AppTextInput, BackHeader, DynamicFlashList } from '../../../../components';
 import { GET_ACCOUNTS } from '../../../../apollo/queries/accounts';
+import { useSalesmanAllParties } from '../../../../apollo/hooks/adminsettings';
 import { CREATE_SALES_ROUTE } from '../../../../apollo/mutations/staffaccounts';
 import type { RootState } from '../../../../store/rootreducer';
 import { isNamedEndUserChannel } from '../../../../utils';
@@ -43,11 +44,12 @@ export default function SalesmanAddRoute() {
   // A party added from here shows up on return.
   useFocusEffect(useCallback(() => { if (adminid && userId) refetch().catch(() => undefined); }, [refetch, adminid, userId]));
 
-  // Only parties this salesman added himself; the server checks the same.
+  // Only parties this salesman added himself, unless salesmen share them; the server checks the same.
+  const allParties = useSalesmanAllParties();
   const own = useMemo(
     () => (((data as any)?.getAccounts ?? []) as any[]).filter((a) =>
-      String(a.salesmanid?.id ?? a.salesmanid ?? '') === String(userId ?? '') && !isNamedEndUserChannel(a.channel?.channelName)),
-    [data, userId],
+      (allParties || String(a.salesmanid?.id ?? a.salesmanid ?? '') === String(userId ?? '')) && !isNamedEndUserChannel(a.channel?.channelName)),
+    [data, userId, allParties],
   );
   const shown = useMemo(() => {
     const t = search.trim().toLowerCase();

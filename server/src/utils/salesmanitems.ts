@@ -33,6 +33,12 @@ export const salesmanItemClause = async (context: any): Promise<any | null> => {
   return clause;
 };
 
+/** Business switch "All salesmen see all parties". */
+export const salesmenShareParties = async (adminid: any): Promise<boolean> => {
+  const set: any = await AdminSettings.findOne({ adminid }).select("salesmanAllParties").lean();
+  return set?.salesmanAllParties === true;
+};
+
 /** Refuses an order line the salesman is not allowed to sell. */
 export const assertSalesmanItems = async (context: any, lines: any[]) => {
   const clause = await salesmanItemClause(context);

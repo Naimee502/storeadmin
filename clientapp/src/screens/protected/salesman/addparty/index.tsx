@@ -8,6 +8,7 @@ import { useSelector } from 'react-redux';
 import { COLORS, FONTS, useTheme } from '../../../../config';
 import { BackHeader, DynamicFlashList } from '../../../../components';
 import { GET_ACCOUNTS } from '../../../../apollo/queries/accounts';
+import { useSalesmanAllParties } from '../../../../apollo/hooks/adminsettings';
 import { UPDATE_SALES_ROUTE } from '../../../../apollo/mutations/staffaccounts';
 import type { RootState } from '../../../../store/rootreducer';
 import { isNamedEndUserChannel } from '../../../../utils';
@@ -50,6 +51,7 @@ export default function AddPartyToRoute() {
   });
 
   const [updateRoute] = useMutation(UPDATE_SALES_ROUTE);
+  const allParties = useSalesmanAllParties();
 
   const accounts = ((data as any)?.getAccounts ?? []) as any[];
 
@@ -93,11 +95,11 @@ export default function AddPartyToRoute() {
       if (isNamedEndUserChannel(a.channel?.channelName)) return false;
       // Only parties this salesman created (salesmanid linked to them).
       // Admin-created parties (no/other salesmanid) must not be addable here,
-      // even if the server returned them via route-based scoping.
-      const ownParty    = String(a.salesmanid?.id ?? a.salesmanid ?? '') === String(user?.id ?? '');
+      // even if the server returned them via route-based scoping, unless salesmen share parties.
+      const ownParty    = allParties || String(a.salesmanid?.id ?? a.salesmanid ?? '') === String(user?.id ?? '');
       return matchSearch && notAdded && ownParty;
     }),
-    [accounts, search, alreadyOnDay, user?.id]
+    [accounts, search, alreadyOnDay, user?.id, allParties]
   );
 
   const handleAdd = (party: any) => {

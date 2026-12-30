@@ -29,10 +29,11 @@ import {
 } from "../../../utils/listquery";
 import { ApolloError } from "apollo-server-express";
 import { getPartyTotalDue, getPartiesTotalDue } from "../../../utils/allocation";
+import { salesmenShareParties } from "../../../utils/salesmanitems";
 import { isCustomerParty, isVendorParty, isBothParty, partyTypeQuery } from "../../../utils/partytype";
 
 /** Filter for the party lists (getAccounts and its paged form). */
-async function buildAccountsQuery(filter: any): Promise<any> {
+async function buildAccountsQuery(filter: any, context: any): Promise<any> {
   const query: any = {};
 
   if (filter?.admin) query.admin = filter.admin;
@@ -76,7 +77,11 @@ async function buildAccountsQuery(filter: any): Promise<any> {
   // Salesman scoping: parties the salesman created (salesmanid on the
   // account) + parties assigned to them via Sales Routes. Admin-created
   // parties stay hidden until they're assigned to one of their routes.
-  if (filter?.salesmanid) {
+  // Only the salesman's own app list is widened; the admin's view of a salesman stays his own parties.
+  const ownList = context?.user?.type === "staff" && String(filter?.salesmanid || "") === String(context.user.id);
+  if (ownList && filter.admin && (await salesmenShareParties(filter.admin))) {
+    if (!query.type) query.type = partyTypeQuery("customer");
+  } else if (filter?.salesmanid) {
     const routes = await SalesRoute.find({ salesmanid: filter.salesmanid, status: true })
       .select("accounts dayWiseAccounts")
       .lean();
@@ -591,7 +596,7 @@ export const accountResolvers = {
     },
 
     getAccounts: async (_: any, { filter }: { filter: any }, context: any) => {
-      const query = await buildAccountsQuery(filter);
+      const query = await buildAccountsQuery(filter, context);
 
       // ── TEMP DIAGNOSTIC ──────────────────────────────────────────────
       if (filter?.salesmanid) {
@@ -612,9 +617,10 @@ export const accountResolvers = {
 
     getAccountsPage: async (
       _: any,
-      { filter = {}, page = 1, pageSize = 10, search = "", columnFilters = [], directPartiesOnly = false }: any
+      { filter = {}, page = 1, pageSize = 10, search = "", columnFilters = [], directPartiesOnly = false }: any,
+      context: any
     ) => {
-      const base = await buildAccountsQuery(filter);
+      const base = await buildAccountsQuery(filter, context);
       const parents = await existingParentIds(base);
       const clauses: any[] = [base];
       if (directPartiesOnly) clauses.push({ assignaccountid: { $nin: parents } });
