@@ -179,10 +179,10 @@ const IndicatorsWithHistory = (props: any) => {
 
 // Custom Dropdown Footer
 const DropdownFooter = (props: any) => {
-  const { addable, onAddNew, onCreateOption, inputValue } = props.selectProps as {
+  const { addable, onAddNew, canCreate, inputValue } = props.selectProps as {
     addable?: boolean;
     onAddNew?: () => void;
-    onCreateOption?: (text: string) => void;
+    canCreate?: boolean;
     inputValue?: string;
   };
 
@@ -202,7 +202,7 @@ const DropdownFooter = (props: any) => {
         </div>
       )}
       {/* Typing a new name shows its own "Add" row in the list. */}
-      {onCreateOption && !inputValue && (
+      {canCreate && !inputValue && (
         <div className="px-3 py-2 flex items-center gap-2 text-blue-600 border-t">
           <FaPlus size={12} /> <span className="text-sm font-medium">Add New: type the name above</span>
         </div>
@@ -323,7 +323,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
         }}
           isClearable
           isSearchable
-          {...(onCreate ? { onCreateOption: onCreate, formatCreateLabel: (v: string) => `Add "${v}"` } : {})}
+          {...(onCreate ? { canCreate: true, onCreateOption: onCreate, formatCreateLabel: (v: string) => `Add "${v}"` } : {})}
           isMulti={isMultiSelect}
           placeholder={placeholder || `Select ${label}`}
           components={{
