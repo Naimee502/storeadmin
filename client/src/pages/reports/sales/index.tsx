@@ -180,6 +180,7 @@ const SalesReports: React.FC = () => {
           totalgst: Number(inv.totalgst || 0).toFixed(2),
           totalamount: inv.totalamount,
           status: inv.status ? "Active" : "Inactive",
+          remarks: (inv.notes || "").trim() || "-",
         };
       })
       .filter((row) => {
@@ -312,6 +313,10 @@ const SalesReports: React.FC = () => {
         { label: "GST (₹)", key: "totalgst", numeric: true },
         { label: "Total Amount (₹)", key: "totalamount", numeric: true },
         { label: "Status", key: "status" },
+        {
+          label: "Remarks", key: "remarks",
+          render: (row: any) => <div className="min-w-32 max-w-64 whitespace-pre-line break-words">{row.remarks}</div>,
+        },
       ];
       filterFields = [
         { name: "partyacc", label: "Party A/c", type: "select", options: partyOptions, searchable: true },

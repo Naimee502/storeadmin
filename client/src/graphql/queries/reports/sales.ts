@@ -32,6 +32,7 @@ export const GET_SALES_INVOICES_REPORT = gql`
       totaldiscount
       totalgst
       totalamount
+      notes
       cancelStatus
       status
     }
@@ -50,6 +51,7 @@ export const GET_DELETED_SALES_INVOICES_REPORT = gql`
       totaldiscount
       totalgst
       totalamount
+      notes
       cancelStatus
       status
     }
