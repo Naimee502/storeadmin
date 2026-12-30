@@ -9,6 +9,7 @@ import {
 } from '../../mutations/accounts';
 import {
   ADD_CITY,
+  REMOVE_CITY,
   GET_PARTY_CITIES,
   GET_ACCOUNTS,
   GET_ACCOUNTS_LITE,
@@ -17,12 +18,15 @@ import {
   GET_ACCOUNT_BY_ID,
   GET_PARTY_OUTSTANDING_SUMMARY,
 } from '../../queries/accounts';
-import { useAppSelector } from '../../../redux/hooks';
+import { useAppDispatch, useAppSelector } from '../../../redux/hooks';
+import { showMessage } from '../../../redux/slices/message';
 
-/** City dropdown: the business's cities, the picked ones included, and "Add" for a new one. */
+/** City dropdown: the business's cities, the picked ones included; add and remove tell the user how it went. */
 export const useCities = (picked: string[], skip = false) => {
   const { data } = useQuery(GET_PARTY_CITIES, { skip, fetchPolicy: 'cache-and-network' });
   const [addCityMutation] = useMutation(ADD_CITY, { refetchQueries: [GET_PARTY_CITIES] });
+  const [removeCityMutation] = useMutation(REMOVE_CITY, { refetchQueries: [GET_PARTY_CITIES] });
+  const dispatch = useAppDispatch();
   const known = picked.filter(Boolean).join('\n');
   const cityOptions = useMemo(() => {
     const seen = new Map<string, string>();
@@ -32,11 +36,33 @@ export const useCities = (picked: string[], skip = false) => {
     });
     return [...seen.values()].map((c) => ({ label: c, value: c })).sort((a, b) => a.label.localeCompare(b.label));
   }, [known, data]);
+  /** Saved spelling, or "" when it could not be added. */
   const addCity = useCallback(async (name: string): Promise<string> => {
-    const { data: res } = await addCityMutation({ variables: { name } });
-    return res?.addCity || name.trim();
-  }, [addCityMutation]);
-  return { cityOptions, addCity };
+    try {
+      const { data: res } = await addCityMutation({ variables: { name } });
+      return res?.addCity || name.trim();
+    } catch (e: any) {
+      dispatch(showMessage({ message: e?.message || 'Could not add the city.', type: 'error' }));
+      return '';
+    }
+  }, [addCityMutation, dispatch]);
+  const removeCity = useCallback(async (name: string): Promise<boolean> => {
+    try {
+      const { data: res } = await removeCityMutation({ variables: { name } });
+      const parties: string[] = res?.removeCity || [];
+      const more = parties.length > 3 ? ` and ${parties.length - 3} more` : '';
+      dispatch(showMessage({
+        message: `${name} removed from the list.${parties.length ? ` Still set on: ${parties.slice(0, 3).join(', ')}${more}. Edit them to correct the city.` : ''}`,
+        type: 'success',
+        ...(parties.length ? { duration: 10000 } : {}),
+      }));
+      return true;
+    } catch (e: any) {
+      dispatch(showMessage({ message: e?.message || 'Could not remove the city.', type: 'error' }));
+      return false;
+    }
+  }, [removeCityMutation, dispatch]);
+  return { cityOptions, addCity, removeCity };
 };
 
 export const useAccountMutations = () => {

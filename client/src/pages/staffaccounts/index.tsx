@@ -201,14 +201,11 @@ const StaffAccounts = () => {
     sellproductids: [],
     cities: [],
   });
-  const { cityOptions, addCity } = useCities(formValues.cities, !cityOn);
+  const { cityOptions, addCity, removeCity } = useCities(formValues.cities, !cityOn);
   const createCity = async (text: string) => {
-    try {
-      const city = await addCity(text);
-      setFormValues((prev) => ({ ...prev, cities: prev.cities.some((c) => c.toLowerCase() === city.toLowerCase()) ? prev.cities : [...prev.cities, city] }));
-    } catch (e: any) {
-      dispatch(showMessage({ message: e?.message || "Could not add the city.", type: "error" }));
-    }
+    const city = await addCity(text);
+    if (!city) return;
+    setFormValues((prev) => ({ ...prev, cities: prev.cities.some((c) => c.toLowerCase() === city.toLowerCase()) ? prev.cities : [...prev.cities, city] }));
   };
   const fieldRole = formValues.role === "salesman" || formValues.role === "deliveryboy";
 
@@ -708,9 +705,9 @@ const StaffAccounts = () => {
 
             {/* Parties of these cities show to him; empty = every party. */}
             {cityOn && formValues.role === "salesman" && (
-              <FormField label="Assigned Cities" name="cities" type="multiselect" searchable placeholder="All cities"
+              <FormField label="Assigned Cities" name="cities" type="multiselect" searchable placeholder="All cities (search or add)"
                 value={formValues.cities} onChange={(e) => handleFormChange("cities", e.target.value)}
-                options={cityOptions} onCreate={createCity} />
+                options={cityOptions} onCreate={createCity} onRemoveOption={removeCity} />
             )}
 
             {/* Assigned Channels (Only for Salesman) */}

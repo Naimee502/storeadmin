@@ -214,7 +214,7 @@ crud("accountledgers", "addAccountLedger", "editAccountLedger", "deleteAccountLe
 crud("staffaccounts", "addStaffAccount", "editStaffAccount", "deleteStaffAccount", "resetStaffAccount");
 crud("branches", "addBranch", "editBranch", "deleteBranch", "resetBranch");
 act("branches", { addBranches: "add" });
-act("accounts", { deleteAccount: "delete", resetAccount: "reset" });
+act("accounts", { deleteAccount: "delete", resetAccount: "reset", removeCity: "delete" });
 crud("transferstock", "addTransferStock", "editTransferStock", "deleteTransferStock", "resetTransferStock");
 crud("stockadjustments", "createStockAdjustment", "updateStockAdjustment", "deleteStockAdjustment", "resetStockAdjustment");
 crud("promotions", "addPromotion", "editPromotion", "deletePromotion", "resetPromotion");

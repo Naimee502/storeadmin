@@ -267,6 +267,12 @@ export const GET_PARTY_CITIES = gql`
   }
 `;
 
+export const REMOVE_CITY = gql`
+  mutation RemoveCity($name: String!) {
+    removeCity(name: $name)
+  }
+`;
+
 export const ADD_CITY = gql`
   mutation AddCity($name: String!) {
     addCity(name: $name)

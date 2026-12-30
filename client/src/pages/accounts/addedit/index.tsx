@@ -327,13 +327,13 @@ const AddEditAccount = () => {
     setFormErrors(prev => ({ ...prev, [name]: "" }));
   };
 
-  const { cityOptions, addCity } = useCities([formValues.city]);
+  const { cityOptions, addCity, removeCity } = useCities([formValues.city]);
   const createCity = async (text: string) => {
-    try {
-      handleChange("city", await addCity(text));
-    } catch (e: any) {
-      dispatch(showMessage({ message: e?.message || "Could not add the city.", type: "error" }));
-    }
+    const city = await addCity(text);
+    if (city) handleChange("city", city);
+  };
+  const dropCity = async (city: string) => {
+    if ((await removeCity(city)) && formValues.city === city) handleChange("city", "");
   };
   // Fill empty address fields from the shop location; typed values are kept.
   const [reverseGeocode] = useLazyQuery(REVERSE_GEOCODE, { fetchPolicy: "network-only" });
@@ -676,7 +676,7 @@ const AddEditAccount = () => {
                 <legend className="text-sm sm:text-base font-medium px-2">Address Info</legend>
                 <div className="grid grid-cols-1 gap-4 mb-4">
                 {isFieldEnabled("address") && <FormField label="Address" name="address" value={formValues.address} onChange={(e) => handleChange("address", e.target.value)} icon={<FaLocationArrow />} placeholder="Enter address" />}
-                {isFieldEnabled("city") && <FormField label="City" name="city" type="select" searchable value={formValues.city} onChange={(e) => handleChange("city", e.target.value)} options={cityOptions} onCreate={createCity} placeholder="Select or type a city" />}
+                {isFieldEnabled("city") && <FormField label="City" name="city" type="select" searchable value={formValues.city} onChange={(e) => handleChange("city", e.target.value)} options={cityOptions} onCreate={createCity} onRemoveOption={dropCity} placeholder="Search or add city" />}
                 {isFieldEnabled("state") && <FormField
                     label="State"
                     name="state"

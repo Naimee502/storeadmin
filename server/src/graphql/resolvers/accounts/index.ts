@@ -29,7 +29,7 @@ import {
 } from "../../../utils/listquery";
 import { ApolloError } from "apollo-server-express";
 import { getPartyTotalDue, getPartiesTotalDue } from "../../../utils/allocation";
-import { addCity, listCities } from "../../../utils/cities";
+import { addCity, listCities, removeCity } from "../../../utils/cities";
 import { salesmanPartyParts, salesmanShare } from "../../../utils/salesmanitems";
 import { isCustomerParty, isVendorParty, isBothParty, partyTypeQuery } from "../../../utils/partytype";
 
@@ -659,6 +659,7 @@ export const accountResolvers = {
 
   Mutation: {
     addCity: async (_: any, { name }: { name: string }, context: any) => addCity((await requireBackofficeTenant(context)).adminid, name),
+    removeCity: async (_: any, { name }: { name: string }, context: any) => removeCity((await requireBackofficeTenant(context)).adminid, name),
 
     addAccount: async (_: any, { input }: any, context: any) => {
       try {

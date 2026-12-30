@@ -3,7 +3,7 @@ import { AdminSettings } from "../models/adminsettings";
 import { StaffAccount } from "../models/staffaccounts";
 import { ProductService } from "../models/products";
 import { SalesRoute } from "../models/salesroutes";
-import { escapeRegex } from "./listquery";
+import { cityRx } from "./cities";
 import { partyTypeQuery } from "./partytype";
 import { TenantError } from "./tenant";
 
@@ -58,8 +58,7 @@ export const salesmanPartyParts = async (staffid: any, cities: string[] = []): P
     (r.accounts || []).forEach((id: any) => onRoutes.add(String(id)));
     (r.dayWiseAccounts || []).forEach((d: any) => (d.accounts || []).forEach((id: any) => onRoutes.add(String(id))));
   });
-  // City is typed by hand: letter case and extra spaces do not matter.
-  const rx = cities.map((c) => new RegExp(`^\\s*${escapeRegex(c).replace(/\s+/g, "\\s+")}\\s*$`, "i"));
+  const rx = cities.map(cityRx);
   return [
     { salesmanid: staffid },
     ...(onRoutes.size ? [{ _id: { $in: [...onRoutes] } }] : []),

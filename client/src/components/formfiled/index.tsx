@@ -12,6 +12,7 @@ import {
   FaImage,
   FaCaretDown,
   FaPlus,
+  FaTrashAlt,
   FaHistory,
 } from 'react-icons/fa';
 import Select, { components, type MultiValue, type SingleValue } from 'react-select';
@@ -74,6 +75,8 @@ interface FormFieldProps {
   collapsed?: boolean;
   /** Select / multiselect: offers "Add" for a typed value not in the list. */
   onCreate?: (text: string) => void;
+  /** Select / multiselect: a remove icon on each option, asked once before it runs. */
+  onRemoveOption?: (value: string) => void;
 }
 
 const defaultIcons: Partial<Record<InputType, React.ReactNode>> = {
@@ -155,6 +158,44 @@ const TickOption = (props: any) => (
   </components.Option>
 );
 
+/** Option with a remove icon; the row itself asks before removing. */
+const RemovableOption = (props: any) => {
+  const [asking, setAsking] = useState(false);
+  const stop = (run: () => void) => (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); run(); };
+  if (props.data.__isNew__) {
+    return (
+      <components.Option {...props}>
+        <span className="flex items-center gap-2 font-medium text-indigo-600"><FaPlus size={11} /> {props.children}</span>
+      </components.Option>
+    );
+  }
+  if (asking) {
+    return (
+      <div className="flex items-center justify-between gap-2 bg-rose-50 px-2.5 py-1.5 text-[13px]" onMouseDown={stop(() => {})}>
+        <span className="min-w-0 truncate text-slate-700">Remove {props.label}?</span>
+        <span className="flex shrink-0 gap-1.5">
+          <button type="button" className="rounded bg-rose-600 px-2 py-0.5 text-[12px] font-medium text-white hover:bg-rose-700 cursor-pointer"
+            onClick={stop(() => { setAsking(false); props.selectProps.onRemoveOption(props.data.value); })}>Remove</button>
+          <button type="button" className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[12px] text-slate-600 hover:bg-slate-50 cursor-pointer"
+            onClick={stop(() => setAsking(false))}>Keep</button>
+        </span>
+      </div>
+    );
+  }
+  return (
+    <components.Option {...props}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate">{props.children}</span>
+        <button type="button" tabIndex={-1} title={`Remove ${props.label}`} aria-label={`Remove ${props.label}`}
+          className={`shrink-0 rounded p-1 cursor-pointer ${props.isSelected ? "text-white/80 hover:text-white" : "text-slate-300 hover:bg-rose-50 hover:text-rose-600"}`}
+          onMouseDown={stop(() => {})} onClick={stop(() => setAsking(true))}>
+          <FaTrashAlt size={11} />
+        </button>
+      </span>
+    </components.Option>
+  );
+};
+
 const IndicatorsWithHistory = (props: any) => {
   const { historyTitle, onHistoryToggle, menuIsOpen } = props.selectProps as {
     historyTitle?: string;
@@ -179,11 +220,9 @@ const IndicatorsWithHistory = (props: any) => {
 
 // Custom Dropdown Footer
 const DropdownFooter = (props: any) => {
-  const { addable, onAddNew, canCreate, inputValue } = props.selectProps as {
+  const { addable, onAddNew } = props.selectProps as {
     addable?: boolean;
     onAddNew?: () => void;
-    canCreate?: boolean;
-    inputValue?: string;
   };
 
   return (
@@ -199,12 +238,6 @@ const DropdownFooter = (props: any) => {
           className="px-3 py-2 flex items-center gap-2 text-blue-600 cursor-pointer hover:bg-blue-50 border-t"
         >
           <FaPlus size={12} /> <span className="text-sm font-medium">Add New</span>
-        </div>
-      )}
-      {/* Typing a new name shows its own "Add" row in the list. */}
-      {canCreate && !inputValue && (
-        <div className="px-3 py-2 flex items-center gap-2 text-blue-600 border-t">
-          <FaPlus size={12} /> <span className="text-sm font-medium">Add New: type the name above</span>
         </div>
       )}
     </>
@@ -240,6 +273,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
   noAutofill = false,
   collapsed = false,
   onCreate,
+  onRemoveOption,
 }) => {
   const [lockedForAutofill, setLockedForAutofill] = useState(noAutofill);
   // Inside a <FormPage>: shorter inputs and smaller labels (desktop density).
@@ -255,7 +289,7 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
   const placeMenu = () => {
     const r = boxRef.current?.getBoundingClientRect();
     if (!r) return;
-    const extra = (addable && onAddNew) || onCreate ? 44 : 8;
+    const extra = addable && onAddNew ? 44 : 8;
     const below = window.innerHeight - r.bottom - 12 - extra;
     const above = r.top - 12 - extra;
     const top = below < 240 && above > below;
@@ -323,14 +357,16 @@ const FormFieldInner: React.FC<FormFieldProps> = ({
         }}
           isClearable
           isSearchable
-          {...(onCreate ? { canCreate: true, onCreateOption: onCreate, formatCreateLabel: (v: string) => `Add "${v}"` } : {})}
+          {...(onCreate ? { onCreateOption: onCreate, formatCreateLabel: (v: string) => `Add "${v}"` } : {})}
           isMulti={isMultiSelect}
           placeholder={placeholder || `Select ${label}`}
           components={{
             MenuList: DropdownFooter, IndicatorsContainer: IndicatorsWithHistory, IndicatorSeparator: () => null,
+            ...(onRemoveOption ? { Option: RemovableOption } : {}),
             ...(isMultiSelect && collapsed ? { ValueContainer: CollapsedValues, Option: TickOption } : isMultiSelect ? { ValueContainer: ScrollingValues } : {}),
           }}
           {...(isMultiSelect && collapsed ? { hideSelectedOptions: false, closeMenuOnSelect: false } : {})}
+          onRemoveOption={onRemoveOption}
           addable={addable}
           onAddNew={onAddNew}
           historyTitle={historyTitle}
