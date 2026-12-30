@@ -407,9 +407,8 @@ const AddEditAccount = () => {
     if (!formValues.name.trim()) errors.name = "Name is required";
     if (!formValues.mobile.trim()) errors.mobile = "Mobile is required";
     if (!formValues.state) errors.state = "State is required";
-    if (formValues.openingbalance === "" || formValues.openingbalance === null) {
-      errors.openingbalance = "Opening balance is required";
-    } else if (isNaN(Number(formValues.openingbalance)) || Number(formValues.openingbalance) < 0) {
+    // Blank = 0, as in the app.
+    if (isNaN(Number(formValues.openingbalance)) || Number(formValues.openingbalance) < 0) {
       errors.openingbalance = "Opening balance must be a valid number";
     }
     return errors;
