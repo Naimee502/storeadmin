@@ -7,6 +7,7 @@ import FormField from "../../../components/formfiled";
 import FormSwitch from "../../../components/formswitch";
 import React from "react";
 import { useBranchByIDQuery, useBranchMutations } from "../../../graphql/hooks/branches";
+import { GET_BRANCHES } from "../../../graphql/queries/branches";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { showMessage } from "../../../redux/slices/message";
 import { useImageUpload } from "../../../graphql/hooks/uploads";
@@ -155,7 +156,7 @@ const AddEditBranch = () => {
         await editBranchMutation({ variables: { id, input: payload } });
         dispatch(showMessage({ message: 'Branch updated successfully!', type: 'success' }));
       } else {
-        await addBranchMutation({ variables: { input: payload } });
+        await addBranchMutation({ variables: { input: payload }, refetchQueries: [GET_BRANCHES] });
         dispatch(showMessage({ message: 'Branch added successfully!', type: 'success' }));
       }
       navigate(-1);
