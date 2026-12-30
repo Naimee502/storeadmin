@@ -12,6 +12,9 @@ const platformLeadSchema = new Schema(
     email: { type: String },
     city: { type: String },
     state: { type: String },
+    country: { type: String },
+    // Own site, or the page the lead was found on.
+    website: { type: String },
     businesstype: { type: String },
     // google, facebook, instagram, whatsapp, referral, website, indiamart, manual, ...
     source: { type: String },

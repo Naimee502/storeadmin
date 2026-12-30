@@ -88,6 +88,8 @@ const PARTY_COLUMN_KEYS = new Set(["partyacc", "partyDisplay"]);
 interface Column {
     label: string;
     key: string;
+    /** Shows this instead of the plain value; filters still use the value. */
+    cell?: (row: any) => React.ReactNode;
 }
 
 interface FormField {
@@ -814,7 +816,7 @@ const DataTable: React.FC<DataTableProps> = ({
                                                                 {v}
                                                             </span>
                                                         ) : (
-                                                            v
+                                                            col.cell?.(row) ?? v
                                                         )}
                                                     </td>
                                                 );
@@ -1017,7 +1019,7 @@ const DataTable: React.FC<DataTableProps> = ({
                                             key={col.key}
                                             className="px-3 sm:px-4 py-2 whitespace-nowrap"
                                         >
-                                            {row[col.key]}
+                                            {col.cell?.(row) ?? row[col.key]}
                                         </td>
                                     ))}
                                     {showActionsColumn && (

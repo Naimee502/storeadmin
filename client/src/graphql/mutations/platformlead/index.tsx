@@ -30,8 +30,8 @@ export const RESET_PLATFORM_LEAD = gql`
 `;
 
 export const IMPORT_PLATFORM_LEADS = gql`
-  mutation ImportPlatformLeads($rows: [PlatformLeadInput!]!, $dryRun: Boolean) {
-    importPlatformLeads(rows: $rows, dryRun: $dryRun) {
+  mutation ImportPlatformLeads($rows: [PlatformLeadInput!]!, $dryRun: Boolean, $skipExisting: Boolean) {
+    importPlatformLeads(rows: $rows, dryRun: $dryRun, skipExisting: $skipExisting) {
       total
       created
       updated
@@ -42,14 +42,15 @@ export const IMPORT_PLATFORM_LEADS = gql`
 `;
 
 export const FIND_PLATFORM_LEADS = gql`
-  mutation FindPlatformLeads($product: String!, $city: String!) {
-    findPlatformLeads(product: $product, city: $city) {
+  mutation FindPlatformLeads($product: String!, $city: String!, $country: String) {
+    findPlatformLeads(product: $product, city: $city, country: $country) {
       company
       name
       mobile
       email
       city
       state
+      country
       grade
       about
       url

@@ -13,6 +13,12 @@ export const LEAD_STAGES = [
 ];
 export const LEAD_SOURCES = ["Google", "Facebook", "Instagram", "WhatsApp", "Referral", "Website", "IndiaMART", "AI Search", "Call", "Manual"];
 
+/** The page to open for a lead; older AI leads keep it only in the notes. */
+export const leadLink = (l: any): string => {
+  const url = l.website || String(l.notes || "").match(/Found at: (\S+)/)?.[1] || "";
+  return /^https?:\/\//i.test(url) ? url : "";
+};
+
 const COLUMNS = [
   { key: "company", header: "Company", width: 28 },
   { key: "name", header: "Name *", width: 22 },
@@ -20,6 +26,8 @@ const COLUMNS = [
   { key: "email", header: "Email", width: 26 },
   { key: "city", header: "City", width: 14 },
   { key: "state", header: "State", width: 14 },
+  { key: "country", header: "Country", width: 16 },
+  { key: "website", header: "Website", width: 30 },
   { key: "businesstype", header: "Business Type", width: 22 },
   { key: "source", header: "Source", width: 14 },
   { key: "stage", header: "Stage", width: 12 },
@@ -39,6 +47,7 @@ const toSheet = (l: any): string[] =>
     c.key === "businesstype" ? (l.businesstype ? businessTypeLabel(l.businesstype) : "")
       : c.key === "stage" ? stageLabel(l.stage)
       : c.key === "nextfollowupAt" ? ymd(l.nextfollowupAt)
+      : c.key === "website" ? leadLink(l)
       : String(l[c.key] ?? "")
   );
 

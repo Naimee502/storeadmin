@@ -8,6 +8,8 @@ export const PLATFORM_LEAD_FIELDS = `
   email
   city
   state
+  country
+  website
   businesstype
   source
   stage

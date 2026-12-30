@@ -10,6 +10,9 @@ export const platformLeadTypeDefs = gql`
     email: String
     city: String
     state: String
+    country: String
+    "Own site, or the page the lead was found on."
+    website: String
     businesstype: String
     source: String
     "new, contacted, demo, trial, won, lost"
@@ -31,6 +34,9 @@ export const platformLeadTypeDefs = gql`
     email: String
     city: String
     state: String
+    country: String
+    "Own site, or the page the lead was found on."
+    website: String
     businesstype: String
     source: String
     stage: String
@@ -65,6 +71,7 @@ export const platformLeadTypeDefs = gql`
     email: String
     city: String
     state: String
+    country: String
     "A7, B5, C2: points from the lead plan."
     grade: String!
     about: String
@@ -84,9 +91,9 @@ export const platformLeadTypeDefs = gql`
     editPlatformLead(id: ID!, input: PlatformLeadInput!): PlatformLead!
     deletePlatformLead(id: ID!): Boolean!
     resetPlatformLead(id: ID!): Boolean!
-    "Rows from the import file; an existing lead (same mobile, else same email, else same company when either has no contact) is updated. dryRun only checks."
-    importPlatformLeads(rows: [PlatformLeadInput!]!, dryRun: Boolean): PlatformLeadImportResult!
-    "Searches the web for companies; saves nothing."
-    findPlatformLeads(product: String!, city: String!): [FoundPlatformLead!]!
+    "Rows from the import file; an existing lead (same mobile, else same email, else same company when either has no contact) is updated, or left alone when skipExisting is true. dryRun only checks."
+    importPlatformLeads(rows: [PlatformLeadInput!]!, dryRun: Boolean, skipExisting: Boolean): PlatformLeadImportResult!
+    "Searches the web for companies; saves nothing. City may be blank when a country is given; no country means India."
+    findPlatformLeads(product: String!, city: String!, country: String): [FoundPlatformLead!]!
   }
 `;

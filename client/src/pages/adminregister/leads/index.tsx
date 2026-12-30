@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useMutation, useQuery } from "@apollo/client";
 import { saveAs } from "file-saver";
-import { Sparkles, Users } from "lucide-react";
+import { ExternalLink, Sparkles, Users } from "lucide-react";
 import LoginLayout from "../../../layouts/login";
 import DataTable from "../../../components/datatable";
 import Modal from "../../../components/modal";
@@ -18,10 +18,14 @@ import { formatDateDMY } from "../../../utils/helper";
 import { BUSINESS_TYPE_OPTIONS, businessTypeLabel } from "../../../config/profiles";
 import { GET_PLATFORM_LEADS } from "../../../graphql/queries/platformlead";
 import { ADD_PLATFORM_LEAD, DELETE_PLATFORM_LEAD, EDIT_PLATFORM_LEAD, IMPORT_PLATFORM_LEADS } from "../../../graphql/mutations/platformlead";
-import { LEAD_SOURCES, LEAD_STAGES, buildLeadFile, errorCsv, readLeadFile, type LeadRow } from "../../../utils/excel/platformleads";
+import { LEAD_SOURCES, LEAD_STAGES, buildLeadFile, errorCsv, leadLink, readLeadFile, type LeadRow } from "../../../utils/excel/platformleads";
 
-type Form = Record<"company" | "name" | "mobile" | "email" | "city" | "state" | "businesstype" | "source" | "stage" | "nextfollowupAt" | "notes" | "lostreason", string>;
-const BLANK: Form = { company: "", name: "", mobile: "", email: "", city: "", state: "", businesstype: "", source: "", stage: "new", nextfollowupAt: "", notes: "", lostreason: "" };
+type Form = Record<"company" | "name" | "mobile" | "email" | "city" | "state" | "country" | "website" | "businesstype" | "source" | "stage" | "nextfollowupAt" | "notes" | "lostreason", string>;
+const BLANK: Form = { company: "", name: "", mobile: "", email: "", city: "", state: "", country: "", website: "", businesstype: "", source: "", stage: "new", nextfollowupAt: "", notes: "", lostreason: "" };
+const SourceLink = ({ url, children }: { url: string; children: string }) => (
+  <a href={url} target="_blank" rel="noreferrer" title={url} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
+    className="inline-flex items-center gap-1 text-indigo-600 hover:underline">{children} <ExternalLink size={12} /></a>
+);
 const stageLabel = (v: string) => LEAD_STAGES.find((s) => s.value === v)?.label || v;
 // Date part (IST) for the date box.
 const ymdOf = (v: any) => (v ? new Date(new Date(v).getTime() + 330 * 60000).toISOString().slice(0, 10) : "");
@@ -63,6 +67,7 @@ const PlatformLeads = () => {
           companyText: l.company || "-",
           businessText: l.businesstype ? businessTypeLabel(l.businesstype) : "-",
           sourceText: l.source || "-",
+          cityText: [l.city, l.country && l.country !== "India" ? l.country : ""].filter(Boolean).join(", ") || "-",
           stageText: stageLabel(l.stage),
           followup: l.nextfollowupAt ? formatDateDMY(ymdOf(l.nextfollowupAt)) : "-",
           added: l.createdAt ? formatDateDMY(ymdOf(l.createdAt)) : "-",
@@ -75,9 +80,9 @@ const PlatformLeads = () => {
     { label: "Company", key: "companyText" },
     { label: "Name", key: "name" },
     { label: "Mobile", key: "mobile" },
-    { label: "City", key: "city" },
+    { label: "City", key: "cityText" },
     { label: "Business Type", key: "businessText" },
-    { label: "Source", key: "sourceText" },
+    { label: "Source", key: "sourceText", cell: (l: any) => (leadLink(l) ? <SourceLink url={leadLink(l)}>{l.source || "Open"}</SourceLink> : undefined) },
     { label: "Stage", key: "stageText" },
     { label: "Next Follow-up", key: "followup" },
     { label: "Notes", key: "notes" },
@@ -89,7 +94,7 @@ const PlatformLeads = () => {
     const l = leads.find((x) => x.id === row.id) || row;
     setForm({
       company: l.company || "", name: l.name || "", mobile: l.mobile || "", email: l.email || "", city: l.city || "",
-      state: l.state || "", businesstype: l.businesstype || "", source: l.source || "", stage: l.stage || "new",
+      state: l.state || "", country: l.country || "", website: leadLink(l), businesstype: l.businesstype || "", source: l.source || "", stage: l.stage || "new",
       nextfollowupAt: ymdOf(l.nextfollowupAt), notes: l.notes || "", lostreason: l.lostreason || "",
     });
     setEditingId(l.id);
@@ -98,7 +103,7 @@ const PlatformLeads = () => {
 
   const save = async () => {
     if (!form.name.trim()) return toast("Name is required.", "error");
-    if (!form.mobile.trim() && !form.email.trim()) return toast("Add a mobile number or an email.", "error");
+    if (!form.mobile.trim() && !form.email.trim() && !form.website.trim()) return toast("Add a mobile number, an email or a website.", "error");
     setSaving(true);
     try {
       if (editingId) await editLead({ variables: { id: editingId, input: form } });
@@ -254,6 +259,11 @@ const PlatformLeads = () => {
               <FormField label="Email" name="email" type="email" value={form.email} onChange={(e: any) => set("email", e.target.value)} />
               <FormField label="City" name="city" value={form.city} onChange={(e: any) => set("city", e.target.value)} />
               <FormField label="State" name="state" value={form.state} onChange={(e: any) => set("state", e.target.value)} />
+              <FormField label="Country" name="country" value={form.country} onChange={(e: any) => set("country", e.target.value)} />
+              <div>
+                <FormField label="Website" name="website" value={form.website} onChange={(e: any) => set("website", e.target.value)} />
+                {leadLink(form) && <div className="mt-1 text-[12px]"><SourceLink url={leadLink(form)}>Open website</SourceLink></div>}
+              </div>
               <FormField label="Business Type" name="businesstype" type="select" searchable value={form.businesstype}
                 options={BUSINESS_TYPE_OPTIONS} onChange={(e: any) => set("businesstype", e.target.value || "")} />
               <FormField label="Source" name="source" type="select" searchable value={form.source}
