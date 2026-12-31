@@ -25,7 +25,9 @@ export const OrdersSummaryCard: React.FC<{
   orders: any[];
   range: DateRange;
   onRangeChange: (r: DateRange) => void;
-}> = ({ caption, orders, range, onRangeChange }) => {
+  /** Off: only the order count, no amounts. */
+  showPrice?: boolean;
+}> = ({ caption, orders, range, onRangeChange, showPrice = true }) => {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const dateActive = range.preset !== 'all';
@@ -70,7 +72,7 @@ export const OrdersSummaryCard: React.FC<{
           { icon: 'clipboard-text-outline', tint: '#3b82f6',    value: String(orders.length), label: orders.length === 1 ? 'Order' : 'Orders' },
           { icon: 'currency-inr',           tint: colors.brand, value: compactINR(total),     label: 'Order value' },
           { icon: 'chart-line',             tint: '#f59e0b',    value: compactINR(avg),       label: 'Avg / order' },
-        ].map((st, i) => (
+        ].slice(0, showPrice ? 3 : 1).map((st, i) => (
           <React.Fragment key={st.label}>
             {i > 0 && <View style={[styles.statSep, { backgroundColor: colors.border }]} />}
             <View style={styles.stat}>

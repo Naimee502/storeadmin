@@ -155,7 +155,7 @@ export default function AccountPage() {
   // Business Settings → "Live location on Party Profile".
   const showLiveLocation = settingsData?.getAdminSettings?.showPartyLiveLocation === true;
   // Party stock is shown only with "Show stock on App / Website" on as well.
-  const { displayStock } = useTenant();
+  const { displayStock, displayProductPrice } = useTenant();
   const trackStock = manageDownline && settingsData?.getAdminSettings?.trackPartyStock === true && displayStock !== false;
   const { data: stockData } = useQuery(GET_PARTY_STOCK, {
     variables: { partyid: account?.id },
@@ -397,7 +397,7 @@ export default function AccountPage() {
                           <p className="text-xs text-slate-500">{formatDate(order.billdate || order.createdAt)}</p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="text-sm font-bold text-ink-900">{formatPrice(order.totalamount)}</p>
+                          {displayProductPrice && <p className="text-sm font-bold text-ink-900">{formatPrice(order.totalamount)}</p>}
                           <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${style.className}`}>
                             <StatusIcon className="h-3 w-3" /> {style.label}
                           </span>
@@ -507,6 +507,7 @@ export default function AccountPage() {
                   orders={filtered}
                   range={range}
                   onRangeChange={setRange}
+                  showPrice={displayProductPrice}
                 />
 
                 {ordersLoading ? (
@@ -561,7 +562,7 @@ export default function AccountPage() {
                               {order.salesmenid?.name && <span> · via {order.salesmenid.name}</span>}
                             </p>
                             <div className="flex items-center gap-3">
-                              <p className="text-sm font-bold text-ink-900">{formatPrice(order.totalamount)}</p>
+                              {displayProductPrice && <p className="text-sm font-bold text-ink-900">{formatPrice(order.totalamount)}</p>}
                               <ChevronRight className="h-4 w-4 text-slate-400" />
                             </div>
                           </div>

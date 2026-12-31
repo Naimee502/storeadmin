@@ -16,6 +16,8 @@ type Props = {
   orders: any[];
   range: DateRange;
   onRangeChange: (r: DateRange) => void;
+  /** Off: only the order count, no amounts. */
+  showPrice?: boolean;
 };
 
 /**
@@ -23,7 +25,7 @@ type Props = {
  * filter on top, what the visible list adds up to below (count, value,
  * average; cancelled orders don't count toward the value).
  */
-export default function OrdersSummaryCard({ caption, orders, range, onRangeChange }: Props) {
+export default function OrdersSummaryCard({ caption, orders, range, onRangeChange, showPrice = true }: Props) {
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(range.from ?? "");
   const [to, setTo] = useState(range.to ?? "");
@@ -63,7 +65,7 @@ export default function OrdersSummaryCard({ caption, orders, range, onRangeChang
     { icon: ClipboardList, tint: "text-blue-500 bg-blue-50", value: String(orders.length), label: orders.length === 1 ? "Order" : "Orders" },
     { icon: IndianRupee, tint: "text-brand-700 bg-brand-50", value: compactINR(total), label: "Order value" },
     { icon: TrendingUp, tint: "text-amber-500 bg-amber-50", value: compactINR(avg), label: "Avg / order" },
-  ];
+  ].slice(0, showPrice ? 3 : 1);
 
   return (
     <div className="mb-5 rounded-2xl border border-slate-100 bg-white p-4">

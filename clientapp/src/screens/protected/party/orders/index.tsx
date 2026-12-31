@@ -12,6 +12,7 @@ import { formatINR, formatDate, formatBillNumber, parseServerDate, pendingBadge 
 import { AppHeader, DynamicFlashList, OrdersSummaryCard, ALL_TIME, inRange, rangeLabel, type DateRange } from '../../../../components';
 import type { RootState } from '../../../../store/rootreducer';
 import { useOrderOnlyMode } from '../../../../apollo/hooks/admin';
+import { useShowProductPrice } from '../../../../apollo/hooks/adminsettings';
 
 type FilterKey = 'all' | 'pending' | 'confirmed' | 'dispatched' | 'delivered' | 'cancelled';
 
@@ -92,6 +93,7 @@ export default function MyOrders() {
   // order detail reflects here when you come back.
   useFocusEffect(useCallback(() => { refetch?.(); }, [refetch]));
 
+  const showPrice = useShowProductPrice();
   // Newest first — orders come back oldest-first from the server.
   const allOrders = useMemo(() => [...((data as any)?.getSalesOrders ?? [])].reverse(), [data]);
 
@@ -136,7 +138,7 @@ export default function MyOrders() {
         <View style={{ flex: 1 }}>
           <View style={styles.cardTop}>
             <Text style={[styles.billNum, { color: colors.text }, pendingBadge(order)]}>{formatBillNumber(order)}</Text>
-            <Text style={[styles.amount, { color: colors.text }]}>{formatINR(order.totalamount)}</Text>
+            {showPrice && <Text style={[styles.amount, { color: colors.text }]}>{formatINR(order.totalamount)}</Text>}
           </View>
 
           {order.partyacc?.id && order.partyacc.id !== user?.id && (
@@ -267,6 +269,7 @@ export default function MyOrders() {
         orders={filtered}
         range={range}
         onRangeChange={setRange}
+        showPrice={showPrice}
       />
 
       {loading ? (

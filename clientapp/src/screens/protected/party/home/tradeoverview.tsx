@@ -7,6 +7,7 @@ import { useSelector } from 'react-redux';
 import { COLORS, FONTS, STRINGS, useTheme } from '../../../../config';
 import { GET_SALES_ORDERS, GET_ACCOUNT } from '../../../../apollo/queries/accounts';
 import { formatINR, formatDate, formatBillNumber, pendingBadge } from '../../../../utils';
+import { useShowProductPrice } from '../../../../apollo/hooks/adminsettings';
 import type { RootState } from '../../../../store/rootreducer';
 
 /**
@@ -48,6 +49,7 @@ export const TradeOverview: React.FC = React.memo(function TradeOverview() {
   const { colors } = useTheme();
   const user = useSelector((s: RootState) => s.auth.user);
   const adminid = useSelector((s: RootState) => s.tenant.adminId) ?? '';
+  const showPrice = useShowProductPrice();
 
   const { data: ordersData, loading: ordersLoading, refetch: refetchOrders } = useQuery(GET_SALES_ORDERS, {
     variables: { adminid, partyacc: user?.id },
@@ -126,7 +128,7 @@ export const TradeOverview: React.FC = React.memo(function TradeOverview() {
                   <Text style={[styles.orderDate, { color: colors.subText }]}>{formatDate(order.billdate)}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end', marginRight: 8 }}>
-                  <Text style={[styles.orderAmt, { color: colors.text }]}>{formatINR(order.totalamount)}</Text>
+                  {showPrice && <Text style={[styles.orderAmt, { color: colors.text }]}>{formatINR(order.totalamount)}</Text>}
                   <View style={[styles.statusBadge, { backgroundColor: colour + '22' }]}>
                     <Text style={[styles.statusText, { color: colour }]}>{label}</Text>
                   </View>

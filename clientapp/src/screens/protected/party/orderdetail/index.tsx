@@ -14,6 +14,7 @@ import {
   MARK_SALES_ORDER_DISPATCHED, MARK_SALES_INVOICE_DISPATCHED,
   DELETE_SALES_ORDER, SALES_ORDER_PRINT_LINK,
 } from '../../../../apollo/mutations/accounts';
+import { useShowProductPrice } from '../../../../apollo/hooks/adminsettings';
 import { usePunchGate } from '../../../../apollo/hooks/attendance';
 import { useModuleEnabled, useUserModuleEnabled } from '../../../../apollo/hooks/admin';
 import { formatINR, formatSignedINR, formatDate, formatBillNumber } from '../../../../utils';
@@ -142,6 +143,7 @@ export default function OrderDetail() {
     variables: { adminid: adminId }, skip: !adminId, fetchPolicy: 'cache-and-network',
   });
   const deliveryByBoy = (settingsData as any)?.getAdminSettings?.deliveryMode === 'deliveryboy';
+  const priceSettingOn = useShowProductPrice();
   // Party Previous / Current Balance on a confirmed (invoiced) order.
   const showPartyBalance = (settingsData as any)?.getAdminSettings?.printShowPartyBalance === true
     && !!order && (isInvoice || !!order.isConverted)
@@ -156,6 +158,8 @@ export default function OrderDetail() {
   //                   (otherwise those orders go to the delivery boy)
   //  - party        : never
   const role = user?.role;
+  // The setting hides prices from parties only; this screen also serves staff, salesmen and delivery.
+  const showPrice = role !== 'party' || priceSettingOn;
   // A channel party can manage the status of its DOWNLINE orders (sub-party
   // orders) when downline management is on — but never its own orders.
   const isDownlineOrder = !!order && order?.partyacc?.id && order.partyacc.id !== user?.id;
@@ -389,7 +393,7 @@ export default function OrderDetail() {
                   <View style={[styles.statusDot, { backgroundColor: colour }]} />
                   <Text style={[styles.statusText, { color: colour }]}>{status}</Text>
                 </View>
-                {Math.max(0, order.outstanding || 0) > 0 && (
+                {showPrice && Math.max(0, order.outstanding || 0) > 0 && (
                   <Text style={styles.dueText}>Due: {formatINR(Math.max(0, order.outstanding || 0))}</Text>
                 )}
               </View>
@@ -440,8 +444,8 @@ export default function OrderDetail() {
                     </Text>
                   ) : null}
                   <Text style={[styles.itemVariant, { color: colors.subText }]}>
-                    {item.qty} × {formatINR(item.rate)}
-                    {Number(item.discount) > 0 ? ` (−${formatINR(item.discount)})` : ''}
+                    {showPrice ? `${item.qty} × ${formatINR(item.rate)}` : `Qty: ${item.qty}`}
+                    {showPrice && Number(item.discount) > 0 ? ` (−${formatINR(item.discount)})` : ''}
                   </Text>
                   {showMyStock && (() => {
                     const st = myStockFor(item);
@@ -452,80 +456,84 @@ export default function OrderDetail() {
                     );
                   })()}
                 </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={[styles.itemAmount, { color: colors.text }]}>{formatINR(item.amount)}</Text>
-                  {(item.gst ?? 0) > 0 && (
-                    <Text style={[styles.itemGst, { color: colors.subText }]}>GST {item.gst}%</Text>
-                  )}
-                </View>
+                {showPrice && (
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={[styles.itemAmount, { color: colors.text }]}>{formatINR(item.amount)}</Text>
+                    {(item.gst ?? 0) > 0 && (
+                      <Text style={[styles.itemGst, { color: colors.subText }]}>GST {item.gst}%</Text>
+                    )}
+                  </View>
+                )}
               </View>
             ))}
           </Animated.View>
 
           {/* Price breakdown */}
-          <Animated.View entering={FadeInUp.duration(400).delay(160)}
-            style={[styles.card, { backgroundColor: colors.cardGlass, borderColor: colors.border }]}
-          >
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Price Details</Text>
+          {showPrice && (
+            <Animated.View entering={FadeInUp.duration(400).delay(160)}
+              style={[styles.card, { backgroundColor: colors.cardGlass, borderColor: colors.border }]}
+            >
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Price Details</Text>
 
-            <View style={styles.priceRow}>
-              <Text style={[styles.priceLabel, { color: colors.subText }]}>Subtotal</Text>
-              <Text style={[styles.priceValue, { color: colors.text }]}>{formatINR(subtotal)}</Text>
-            </View>
-            <View style={styles.priceRow}>
-              <Text style={[styles.priceLabel, { color: colors.subText }]}>{extraDisc > 0 ? 'Item Discount' : 'Total Discount'}</Text>
-              <Text style={[styles.priceValue, { color: lineDisc > 0 ? '#22c55e' : colors.subText }]}>
-                {lineDisc > 0 ? `− ${formatINR(lineDisc)}` : formatINR(0)}
-              </Text>
-            </View>
-            {extraDisc > 0 && (
               <View style={styles.priceRow}>
-                <Text style={[styles.priceLabel, { color: colors.subText }]}>
-                  Extra Discount{invPct ? ` (${invVal}%)` : ''}
+                <Text style={[styles.priceLabel, { color: colors.subText }]}>Subtotal</Text>
+                <Text style={[styles.priceValue, { color: colors.text }]}>{formatINR(subtotal)}</Text>
+              </View>
+              <View style={styles.priceRow}>
+                <Text style={[styles.priceLabel, { color: colors.subText }]}>{extraDisc > 0 ? 'Item Discount' : 'Total Discount'}</Text>
+                <Text style={[styles.priceValue, { color: lineDisc > 0 ? '#22c55e' : colors.subText }]}>
+                  {lineDisc > 0 ? `− ${formatINR(lineDisc)}` : formatINR(0)}
                 </Text>
-                <Text style={[styles.priceValue, { color: '#22c55e' }]}>− {formatINR(extraDisc)}</Text>
               </View>
-            )}
-            <View style={styles.priceRow}>
-              <Text style={[styles.priceLabel, { color: colors.subText }]}>GST</Text>
-              <Text style={[styles.priceValue, { color: colors.text }]}>{formatINR(gstAmt)}</Text>
-            </View>
+              {extraDisc > 0 && (
+                <View style={styles.priceRow}>
+                  <Text style={[styles.priceLabel, { color: colors.subText }]}>
+                    Extra Discount{invPct ? ` (${invVal}%)` : ''}
+                  </Text>
+                  <Text style={[styles.priceValue, { color: '#22c55e' }]}>− {formatINR(extraDisc)}</Text>
+                </View>
+              )}
+              <View style={styles.priceRow}>
+                <Text style={[styles.priceLabel, { color: colors.subText }]}>GST</Text>
+                <Text style={[styles.priceValue, { color: colors.text }]}>{formatINR(gstAmt)}</Text>
+              </View>
 
-            {/* Other Charges */}
-            {order?.othercharges && order.othercharges.length > 0 && (
-              <>
-                {order.othercharges.map((charge: any, idx: number) => (
-                  <View key={idx} style={styles.priceRow}>
-                    <Text style={[styles.priceLabel, { color: colors.subText }]}>
-                      {charge.ledgerid?.ledgername || 'Other Charge'}
-                    </Text>
-                    <Text style={[styles.priceValue, { color: colors.text }]}>{formatINR(charge.totalamount)}</Text>
+              {/* Other Charges */}
+              {order?.othercharges && order.othercharges.length > 0 && (
+                <>
+                  {order.othercharges.map((charge: any, idx: number) => (
+                    <View key={idx} style={styles.priceRow}>
+                      <Text style={[styles.priceLabel, { color: colors.subText }]}>
+                        {charge.ledgerid?.ledgername || 'Other Charge'}
+                      </Text>
+                      <Text style={[styles.priceValue, { color: colors.text }]}>{formatINR(charge.totalamount)}</Text>
+                    </View>
+                  ))}
+                </>
+              )}
+
+              <View style={[styles.priceRow, styles.totalRow]}>
+                <Text style={[styles.totalLabel, { color: colors.text }]}>Total Payable</Text>
+                <Text style={[styles.totalValue, { color: colors.brand }]}>{formatINR(grand)}</Text>
+              </View>
+
+              {/* Party Previous / Current Balance — same as the printed Sales
+                  Invoice (Business Settings → Invoice Print). Only once the
+                  order is an invoice. */}
+              {showPartyBalance && (
+                <View style={[styles.balanceBox, { borderTopColor: colors.border }]}>
+                  <View style={styles.priceRow}>
+                    <Text style={[styles.priceLabel, { color: colors.subText }]}>Previous Balance</Text>
+                    <Text style={[styles.priceValue, { color: colors.text }]}>{formatSignedINR(order.partyPreviousBalance)}</Text>
                   </View>
-                ))}
-              </>
-            )}
-
-            <View style={[styles.priceRow, styles.totalRow]}>
-              <Text style={[styles.totalLabel, { color: colors.text }]}>Total Payable</Text>
-              <Text style={[styles.totalValue, { color: colors.brand }]}>{formatINR(grand)}</Text>
-            </View>
-
-            {/* Party Previous / Current Balance — same as the printed Sales
-                Invoice (Business Settings → Invoice Print). Only once the
-                order is an invoice. */}
-            {showPartyBalance && (
-              <View style={[styles.balanceBox, { borderTopColor: colors.border }]}>
-                <View style={styles.priceRow}>
-                  <Text style={[styles.priceLabel, { color: colors.subText }]}>Previous Balance</Text>
-                  <Text style={[styles.priceValue, { color: colors.text }]}>{formatSignedINR(order.partyPreviousBalance)}</Text>
+                  <View style={styles.priceRow}>
+                    <Text style={[styles.priceLabel, { color: colors.text, fontFamily: FONTS.bold }]}>Current Balance</Text>
+                    <Text style={[styles.priceValue, { color: colors.text, fontFamily: FONTS.bold }]}>{formatSignedINR(order.partyCurrentBalance)}</Text>
+                  </View>
                 </View>
-                <View style={styles.priceRow}>
-                  <Text style={[styles.priceLabel, { color: colors.text, fontFamily: FONTS.bold }]}>Current Balance</Text>
-                  <Text style={[styles.priceValue, { color: colors.text, fontFamily: FONTS.bold }]}>{formatSignedINR(order.partyCurrentBalance)}</Text>
-                </View>
-              </View>
-            )}
-          </Animated.View>
+              )}
+            </Animated.View>
+          )}
 
           {/* Transport Details */}
           {order?.isConverted && (order?.transportname || order?.vehiclenumber || order?.ewaybillno) && (
