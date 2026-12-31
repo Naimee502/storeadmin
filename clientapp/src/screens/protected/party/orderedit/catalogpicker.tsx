@@ -141,7 +141,7 @@ export default function CatalogPicker({
     const mrp = up?.mrp ?? 0;
     const hasMrp = mrp > 0 && mrp > price;
     const outOfStock = typeof v?.currentstock === 'number' && v.currentstock <= 0;
-    const multiUnit = (v?.unitprices?.length ?? 0) > 1;
+    const hasUnits = (v?.unitprices?.length ?? 0) > 0;
     const qty = v && unitId ? getQty(p.id, v.id, unitId) : 0;
     // Out of stock blocks adding only when "Restrict quantity by stock" is on.
     const canAdd = !!v && !!unitId && !(restrict && outOfStock);
@@ -184,7 +184,7 @@ export default function CatalogPicker({
             </View>
           )}
           <View style={styles.unitSlot}>
-            {multiUnit && (
+            {hasUnits && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {v.unitprices.map((u: any, ui: number) => {
                   const active = unitIdx === ui;

@@ -503,7 +503,7 @@ export default function OrderEditPage() {
                               {u.mrp > u.price && <span className="text-xs text-slate-400 line-through">{formatPrice(u.mrp)}</span>}
                             </div>
                           )}
-                          {units.length > 1 && (
+                          {units.length > 0 && (
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
                               {units.map((x, i) => (
                                 <button
